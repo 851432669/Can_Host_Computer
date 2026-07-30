@@ -5,6 +5,8 @@ CAN_HandleTypeDef hcan;
 #define CAN_ID_APP_COMMAND  0x602U
 #define CAN_ID_APP_RESPONSE 0x581U
 #define APP_CMD_RESET_BOOT  0x03U
+#define PARAM_PAGE_ADDRESS  0x0800FC00U
+#define UPGRADE_MAGIC       0xB00710ADU
 
 static volatile uint8_t led5_event;
 static volatile uint8_t led6_event;
@@ -13,6 +15,7 @@ static uint32_t led6_off_at;
 static uint32_t led5_next_at;
 static uint32_t led6_next_at;
 static volatile uint32_t reset_at;
+static volatile uint8_t upgrade_requested;
 
 static void MX_GPIO_Init(void);
 static void MX_CAN_Init(void);
@@ -46,6 +49,31 @@ static void AppEchoFrame(const uint8_t *rx_data, uint8_t length)
   (void)HAL_CAN_AddTxMessage(&hcan, &header, data, &mailbox);
 }
 
+static uint8_t SetUpgradeFlag(void)
+{
+  FLASH_EraseInitTypeDef erase = {0};
+  uint32_t page_error = 0U;
+
+  if (*(const uint32_t *)PARAM_PAGE_ADDRESS != 0xFFFFFFFFU)
+    return 0U;
+
+  erase.TypeErase = FLASH_TYPEERASE_PAGES;
+  erase.PageAddress = PARAM_PAGE_ADDRESS;
+  erase.NbPages = 1U;
+  HAL_FLASH_Unlock();
+  if (HAL_FLASHEx_Erase(&erase, &page_error) != HAL_OK ||
+      HAL_FLASH_Program(FLASH_TYPEPROGRAM_HALFWORD, PARAM_PAGE_ADDRESS,
+                        (uint16_t)UPGRADE_MAGIC) != HAL_OK ||
+      HAL_FLASH_Program(FLASH_TYPEPROGRAM_HALFWORD, PARAM_PAGE_ADDRESS + 2U,
+                        (uint16_t)(UPGRADE_MAGIC >> 16)) != HAL_OK)
+  {
+    HAL_FLASH_Lock();
+    return 4U;
+  }
+  HAL_FLASH_Lock();
+  return 0U;
+}
+
 int main(void)
 {
   HAL_Init();
@@ -63,6 +91,15 @@ int main(void)
 
   while (1)
   {
+    if (upgrade_requested)
+    {
+      uint8_t status;
+      upgrade_requested = 0U;
+      status = SetUpgradeFlag();
+      AppSendStatus(APP_CMD_RESET_BOOT, status);
+      if (status == 0U)
+        reset_at = HAL_GetTick() + 20U;
+    }
     if (led5_event && ((int32_t)(HAL_GetTick() - led5_next_at) >= 0))
     {
       led5_event = 0U;
@@ -165,8 +202,8 @@ void HAL_CAN_RxFifo0MsgPendingCallback(CAN_HandleTypeDef *handle)
         (header.StdId == CAN_ID_APP_COMMAND) && (header.DLC >= 2U) &&
         (data[0] == APP_CMD_RESET_BOOT) && (data[1] == 0xA5U))
     {
-      AppSendStatus(APP_CMD_RESET_BOOT, 0U);
-      reset_at = HAL_GetTick() + 20U;
+      /* Flash erase/program is done in the main loop, not in this ISR. */
+      upgrade_requested = 1U;
     }
     else if ((header.IDE == CAN_ID_STD) && (header.RTR == CAN_RTR_DATA))
     {
