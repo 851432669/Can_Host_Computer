@@ -3,8 +3,12 @@
 CAN_HandleTypeDef hcan;
 
 #define APP_ADDRESS       0x08008000U
-#define APP_MAX_SIZE      0x00008000U
+#define APP_MAX_SIZE      0x00007C00U
 #define APP_END_ADDRESS   (APP_ADDRESS + APP_MAX_SIZE)
+#define PARAM_PAGE_ADDRESS 0x0800FC00U
+#define UPGRADE_MAGIC      0xB00710ADU
+#define UPGRADE_IN_PROGRESS 0xA55AU
+#define BOOT_RECOVERY_WINDOW_MS 8000U
 
 #define CAN_ID_COMMAND    0x600U
 #define CAN_ID_DATA       0x601U
@@ -44,6 +48,7 @@ static uint32_t led5_next_at;
 static uint32_t led6_next_at;
 static uint32_t boot_led_off_at;
 static uint32_t boot_led_next_at;
+static uint32_t app_jump_at;
 static uint8_t update_selected;
 static uint8_t transfer_active;
 static uint32_t image_size;
@@ -84,6 +89,77 @@ static uint8_t AppIsValid(void)
   uint32_t reset = *(const uint32_t *)(APP_ADDRESS + 4U);
   return (((stack & 0x2FFE0000U) == 0x20000000U) &&
           (reset >= APP_ADDRESS) && (reset < APP_END_ADDRESS) && ((reset & 1U) != 0U));
+}
+
+static uint8_t UpgradeFlagIsSet(void)
+{
+  /* Any programmed value means "upgrade pending".  This is deliberately
+     stricter than checking only the full magic value: if power is lost while
+     the magic is being programmed, the partially written word still keeps
+     the board safely in Bootloader. */
+  return (*(const uint32_t *)PARAM_PAGE_ADDRESS != 0xFFFFFFFFU);
+}
+
+static uint8_t UpgradeCanBeCancelled(void)
+{
+  return ((*(const uint32_t *)PARAM_PAGE_ADDRESS == UPGRADE_MAGIC) &&
+          (*(const uint16_t *)(PARAM_PAGE_ADDRESS + 4U) == 0xFFFFU));
+}
+
+static uint8_t MarkUpgradeInProgress(void)
+{
+  if (*(const uint16_t *)(PARAM_PAGE_ADDRESS + 4U) == UPGRADE_IN_PROGRESS)
+    return STATUS_OK;
+  HAL_FLASH_Unlock();
+  if (HAL_FLASH_Program(FLASH_TYPEPROGRAM_HALFWORD, PARAM_PAGE_ADDRESS + 4U,
+                        UPGRADE_IN_PROGRESS) != HAL_OK)
+  {
+    HAL_FLASH_Lock();
+    return STATUS_FLASH;
+  }
+  HAL_FLASH_Lock();
+  return STATUS_OK;
+}
+
+static uint8_t EraseParameterPage(void)
+{
+  FLASH_EraseInitTypeDef erase = {0};
+  uint32_t page_error = 0U;
+
+  erase.TypeErase = FLASH_TYPEERASE_PAGES;
+  erase.PageAddress = PARAM_PAGE_ADDRESS;
+  erase.NbPages = 1U;
+  HAL_FLASH_Unlock();
+  if (HAL_FLASHEx_Erase(&erase, &page_error) != HAL_OK)
+  {
+    HAL_FLASH_Lock();
+    return STATUS_FLASH;
+  }
+  HAL_FLASH_Lock();
+  return STATUS_OK;
+}
+
+static uint8_t SetUpgradeFlag(void)
+{
+  uint8_t status;
+
+  if (UpgradeFlagIsSet())
+    return STATUS_OK;
+  status = EraseParameterPage();
+  if (status != STATUS_OK)
+    return status;
+
+  HAL_FLASH_Unlock();
+  if (HAL_FLASH_Program(FLASH_TYPEPROGRAM_HALFWORD, PARAM_PAGE_ADDRESS,
+                        (uint16_t)UPGRADE_MAGIC) != HAL_OK ||
+      HAL_FLASH_Program(FLASH_TYPEPROGRAM_HALFWORD, PARAM_PAGE_ADDRESS + 2U,
+                        (uint16_t)(UPGRADE_MAGIC >> 16)) != HAL_OK)
+  {
+    HAL_FLASH_Lock();
+    return STATUS_FLASH;
+  }
+  HAL_FLASH_Lock();
+  return STATUS_OK;
 }
 
 static void JumpToApp(void)
@@ -194,6 +270,25 @@ static void ProcessFrame(const BootRxFrame *frame)
   {
     if ((command == CMD_JUMP_APP) && (frame->header.DLC >= 2U) && (frame->data[1] == 0xA5U))
     {
+      if (UpgradeFlagIsSet())
+      {
+        if (!UpgradeCanBeCancelled())
+        {
+          SendResponse(command, STATUS_BAD_STATE, 0U, 0U);
+          return;
+        }
+        if (!AppIsValid())
+        {
+          SendResponse(command, STATUS_NO_APP, 0U, 0U);
+          return;
+        }
+        status = EraseParameterPage();
+        if (status != STATUS_OK)
+        {
+          SendResponse(command, status, 0U, 0U);
+          return;
+        }
+      }
       if (!AppIsValid())
       {
         SendResponse(command, STATUS_NO_APP, 0U, 0U);
@@ -205,11 +300,15 @@ static void ProcessFrame(const BootRxFrame *frame)
     }
     else if ((command == CMD_ENTER_UPDATE) && (frame->header.DLC >= 2U) && (frame->data[1] == 0xA5U))
     {
-      update_selected = 1U;
-      transfer_active = 0U;
-      boot_led_off_at = 0U;
-      HAL_GPIO_WritePin(GPIOA, GPIO_PIN_9, GPIO_PIN_RESET);
-      SendResponse(command, STATUS_OK, 0U, 0U);
+      status = SetUpgradeFlag();
+      if (status == STATUS_OK)
+      {
+        update_selected = 1U;
+        transfer_active = 0U;
+        boot_led_off_at = 0U;
+        HAL_GPIO_WritePin(GPIOA, GPIO_PIN_9, GPIO_PIN_RESET);
+      }
+      SendResponse(command, status, 0U, 0U);
     }
     else if ((command == CMD_START) && (frame->header.DLC == 7U))
     {
@@ -225,7 +324,9 @@ static void ProcessFrame(const BootRxFrame *frame)
       }
       else
       {
-        status = EraseAppArea();
+        status = MarkUpgradeInProgress();
+        if (status == STATUS_OK)
+          status = EraseAppArea();
         received_size = 0U;
         expected_sequence = 0U;
         transfer_active = (status == STATUS_OK);
@@ -250,10 +351,19 @@ static void ProcessFrame(const BootRxFrame *frame)
       }
       else
       {
-        transfer_active = 0U;
-        SendResponse(command, STATUS_OK, expected_sequence, image_crc);
-        HAL_Delay(20U);
-        JumpToApp();
+        status = EraseParameterPage();
+        if (status != STATUS_OK)
+        {
+          SendResponse(command, status, expected_sequence, 0U);
+        }
+        else
+        {
+          transfer_active = 0U;
+          update_selected = 0U;
+          SendResponse(command, STATUS_OK, expected_sequence, image_crc);
+          HAL_Delay(20U);
+          JumpToApp();
+        }
       }
     }
     else if (command == CMD_ABORT)
@@ -315,6 +425,19 @@ int main(void)
                                           CAN_IT_TX_MAILBOX_EMPTY) != HAL_OK)
     Error_Handler();
 
+  if (UpgradeFlagIsSet())
+  {
+    update_selected = 1U;
+    HAL_GPIO_WritePin(GPIOA, GPIO_PIN_9, GPIO_PIN_RESET);
+  }
+  else if (AppIsValid())
+  {
+    /* Keep a short CAN recovery window.  It allows installation of the first
+       flag-aware App and provides a way back into Boot when an older App is
+       still present.  With a pending flag, this timeout is never started. */
+    app_jump_at = HAL_GetTick() + BOOT_RECOVERY_WINDOW_MS;
+  }
+
   while (1)
   {
     if (rx_pending)
@@ -324,6 +447,12 @@ int main(void)
       rx_pending = 0U;
       __enable_irq();
       ProcessFrame(&frame);
+    }
+    if ((app_jump_at != 0U) && !update_selected &&
+        ((int32_t)(HAL_GetTick() - app_jump_at) >= 0))
+    {
+      app_jump_at = 0U;
+      JumpToApp();
     }
     /* Before the host makes its choice, LED7 gives a 100 ms pulse every
        500 ms.  Once update mode is selected, LED7 remains continuously on. */
