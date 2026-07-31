@@ -1,12 +1,15 @@
 #include "main.h"
+#include "app_config.h"
 
 CAN_HandleTypeDef hcan;
 
 #define CAN_ID_APP_COMMAND  0x602U
 #define CAN_ID_APP_RESPONSE 0x581U
 #define APP_CMD_RESET_BOOT  0x03U
-#define PARAM_PAGE_ADDRESS  0x0800FC00U
-#define UPGRADE_MAGIC       0xB00710ADU
+#define APP_CMD_INFO        0x04U
+#define APP_BASE_ADDRESS    APP_VECTOR_ADDRESS
+#define APP_SLOT_NUMBER     APP_COMPILED_SLOT
+#define PARAM_PAGE_ADDRESS  UPGRADE_STATE_ADDRESS
 
 static volatile uint8_t led5_event;
 static volatile uint8_t led6_event;
@@ -30,6 +33,18 @@ static void AppSendStatus(uint8_t command, uint8_t status)
   header.IDE = CAN_ID_STD;
   header.RTR = CAN_RTR_DATA;
   header.DLC = 2U;
+  (void)HAL_CAN_AddTxMessage(&hcan, &header, data, &mailbox);
+}
+
+static void AppSendInfo(void)
+{
+  CAN_TxHeaderTypeDef header = {0};
+  uint8_t data[3] = {APP_CMD_INFO, 0U, APP_SLOT_NUMBER};
+  uint32_t mailbox;
+  header.StdId = CAN_ID_APP_RESPONSE;
+  header.IDE = CAN_ID_STD;
+  header.RTR = CAN_RTR_DATA;
+  header.DLC = 3U;
   (void)HAL_CAN_AddTxMessage(&hcan, &header, data, &mailbox);
 }
 
@@ -76,6 +91,7 @@ static uint8_t SetUpgradeFlag(void)
 
 int main(void)
 {
+  SCB->VTOR = APP_BASE_ADDRESS;
   HAL_Init();
   /* Bootloader disables global interrupts before changing MSP and jumping.
      They must be enabled again by the application. */
@@ -204,6 +220,12 @@ void HAL_CAN_RxFifo0MsgPendingCallback(CAN_HandleTypeDef *handle)
     {
       /* Flash erase/program is done in the main loop, not in this ISR. */
       upgrade_requested = 1U;
+    }
+    else if ((header.IDE == CAN_ID_STD) && (header.RTR == CAN_RTR_DATA) &&
+             (header.StdId == CAN_ID_APP_COMMAND) && (header.DLC >= 1U) &&
+             (data[0] == APP_CMD_INFO))
+    {
+      AppSendInfo();
     }
     else if ((header.IDE == CAN_ID_STD) && (header.RTR == CAN_RTR_DATA))
     {
