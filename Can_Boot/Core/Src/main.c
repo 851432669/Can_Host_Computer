@@ -34,6 +34,7 @@ CAN_HandleTypeDef hcan;
 #define CMD_FINISH        0x12U
 #define CMD_ABORT         0x13U
 #define CMD_INFO          0x04U
+#define CMD_DEVICE_INFO   0x05U
 #define CMD_PROGRESS      0x14U
 #define CMD_SEC_NONCE     0x15U
 #define CMD_AUTH_TAG      0x16U
@@ -271,6 +272,41 @@ static uint32_t AppInvalidVector(uint32_t address)
 static uint32_t SlotAddress(uint8_t slot)
 {
   return slot ? APP_B_ADDRESS : APP_A_ADDRESS;
+}
+
+static uint32_t ReadAppVersion(uint32_t slot_address)
+{
+  uint32_t address;
+  for (address = slot_address; address <= slot_address + APP_SLOT_SIZE - 16U;
+       address += 4U)
+  {
+    const uint32_t *record = (const uint32_t *)address;
+    if ((record[0] == APP_VERSION_DESCRIPTOR_MAGIC) &&
+        (record[2] == ~record[1]) &&
+        (record[3] == APP_VERSION_DESCRIPTOR_TRAILER))
+      return record[1];
+  }
+  return 0U;
+}
+
+static uint32_t ReadDeviceInfoPart(uint8_t part)
+{
+  if (part == 0U)
+  {
+    uint32_t flash_kb = *(const uint16_t *)STM32_FLASH_SIZE_REGISTER;
+    if (flash_kb > 255U) flash_kb = 255U;
+    return DEVICE_INFO_PROTOCOL_VERSION |
+           (HARDWARE_VERSION_MAJOR << 8) |
+           (HARDWARE_VERSION_MINOR << 16) |
+           (flash_kb << 24);
+  }
+  if ((part >= 1U) && (part <= 3U))
+    return *(const uint32_t *)(STM32_UID_BASE_ADDRESS + ((uint32_t)(part - 1U) * 4U));
+  if (part == 4U)
+    return ReadAppVersion(SlotAddress(active_slot));
+  if (part == 5U)
+    return BOOT_VERSION_CODE;
+  return 0U;
 }
 
 static uint8_t ReadSlotPage(uint32_t page, uint8_t *found)
@@ -567,6 +603,12 @@ static void ProcessFrame(const BootRxFrame *frame)
     else if (command == CMD_INFO)
     {
       SendResponse(command, STATUS_OK, active_slot, target_address);
+    }
+    else if ((command == CMD_DEVICE_INFO) && (frame->header.DLC >= 2U))
+    {
+      uint8_t part = frame->data[1];
+      SendResponse(command, (part <= 5U) ? STATUS_OK : STATUS_BAD_SIZE,
+                   part, ReadDeviceInfoPart(part));
     }
     else if (command == CMD_PROGRESS)
     {

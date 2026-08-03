@@ -46,10 +46,10 @@ Section Cross References
     main.o(.text.main) refers to main.o(.bss.image_crc) for image_crc
     main.o(.text.main) refers to main.o(.bss.image_nonce) for image_nonce
     main.o(.text.main) refers to main.o(.bss.expected_hmac) for expected_hmac
-    main.o(.text.main) refers to main.o(.bss.expected_sequence) for expected_sequence
-    main.o(.text.main) refers to main.o(.bss.nonce_received_mask) for nonce_received_mask
     main.o(.text.main) refers to main.o(.bss.tag_received_mask) for tag_received_mask
+    main.o(.text.main) refers to main.o(.bss.nonce_received_mask) for nonce_received_mask
     main.o(.text.main) refers to main.o(.bss.received_size) for received_size
+    main.o(.text.main) refers to main.o(.bss.expected_sequence) for expected_sequence
     main.o(.text.main) refers to main.o(.bss.transfer_active) for transfer_active
     main.o(.text.main) refers to stm32f1xx_hal.o(.text.HAL_GetTick) for HAL_GetTick
     main.o(.text.main) refers to main.o(.bss.app_jump_at) for app_jump_at
@@ -1088,24 +1088,24 @@ Image Symbol Table
     __NVIC_SystemReset                       0x08002211   Thumb Code    36  main.o(.text.__NVIC_SystemReset)
     [Anonymous Symbol]                       0x08002210   Section        0  main.o(.text.__NVIC_SystemReset)
     [Anonymous Symbol]                       0x08002234   Section        0  main.o(.text.main)
-    sf                                       0x08003c85   Thumb Code   160  boot_crypto.o(.text.sf)
-    [Anonymous Symbol]                       0x08003c84   Section        0  boot_crypto.o(.text.sf)
-    su                                       0x08003d25   Thumb Code   398  boot_crypto.o(.text.su)
-    [Anonymous Symbol]                       0x08003d24   Section        0  boot_crypto.o(.text.su)
-    BOOT_AES128_KEY                          0x08003ec2   Data          16  main.o(.rodata.BOOT_AES128_KEY)
-    [Anonymous Symbol]                       0x08003ec2   Section        0  main.o(.rodata.BOOT_AES128_KEY)
-    BOOT_HMAC_KEY                            0x08003ed2   Data          32  main.o(.rodata.BOOT_HMAC_KEY)
-    [Anonymous Symbol]                       0x08003ed2   Section        0  main.o(.rodata.BOOT_HMAC_KEY)
-    HAL_RCC_GetSysClockFreq.aPredivFactorTable 0x08003ef2   Data           2  stm32f1xx_hal_rcc.o(.rodata.HAL_RCC_GetSysClockFreq.aPredivFactorTable)
-    [Anonymous Symbol]                       0x08003ef2   Section        0  stm32f1xx_hal_rcc.o(.rodata.HAL_RCC_GetSysClockFreq.aPredivFactorTable)
-    ImageHmacIsValid.domain                  0x08003ef4   Data           6  main.o(.rodata.ImageHmacIsValid.domain)
-    [Anonymous Symbol]                       0x08003ef4   Section        0  main.o(.rodata.ImageHmacIsValid.domain)
-    K                                        0x08003efc   Data         256  boot_crypto.o(.rodata.K)
-    [Anonymous Symbol]                       0x08003efc   Section        0  boot_crypto.o(.rodata.K)
-    HAL_RCC_GetSysClockFreq.aPLLMULFactorTable 0x08003ffc   Data          16  stm32f1xx_hal_rcc.o(.rodata.cst16)
-    [Anonymous Symbol]                       0x08003ffc   Section        0  stm32f1xx_hal_rcc.o(.rodata.cst16)
-    si.h                                     0x0800400c   Data          32  boot_crypto.o(.rodata.cst32)
-    [Anonymous Symbol]                       0x0800400c   Section        0  boot_crypto.o(.rodata.cst32)
+    sf                                       0x08003df1   Thumb Code   160  boot_crypto.o(.text.sf)
+    [Anonymous Symbol]                       0x08003df0   Section        0  boot_crypto.o(.text.sf)
+    su                                       0x08003e91   Thumb Code   398  boot_crypto.o(.text.su)
+    [Anonymous Symbol]                       0x08003e90   Section        0  boot_crypto.o(.text.su)
+    BOOT_AES128_KEY                          0x0800402e   Data          16  main.o(.rodata.BOOT_AES128_KEY)
+    [Anonymous Symbol]                       0x0800402e   Section        0  main.o(.rodata.BOOT_AES128_KEY)
+    BOOT_HMAC_KEY                            0x0800403e   Data          32  main.o(.rodata.BOOT_HMAC_KEY)
+    [Anonymous Symbol]                       0x0800403e   Section        0  main.o(.rodata.BOOT_HMAC_KEY)
+    HAL_RCC_GetSysClockFreq.aPredivFactorTable 0x0800405e   Data           2  stm32f1xx_hal_rcc.o(.rodata.HAL_RCC_GetSysClockFreq.aPredivFactorTable)
+    [Anonymous Symbol]                       0x0800405e   Section        0  stm32f1xx_hal_rcc.o(.rodata.HAL_RCC_GetSysClockFreq.aPredivFactorTable)
+    ImageHmacIsValid.domain                  0x08004060   Data           6  main.o(.rodata.ImageHmacIsValid.domain)
+    [Anonymous Symbol]                       0x08004060   Section        0  main.o(.rodata.ImageHmacIsValid.domain)
+    K                                        0x08004068   Data         256  boot_crypto.o(.rodata.K)
+    [Anonymous Symbol]                       0x08004068   Section        0  boot_crypto.o(.rodata.K)
+    HAL_RCC_GetSysClockFreq.aPLLMULFactorTable 0x08004168   Data          16  stm32f1xx_hal_rcc.o(.rodata.cst16)
+    [Anonymous Symbol]                       0x08004168   Section        0  stm32f1xx_hal_rcc.o(.rodata.cst16)
+    si.h                                     0x08004178   Data          32  boot_crypto.o(.rodata.cst32)
+    [Anonymous Symbol]                       0x08004178   Section        0  boot_crypto.o(.rodata.cst32)
     .bss                                     0x20000010   Section       96  libspace.o(.bss)
     active_slot                              0x20000070   Data           1  main.o(.bss.active_slot)
     [Anonymous Symbol]                       0x20000070   Section        0  main.o(.bss.active_slot)
@@ -1383,10 +1383,10 @@ Image Symbol Table
     USB_HP_CAN1_TX_IRQHandler                0x080021ed   Thumb Code    16  stm32f1xx_it.o(.text.USB_HP_CAN1_TX_IRQHandler)
     USB_LP_CAN1_RX0_IRQHandler               0x080021fd   Thumb Code    16  stm32f1xx_it.o(.text.USB_LP_CAN1_RX0_IRQHandler)
     UsageFault_Handler                       0x0800220d   Thumb Code     2  stm32f1xx_it.o(.text.UsageFault_Handler)
-    main                                     0x08002235   Thumb Code  6734  main.o(.text.main)
-    AHBPrescTable                            0x08003eb2   Data          16  system_stm32f1xx.o(.rodata.AHBPrescTable)
-    Region$$Table$$Base                      0x0800402c   Number         0  anon$$obj.o(Region$$Table)
-    Region$$Table$$Limit                     0x0800404c   Number         0  anon$$obj.o(Region$$Table)
+    main                                     0x08002235   Thumb Code  7098  main.o(.text.main)
+    AHBPrescTable                            0x0800401e   Data          16  system_stm32f1xx.o(.rodata.AHBPrescTable)
+    Region$$Table$$Base                      0x08004198   Number         0  anon$$obj.o(Region$$Table)
+    Region$$Table$$Limit                     0x080041b8   Number         0  anon$$obj.o(Region$$Table)
     SystemCoreClock                          0x20000000   Data           4  system_stm32f1xx.o(.data.SystemCoreClock)
     uwTickFreq                               0x20000004   Data           1  stm32f1xx_hal.o(.data.uwTickFreq)
     uwTickPrio                               0x20000008   Data           4  stm32f1xx_hal.o(.data.uwTickPrio)
@@ -1404,9 +1404,9 @@ Memory Map of the image
 
   Image Entry point : 0x080000ed
 
-  Load Region LR_IROM1 (Base: 0x08000000, Size: 0x00004060, Max: 0x00007c00, ABSOLUTE)
+  Load Region LR_IROM1 (Base: 0x08000000, Size: 0x000041c8, Max: 0x00007c00, ABSOLUTE)
 
-    Execution Region ER_IROM1 (Exec base: 0x08000000, Load base: 0x08000000, Size: 0x0000404c, Max: 0x00007c00, ABSOLUTE)
+    Execution Region ER_IROM1 (Exec base: 0x08000000, Load base: 0x08000000, Size: 0x000041b8, Max: 0x00007c00, ABSOLUTE)
 
     Exec Addr    Load Addr    Size         Type   Attr      Idx    E Section Name        Object
 
@@ -1580,51 +1580,51 @@ Memory Map of the image
     0x0800220c   0x0800220c   0x00000002   Code   RO          104    .text.UsageFault_Handler  stm32f1xx_it.o
     0x0800220e   0x0800220e   0x00000002   PAD
     0x08002210   0x08002210   0x00000024   Code   RO           31    .text.__NVIC_SystemReset  main.o
-    0x08002234   0x08002234   0x00001a4e   Code   RO           11    .text.main          main.o
-    0x08003c82   0x08003c82   0x00000002   PAD
-    0x08003c84   0x08003c84   0x000000a0   Code   RO           78    .text.sf            boot_crypto.o
-    0x08003d24   0x08003d24   0x0000018e   Code   RO           76    .text.su            boot_crypto.o
-    0x08003eb2   0x08003eb2   0x00000010   Data   RO          572    .rodata.AHBPrescTable  system_stm32f1xx.o
-    0x08003ec2   0x08003ec2   0x00000010   Data   RO           34    .rodata.BOOT_AES128_KEY  main.o
-    0x08003ed2   0x08003ed2   0x00000020   Data   RO           60    .rodata.BOOT_HMAC_KEY  main.o
-    0x08003ef2   0x08003ef2   0x00000002   Data   RO          323    .rodata.HAL_RCC_GetSysClockFreq.aPredivFactorTable  stm32f1xx_hal_rcc.o
-    0x08003ef4   0x08003ef4   0x00000006   Data   RO           59    .rodata.ImageHmacIsValid.domain  main.o
-    0x08003efa   0x08003efa   0x00000002   PAD
-    0x08003efc   0x08003efc   0x00000100   Data   RO           87    .rodata.K           boot_crypto.o
-    0x08003ffc   0x08003ffc   0x00000010   Data   RO          322    .rodata.cst16       stm32f1xx_hal_rcc.o
-    0x0800400c   0x0800400c   0x00000020   Data   RO           86    .rodata.cst32       boot_crypto.o
-    0x0800402c   0x0800402c   0x00000020   Data   RO          757    Region$$Table       anon$$obj.o
+    0x08002234   0x08002234   0x00001bba   Code   RO           11    .text.main          main.o
+    0x08003dee   0x08003dee   0x00000002   PAD
+    0x08003df0   0x08003df0   0x000000a0   Code   RO           78    .text.sf            boot_crypto.o
+    0x08003e90   0x08003e90   0x0000018e   Code   RO           76    .text.su            boot_crypto.o
+    0x0800401e   0x0800401e   0x00000010   Data   RO          572    .rodata.AHBPrescTable  system_stm32f1xx.o
+    0x0800402e   0x0800402e   0x00000010   Data   RO           34    .rodata.BOOT_AES128_KEY  main.o
+    0x0800403e   0x0800403e   0x00000020   Data   RO           60    .rodata.BOOT_HMAC_KEY  main.o
+    0x0800405e   0x0800405e   0x00000002   Data   RO          323    .rodata.HAL_RCC_GetSysClockFreq.aPredivFactorTable  stm32f1xx_hal_rcc.o
+    0x08004060   0x08004060   0x00000006   Data   RO           59    .rodata.ImageHmacIsValid.domain  main.o
+    0x08004066   0x08004066   0x00000002   PAD
+    0x08004068   0x08004068   0x00000100   Data   RO           87    .rodata.K           boot_crypto.o
+    0x08004168   0x08004168   0x00000010   Data   RO          322    .rodata.cst16       stm32f1xx_hal_rcc.o
+    0x08004178   0x08004178   0x00000020   Data   RO           86    .rodata.cst32       boot_crypto.o
+    0x08004198   0x08004198   0x00000020   Data   RO          757    Region$$Table       anon$$obj.o
 
 
-    Execution Region RW_IRAM1 (Exec base: 0x20000000, Load base: 0x08004050, Size: 0x00000910, Max: 0x00005000, ABSOLUTE)
+    Execution Region RW_IRAM1 (Exec base: 0x20000000, Load base: 0x080041b8, Size: 0x00000910, Max: 0x00005000, ABSOLUTE)
 
     Exec Addr    Load Addr    Size         Type   Attr      Idx    E Section Name        Object
 
-    0x20000000   0x08004050   0x00000004   Data   RW          571    .data.SystemCoreClock  system_stm32f1xx.o
-    0x20000004   0x08004054   0x00000001   Data   RW          284    .data.uwTickFreq    stm32f1xx_hal.o
-    0x20000005   0x08004055   0x00000003   PAD
-    0x20000008   0x08004058   0x00000004   Data   RW          283    .data.uwTickPrio    stm32f1xx_hal.o
-    0x2000000c   0x0800405c   0x00000004   PAD
+    0x20000000   0x080041b8   0x00000004   Data   RW          571    .data.SystemCoreClock  system_stm32f1xx.o
+    0x20000004   0x080041bc   0x00000001   Data   RW          284    .data.uwTickFreq    stm32f1xx_hal.o
+    0x20000005   0x080041bd   0x00000003   PAD
+    0x20000008   0x080041c0   0x00000004   Data   RW          283    .data.uwTickPrio    stm32f1xx_hal.o
+    0x2000000c   0x080041c4   0x00000004   PAD
     0x20000010        -       0x00000060   Zero   RW          622    .bss                c_w.l(libspace.o)
     0x20000070        -       0x00000001   Zero   RW           36    .bss.active_slot    main.o
     0x20000071        -       0x000000b0   Zero   RW           33    .bss.aes_context    main.o
-    0x20000121   0x0800405c   0x00000003   PAD
+    0x20000121   0x080041c4   0x00000003   PAD
     0x20000124        -       0x00000004   Zero   RW           39    .bss.app_jump_at    main.o
     0x20000128        -       0x00000004   Zero   RW           43    .bss.boot_led_next_at  main.o
     0x2000012c        -       0x00000004   Zero   RW           42    .bss.boot_led_off_at  main.o
     0x20000130        -       0x00000020   Zero   RW           53    .bss.expected_hmac  main.o
     0x20000150        -       0x00000002   Zero   RW           57    .bss.expected_sequence  main.o
-    0x20000152   0x0800405c   0x00000002   PAD
+    0x20000152   0x080041c4   0x00000002   PAD
     0x20000154        -       0x00000028   Zero   RW           35    .bss.hcan           main.o
     0x2000017c        -       0x00000004   Zero   RW           51    .bss.image_crc      main.o
     0x20000180        -       0x00000010   Zero   RW           52    .bss.image_nonce    main.o
     0x20000190        -       0x00000004   Zero   RW           50    .bss.image_size     main.o
     0x20000194        -       0x00000001   Zero   RW           44    .bss.led5_event     main.o
-    0x20000195   0x0800405c   0x00000003   PAD
+    0x20000195   0x080041c4   0x00000003   PAD
     0x20000198        -       0x00000004   Zero   RW           45    .bss.led5_next_at   main.o
     0x2000019c        -       0x00000004   Zero   RW           46    .bss.led5_off_at    main.o
     0x200001a0        -       0x00000001   Zero   RW           47    .bss.led6_event     main.o
-    0x200001a1   0x0800405c   0x00000003   PAD
+    0x200001a1   0x080041c4   0x00000003   PAD
     0x200001a4        -       0x00000004   Zero   RW           48    .bss.led6_next_at   main.o
     0x200001a8        -       0x00000004   Zero   RW           49    .bss.led6_off_at    main.o
     0x200001ac        -       0x00000004   Zero   RW           54    .bss.nonce_received_mask  main.o
@@ -1634,14 +1634,14 @@ Memory Map of the image
     0x200001f8        -       0x00000001   Zero   RW           40    .bss.rx_pending     main.o
     0x200001f9        -       0x00000100   Zero   RW           85    .bss.sbox           boot_crypto.o
     0x200002f9        -       0x00000001   Zero   RW           84    .bss.sbox_ready     boot_crypto.o
-    0x200002fa   0x0800405c   0x00000002   PAD
+    0x200002fa   0x080041c4   0x00000002   PAD
     0x200002fc        -       0x00000004   Zero   RW           55    .bss.tag_received_mask  main.o
     0x20000300        -       0x00000004   Zero   RW           37    .bss.target_address  main.o
     0x20000304        -       0x00000001   Zero   RW           58    .bss.transfer_active  main.o
     0x20000305        -       0x00000001   Zero   RW           38    .bss.update_selected  main.o
-    0x20000306   0x0800405c   0x00000002   PAD
+    0x20000306   0x080041c4   0x00000002   PAD
     0x20000308        -       0x00000004   Zero   RW          285    .bss.uwTick         stm32f1xx_hal.o
-    0x2000030c   0x0800405c   0x00000004   PAD
+    0x2000030c   0x080041c4   0x00000004   PAD
     0x20000310        -       0x00000200   Zero   RW            2    HEAP                startup_stm32f103xb.o
     0x20000510        -       0x00000400   Zero   RW            1    STACK               startup_stm32f103xb.o
 
@@ -1654,7 +1654,7 @@ Image component sizes
       Code (inc. data)   RO Data    RW Data    ZI Data      Debug   Object Name
 
       1952          0        288          0        257       8346   boot_crypto.o
-      7672          0         54          0        360      25495   main.o
+      8036         38         54          0        360      26246   main.o
         64         26        236          0       1536        784   startup_stm32f103xb.o
        230          0          0          5          4       5726   stm32f1xx_hal.o
       1880          6          0          0          0      13347   stm32f1xx_hal_can.o
@@ -1668,7 +1668,7 @@ Image component sizes
          2          0         16          4          0       1612   system_stm32f1xx.o
 
     ----------------------------------------------------------------------
-     15130         52        646         12       2212      94418   Object Totals
+     15494         90        646         12       2212      95169   Object Totals
          0          0         32          0          0          0   (incl. Generated)
         80          0          2          3         23          0   (incl. Padding)
 
@@ -1721,15 +1721,15 @@ Image component sizes
 
       Code (inc. data)   RO Data    RW Data    ZI Data      Debug   
 
-     15814         68        646         12       2308      94770   Grand Totals
-     15814         68        646         12       2308      94770   ELF Image Totals
-     15814         68        646         12          0          0   ROM Totals
+     16178        106        646         12       2308      95521   Grand Totals
+     16178        106        646         12       2308      95521   ELF Image Totals
+     16178        106        646         12          0          0   ROM Totals
 
 ==============================================================================
 
-    Total RO  Size (Code + RO Data)                16460 (  16.07kB)
+    Total RO  Size (Code + RO Data)                16824 (  16.43kB)
     Total RW  Size (RW Data + ZI Data)              2320 (   2.27kB)
-    Total ROM Size (Code + RO Data + RW Data)      16472 (  16.09kB)
+    Total ROM Size (Code + RO Data + RW Data)      16836 (  16.44kB)
 
 ==============================================================================
 

@@ -25,6 +25,15 @@
 #define UPGRADE_MAGIC              0xB00710ADU
 #define UPGRADE_IN_PROGRESS        0xA55AU
 
+#define DEVICE_INFO_PROTOCOL_VERSION 1U
+#define HARDWARE_VERSION_MAJOR        1U
+#define HARDWARE_VERSION_MINOR        0U
+#define BOOT_VERSION_CODE             1000000U
+#define STM32_FLASH_SIZE_REGISTER     0x1FFFF7E0U
+#define STM32_UID_BASE_ADDRESS        0x1FFFF7E8U
+#define APP_VERSION_DESCRIPTOR_MAGIC   0x31565041U
+#define APP_VERSION_DESCRIPTOR_TRAILER 0xC35AA53CU
+
 #define SLOT_A                     0U
 #define SLOT_B                     1U
 #define SLOT_NONE                  0xFFU

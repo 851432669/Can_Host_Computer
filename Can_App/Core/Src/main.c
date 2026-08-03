@@ -1,5 +1,6 @@
 #include "main.h"
 #include "app_config.h"
+#include "app_version.h"
 
 CAN_HandleTypeDef hcan;
 
@@ -7,6 +8,7 @@ CAN_HandleTypeDef hcan;
 #define CAN_ID_APP_RESPONSE 0x581U
 #define APP_CMD_RESET_BOOT  0x03U
 #define APP_CMD_INFO        0x04U
+#define APP_CMD_DEVICE_INFO 0x05U
 #define APP_BASE_ADDRESS    APP_VECTOR_ADDRESS
 #define APP_SLOT_NUMBER     APP_COMPILED_SLOT
 #define PARAM_PAGE_ADDRESS  UPGRADE_STATE_ADDRESS
@@ -39,12 +41,51 @@ static void AppSendStatus(uint8_t command, uint8_t status)
 static void AppSendInfo(void)
 {
   CAN_TxHeaderTypeDef header = {0};
-  uint8_t data[3] = {APP_CMD_INFO, 0U, APP_SLOT_NUMBER};
+  const uint32_t version = APP_VERSION_CODE;
+  uint8_t data[8] = {
+    APP_CMD_INFO,
+    0U,
+    APP_SLOT_NUMBER,
+    1U, /* App information protocol version. */
+    (uint8_t)version,
+    (uint8_t)(version >> 8),
+    (uint8_t)(version >> 16),
+    (uint8_t)(version >> 24)
+  };
   uint32_t mailbox;
   header.StdId = CAN_ID_APP_RESPONSE;
   header.IDE = CAN_ID_STD;
   header.RTR = CAN_RTR_DATA;
-  header.DLC = 3U;
+  header.DLC = 8U;
+  (void)HAL_CAN_AddTxMessage(&hcan, &header, data, &mailbox);
+}
+
+static void AppSendDeviceInfo(uint8_t part)
+{
+  CAN_TxHeaderTypeDef header = {0};
+  uint8_t data[8] = {APP_CMD_DEVICE_INFO, 0U, part, 0U, 0U, 0U, 0U, 0U};
+  uint32_t value = 0U;
+  uint32_t mailbox;
+  if (part == 0U)
+  {
+    uint32_t flash_kb = *(const uint16_t *)0x1FFFF7E0U;
+    if (flash_kb > 255U) flash_kb = 255U;
+    value = 1U | (1U << 8) | (flash_kb << 24);
+  }
+  else if ((part >= 1U) && (part <= 3U))
+    value = *(const uint32_t *)(0x1FFFF7E8U + ((uint32_t)(part - 1U) * 4U));
+  else if (part == 4U)
+    value = APP_VERSION_CODE;
+  else
+    data[1] = 3U;
+  data[4] = (uint8_t)value;
+  data[5] = (uint8_t)(value >> 8);
+  data[6] = (uint8_t)(value >> 16);
+  data[7] = (uint8_t)(value >> 24);
+  header.StdId = CAN_ID_APP_RESPONSE;
+  header.IDE = CAN_ID_STD;
+  header.RTR = CAN_RTR_DATA;
+  header.DLC = 8U;
   (void)HAL_CAN_AddTxMessage(&hcan, &header, data, &mailbox);
 }
 
@@ -226,6 +267,12 @@ void HAL_CAN_RxFifo0MsgPendingCallback(CAN_HandleTypeDef *handle)
              (data[0] == APP_CMD_INFO))
     {
       AppSendInfo();
+    }
+    else if ((header.IDE == CAN_ID_STD) && (header.RTR == CAN_RTR_DATA) &&
+             (header.StdId == CAN_ID_APP_COMMAND) && (header.DLC >= 2U) &&
+             (data[0] == APP_CMD_DEVICE_INFO))
+    {
+      AppSendDeviceInfo(data[1]);
     }
     else if ((header.IDE == CAN_ID_STD) && (header.RTR == CAN_RTR_DATA))
     {
