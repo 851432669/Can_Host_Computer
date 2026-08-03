@@ -1,0 +1,9 @@
+*** Using Compiler 'V6.18', folder: 'D:\Keil_v5\ARM\ARMCLANG\Bin'
+Build target 'CAN_App_A'
+compiling main.c...
+linking...
+Program Size: Code=6620 RO-data=320 RW-data=12 ZI-data=1748  
+FromELF: creating hex file...
+After Build - User command #1: "D:\Keil_v5\ARM\ARMCLANG\bin\fromelf.exe" --bin -o ".\CAN\CAN_App_A.bin" ".\CAN\CAN_App_A.axf"
+".\CAN\CAN_App_A.axf" - 0 Error(s), 0 Warning(s).
+Build Time Elapsed:  00:00:01
