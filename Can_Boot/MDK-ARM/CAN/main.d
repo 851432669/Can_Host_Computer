@@ -26,5 +26,6 @@
   ..\Drivers\STM32F1xx_HAL_Driver\Inc\stm32f1xx_hal_flash.h \
   ..\Drivers\STM32F1xx_HAL_Driver\Inc\stm32f1xx_hal_flash_ex.h \
   ..\Drivers\STM32F1xx_HAL_Driver\Inc\stm32f1xx_hal_pwr.h \
-  ..\Core\Inc\boot_config.h ..\Core\Inc\boot_crypto.h \
-  ..\Core\Inc\boot_key.h D:\Keil_v5\ARM\ARMCLANG\Bin\..\include\string.h
+  ..\Core\Inc\boot_config.h ..\Core\Inc\boot_version_generated.h \
+  ..\Core\Inc\boot_crypto.h ..\Core\Inc\boot_key.h \
+  D:\Keil_v5\ARM\ARMCLANG\Bin\..\include\string.h

@@ -1,12 +1,22 @@
 #include "boot_crypto.h"
 #include <string.h>
 
+/*
+ * Bootloader 使用的紧凑型、无外部依赖 AES-128 和 SHA-256/HMAC 实现。
+ * 为减小 Boot 镜像，不使用动态内存和大型查找表。对外接口包括
+ * BootAes128Init()、BootAes128Ctr() 以及三个 BootHmac256*() 流式函数。
+ *
+ * AES-CTR 只提供机密性，完整性和真实性由 HMAC-SHA256 保证；新 App 槽位
+ * 必须通过 HMAC 校验后才能切换为活动槽位。
+ */
+
 static uint8_t gm(uint8_t a,uint8_t b){uint8_t r=0;while(b){if(b&1)r^=a;a=(uint8_t)((a<<1)^((a&0x80)?0x1b:0));b>>=1;}return r;}
 static uint8_t spow(uint8_t a,uint8_t n){uint8_t r=1;while(n){if(n&1)r=gm(r,a);a=gm(a,a);n>>=1;}return r;}
 static uint8_t sbox[256];
 static uint8_t sbox_ready;
 static uint8_t sbcalc(uint8_t x){uint8_t y=x?spow(x,254):0,r=(uint8_t)(y^0x63),i;for(i=1;i<5;i++)r^=(uint8_t)((y<<i)|(y>>(8-i)));return r;}
 void BootAes128Init(Aes128Ctx *ctx,const uint8_t key[16]){
+/* 128 位密钥只扩展一次，生成的轮密钥保存在上下文中重复使用。 */
  uint16_t j;uint8_t i,t[4],rc=1;if(!sbox_ready){for(j=0;j<256;j++)sbox[j]=sbcalc((uint8_t)j);sbox_ready=1;}
  memcpy(ctx->round_key,key,16);
  for(j=16;j<176;j+=4){memcpy(t,&ctx->round_key[j-4],4);if((j&15U)==0U){i=t[0];t[0]=(uint8_t)(sbox[t[1]]^rc);t[1]=sbox[t[2]];t[2]=sbox[t[3]];t[3]=sbox[i];rc=gm(rc,2);}for(i=0;i<4;i++)ctx->round_key[j+i]=(uint8_t)(ctx->round_key[j+i-16]^t[i]);}
@@ -23,6 +33,9 @@ static void aesblock(const Aes128Ctx *ctx,const uint8_t in[16],uint8_t out[16]){
  }memcpy(out,s,16);
 }
 void BootAes128Ctr(const Aes128Ctx *ctx,const uint8_t nonce[16],uint32_t off,uint8_t *d,uint32_t n){uint8_t ctr[16],ks[16],i;uint32_t block=off/16,pos=off%16;memcpy(ctr,nonce,16);while(block--){for(i=16;i--;)if(++ctr[i])break;}while(n){aesblock(ctx,ctr,ks);while(pos<16&&n){*d++^=ks[pos++];n--;}pos=0;for(i=16;i--;)if(++ctr[i])break;}}
+
+/* SHA-256 保持为内部实现；HMAC 提供流式接口，可分块认证 Flash 镜像，
+ * 无需申请与固件等大的 RAM 缓冲区。 */
 
 static const uint32_t K[64]={0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2};
 #define R(x,n) ((x>>n)|(x<<(32-n)))

@@ -3,7 +3,13 @@
 
 #include <stdint.h>
 
-/* Development key only. Replace for production and enable read-out protection. */
+/*
+ * 仅用于开发测试。上位机 firmware_key.hex 必须依次包含相同的
+ * 16 字节 AES 密钥和 32 字节 HMAC 密钥。
+ *
+ * 正式产品应烧录一机一密，开启 STM32 读保护，并禁止将正式密钥提交到
+ * 源代码版本库。
+ */
 static const uint8_t BOOT_AES128_KEY[16] = {
   0x92,0x39,0x3e,0x95,0xe6,0x1e,0xa3,0x48,
   0xff,0xcf,0x38,0x96,0x66,0xff,0xed,0x1c

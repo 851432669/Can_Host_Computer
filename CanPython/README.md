@@ -8,33 +8,65 @@ py -m pip install -r requirements.txt
 py main.py
 ```
 
-GUI首先登录本地升级服务器`http://127.0.0.1:8000`。登录Token只保存在内存，
-密码在登录成功后立即从输入框清除。登录后会读取产品、STM32设备和已登记固件版本；
-未登录时CAN连接和升级操作不可用。
+程序默认直接进入离线CAN升级界面，不依赖MySQL或FastAPI服务器。服务器代码保留在
+`app/server_client.py`作为后续云端适配接口，当前不会在启动时连接或阻止CAN操作。
 
 界面分为两个步骤：
 
 1. 选择 CAN 硬件驱动、通道和波特率，然后点击“连接”。
 2. 硬件连接成功后，选择 BIN/HEX、48字节安全密钥并执行操作。
 
-点击“升级并运行 App”时，上位机会先尝试连接 Boot；如果板子正在运行 App，则自动命令 App 写入升级标志并复位，再继续刷写，不要求手工先点“App 复位到 Boot”。
+点击“烧录并运行App”时，上位机会先尝试连接Boot；如果板子正在运行App，则自动命令App写入升级标志并复位，再继续刷写，不要求手工先点“App复位到Boot”。
 
 “连接成功”代表驱动和 CAN 通道已成功打开。执行跳转或升级命令时，上位机还会等待板子应答；若板子波特率、通道或模式不匹配，会明确提示应答超时。
 
+## 本地审计记录
+
+程序不依赖MySQL或云服务器，连接、烧录和断开记录保存在：
+
+```text
+%LOCALAPPDATA%\STM32CANUpgrade\data\upgrade_history.db
+%LOCALAPPDATA%\STM32CANUpgrade\logs\app.log
+```
+
+SQLite数据库以一次CAN连接作为`connection_sessions`，并关联
+`upgrade_records`和`operation_events`。数据库保存CAN硬件、通道、波特率、STM32
+UID、固件文件摘要、大小、版本、结果、命令码、北京时间和密钥指纹；不保存密钥
+原文。程序异常退出后，下次启动会把未闭合会话和RUNNING烧录标记为INTERRUPTED。
+
+## 代码结构
+
+```text
+main.py                         程序入口和命令行参数
+app/domain/protocol.py          CAN协议、地址和公共异常
+app/canbus/hardware.py          CAN硬件初始化
+app/canbus/zlg_zcan.py          ZLG 64位ZCAN SDK厂商适配
+app/canbus/transport.py         CAN帧收发、超时和重试
+app/firmware_tools/codec.py     BIN/HEX、AES-CTR、HMAC和元数据
+app/services/bootloader.py      Boot/App、A/B、断点续传和烧写业务
+app/network/upgrade_server.py   可选服务器和账号接口
+app/storage/audit.py            SQLite本地审计
+app/gui/main_window.py          PyQt6主窗口
+app/gui/workers.py              GUI后台线程
+app/legacy_core.py              旧版导入兼容层，不再增加业务代码
+```
+
 ## 硬件、通道和波特率
 
-GUI 提供以下 `python-can` 后端：
+GUI 当前保留和支持以下硬件：
 
 - PEAK PCAN
-- Vector
-- Kvaser
-- CANalyst-II
-- SLCAN/CANable
-- SocketCAN
+- ZLG USBCAN-I、USBCAN-II
+- ZLG USBCAN-E-U、USBCAN-2E-U
+- ZLG USBCAN-4E-U
 
-通道框可以手工输入。PEAK PCAN 的 CAN1、CAN2 等通道通常对应 `PCAN_USBBUS1`、`PCAN_USBBUS2`；其他硬件应填写其驱动向 `python-can` 暴露的通道编号或名称。除了安装 `python-can`，还必须安装对应厂商的驱动/API。
+PEAK PCAN可选择`PCAN_USBBUS1..16`。ZLG通道按型号自动限制为CAN1、CAN1..2
+或CAN1..4，USBCAN-8E-U暂时隐藏。ZLG使用`drivers/zlg/zlgcan_x64`中的64位
+ZCAN SDK，打包时会完整收集主库、底层库和设备XML，详细要求见该目录README。
 
-可选择 100、125、250、500、800、1000 kbit/s，也可以手工填写其他波特率。上位机波特率必须与当前 Bootloader 和 App 固件的 CAN 波特率完全相同。当前仓库固件仍配置为 125 kbit/s；只把 GUI 改为 250 kbit/s，不会自动改变 STM32 的波特率。
+GUI以`100 kbps`、`125 kbps`、`250 kbps`、`500 kbps`、`800 kbps`、
+`1000 kbps`显示常用波特率。上位机波特率必须与当前Bootloader和App固件完全
+相同；当前仓库固件仍为125 kbps，只修改GUI选项不会改变STM32波特率。
 
 ## A/B分区、BIN和Intel HEX
 

@@ -1,3 +1,9 @@
+"""用于初始化和维护本地测试服务器的管理命令行工具。
+
+负责创建数据表和初始数据、管理首个管理员并登记 App 版本码。原始密码和生成的
+服务器密钥不会以明文直接保存。
+"""
+
 from __future__ import annotations
 
 import argparse
@@ -33,7 +39,7 @@ DEFAULT_ROLES = {
 
 
 def initialize(organization_name: str) -> None:
-    # Importing models above registers every table with Base metadata.
+    # 导入上方模型后，所有数据表都会登记到 Base metadata 中。
     Base.metadata.create_all(engine)
     with SessionLocal.begin() as db:
         organization = db.scalar(select(Organization).where(

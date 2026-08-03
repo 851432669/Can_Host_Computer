@@ -48,7 +48,7 @@
             <NotGenerated>0</NotGenerated>
             <InvalidFlash>1</InvalidFlash>
           </TargetStatus>
-          <OutputDirectory>.\CAN\</OutputDirectory>
+          <OutputDirectory>.\CAN\App_A\</OutputDirectory>
           <OutputName>CAN_App_A</OutputName>
           <CreateExecutable>1</CreateExecutable>
           <CreateLib>0</CreateLib>
@@ -70,9 +70,9 @@
             <nStopU2X>0</nStopU2X>
           </BeforeCompile>
           <BeforeMake>
-            <RunUserProg1>0</RunUserProg1>
+            <RunUserProg1>1</RunUserProg1>
             <RunUserProg2>0</RunUserProg2>
-            <UserProg1Name></UserProg1Name>
+            <UserProg1Name>python "..\tools\app_version.py" generate</UserProg1Name>
             <UserProg2Name></UserProg2Name>
             <UserProg1Dos16Mode>0</UserProg1Dos16Mode>
             <UserProg2Dos16Mode>0</UserProg2Dos16Mode>
@@ -82,7 +82,7 @@
           <AfterMake>
             <RunUserProg1>1</RunUserProg1>
             <RunUserProg2>0</RunUserProg2>
-            <UserProg1Name>"D:\Keil_v5\ARM\ARMCLANG\bin\fromelf.exe" --bin -o ".\CAN\CAN_App_A.bin" ".\CAN\CAN_App_A.axf"</UserProg1Name>
+            <UserProg1Name>"D:\Keil_v5\ARM\ARMCLANG\bin\fromelf.exe" --bin -o ".\CAN\CAN_App_A.bin" ".\CAN\App_A\CAN_App_A.axf"</UserProg1Name>
             <UserProg2Name></UserProg2Name>
             <UserProg1Dos16Mode>0</UserProg1Dos16Mode>
             <UserProg2Dos16Mode>0</UserProg2Dos16Mode>
@@ -530,7 +530,7 @@
             <NotGenerated>0</NotGenerated>
             <InvalidFlash>1</InvalidFlash>
           </TargetStatus>
-          <OutputDirectory>.\CAN\</OutputDirectory>
+          <OutputDirectory>.\CAN\App_B\</OutputDirectory>
           <OutputName>CAN_App_B</OutputName>
           <CreateExecutable>1</CreateExecutable>
           <CreateLib>0</CreateLib>
@@ -552,9 +552,9 @@
             <nStopU2X>0</nStopU2X>
           </BeforeCompile>
           <BeforeMake>
-            <RunUserProg1>0</RunUserProg1>
+            <RunUserProg1>1</RunUserProg1>
             <RunUserProg2>0</RunUserProg2>
-            <UserProg1Name></UserProg1Name>
+            <UserProg1Name>python "..\tools\app_version.py" generate</UserProg1Name>
             <UserProg2Name></UserProg2Name>
             <UserProg1Dos16Mode>0</UserProg1Dos16Mode>
             <UserProg2Dos16Mode>0</UserProg2Dos16Mode>
@@ -564,7 +564,7 @@
           <AfterMake>
             <RunUserProg1>1</RunUserProg1>
             <RunUserProg2>0</RunUserProg2>
-            <UserProg1Name>"D:\Keil_v5\ARM\ARMCLANG\bin\fromelf.exe" --bin -o ".\CAN\CAN_App_B.bin" ".\CAN\CAN_App_B.axf"</UserProg1Name>
+            <UserProg1Name>"D:\Keil_v5\ARM\ARMCLANG\bin\fromelf.exe" --bin -o ".\CAN\CAN_App_B.bin" ".\CAN\App_B\CAN_App_B.axf"</UserProg1Name>
             <UserProg2Name></UserProg2Name>
             <UserProg1Dos16Mode>0</UserProg1Dos16Mode>
             <UserProg2Dos16Mode>0</UserProg2Dos16Mode>

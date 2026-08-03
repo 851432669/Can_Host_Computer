@@ -4,6 +4,19 @@
 #include "boot_key.h"
 #include <string.h>
 
+/*
+ * CAN Bootloader 执行流程概述：
+ *   1. 读取带备份的活动槽位记录和升级请求标志。
+ *   2. 有升级请求时进入升级模式；35 秒没有升级报文且活动 App 有效时，
+ *      清除请求标志并返回活动 App。普通复位仍保留 8 秒恢复窗口。
+ *   3. 接收每包 4 字节的密文，用 AES-CTR 解密后写入非活动 App 槽位。
+ *   4. 依次校验 HMAC-SHA256、CRC32 和 Cortex-M3 向量表，全部通过后
+ *      才切换活动槽位记录。
+ *
+ * Flash 写操作只允许在主循环中执行。CAN 中断只复制报文并设置事件标志，
+ * 以缩短中断执行时间，同时避免 Flash 操作与接收回调产生竞争。
+ */
+
 CAN_HandleTypeDef hcan;
 
 #define APP_A_ADDRESS      APP_SLOT_A_ADDRESS
@@ -16,10 +29,11 @@ CAN_HandleTypeDef hcan;
 #define SLOT_B_MARK_1      0x5AA5U
 #define SLOT_B_MARK_2      0xA55AU
 #define RESUME_MAGIC       0x52534D31U
-/* 44 KiB / 4-byte packets = 11264 packets.  A 1 KiB state page has room
-   for 126 progress records, so 128 packets/checkpoint covers a full slot. */
+/* 44 KiB / 每包 4 字节 = 11264 包。1 KiB 状态页可保存 126 条进度记录，
+   因此每 128 包保存一次断点即可覆盖完整槽位。 */
 #define RESUME_INTERVAL    128U
 #define BOOT_RECOVERY_WINDOW_MS 8000U
+#define BOOT_UPDATE_IDLE_TIMEOUT_MS 35000U
 #define BOOT_LED_PERIOD_MS      500U
 #define BOOT_LED_ON_TIME_MS     100U
 
@@ -38,6 +52,7 @@ CAN_HandleTypeDef hcan;
 #define CMD_PROGRESS      0x14U
 #define CMD_SEC_NONCE     0x15U
 #define CMD_AUTH_TAG      0x16U
+#define CMD_ROLLBACK      0x17U
 
 #define STATUS_OK         0x00U
 #define STATUS_BAD_CMD    0x01U
@@ -58,10 +73,13 @@ typedef struct
   uint8_t data[8];
 } BootRxFrame;
 
+/* 中断到主循环的报文交接，以及带频率限制的 LED 收发指示状态。 */
 static volatile BootRxFrame rx_frame;
 static volatile uint8_t rx_pending;
 static volatile uint8_t led5_event;
 static volatile uint8_t led6_event;
+/* 每个置位bit对应一个需要触发LED5的CAN发送邮箱。状态查询应答不会置位。 */
+static volatile uint32_t tx_led_mailboxes;
 static uint32_t led5_off_at;
 static uint32_t led6_off_at;
 static uint32_t led5_next_at;
@@ -69,6 +87,7 @@ static uint32_t led6_next_at;
 static uint32_t boot_led_off_at;
 static uint32_t boot_led_next_at;
 static uint32_t app_jump_at;
+static uint32_t update_idle_at;
 static uint8_t update_selected;
 static uint8_t transfer_active;
 static uint32_t image_size;
@@ -83,6 +102,7 @@ static uint32_t nonce_received_mask;
 static uint32_t tag_received_mask;
 static Aes128Ctx aes_context;
 
+/* 每次只擦除一个物理 1 KiB 页，返回值可直接作为 CAN 协议状态码。 */
 static uint8_t ErasePage(uint32_t page)
 {
   FLASH_EraseInitTypeDef erase = {0};
@@ -121,6 +141,8 @@ static uint8_t ResumeWriteBytes(uint32_t address, const uint8_t *data, uint32_t 
 
 static uint8_t SaveResumeHeader(void)
 {
+  /* 新固件身份会使旧断点全部失效。先保存元数据，复位后才能在续传前判断
+   * 上位机固件与目标固件是否仍然一致。 */
   uint8_t status = ErasePage(RESUME_STATE_ADDRESS);
   if (status != STATUS_OK) return status;
   HAL_FLASH_Unlock();
@@ -136,6 +158,8 @@ static uint8_t SaveResumeHeader(void)
 
 static uint8_t SaveResumeProgress(void)
 {
+  /* 进度记录采用只追加格式（字节数、序号、序号反码），利用反码识别掉电造成的
+   * 半写入记录。 */
   uint32_t address;
   for (address = RESUME_STATE_ADDRESS + 64U;
        address < RESUME_STATE_ADDRESS + FLASH_PAGE_BYTES; address += 8U)
@@ -152,6 +176,7 @@ static uint8_t SaveResumeProgress(void)
 
 static void RestoreResumeState(void)
 {
+  /* 扫描到第一个擦除态或半写入断点为止，只信任最后一条完整记录。 */
   uint32_t address;
   uint16_t seq, inv;
   if (*(const uint32_t *)RESUME_STATE_ADDRESS != RESUME_MAGIC) return;
@@ -211,6 +236,8 @@ static void WriteLe32(uint8_t *data, uint32_t value)
 
 static uint8_t ImageHmacIsValid(void)
 {
+  /* 按照上位机相同的“域标识 + 元数据 + 密文字节流”计算认证值。Flash 中保存
+   * 的是明文，因此再次执行 CTR 还原密文，避免申请整幅镜像大小的缓冲区。 */
   static const uint8_t domain[6] = {'C','A','N','F','W','1'};
   Hmac256Ctx context;
   uint8_t metadata[28];
@@ -233,8 +260,7 @@ static uint8_t ImageHmacIsValid(void)
     count = image_size - offset;
     if (count > sizeof(block)) count = sizeof(block);
     memcpy(block, (const void *)(target_address + offset), count);
-    /* CTR is symmetric: encrypt the stored plaintext again to reconstruct
-       the exact ciphertext authenticated by the host. */
+    /* CTR 加解密对称：再次处理 Flash 明文即可还原上位机参与认证的原始密文。 */
     BootAes128Ctr(&aes_context, image_nonce, offset, block, count);
     BootHmac256Update(&context, block, count);
   }
@@ -246,12 +272,14 @@ static uint8_t ImageHmacIsValid(void)
 
 static uint8_t AppIsValid(uint32_t address)
 {
+  /* 此处只判断结构上是否可启动，不判断固件真实性；新槽位激活前还必须通过
+   * HMAC 和 CRC 校验。 */
   uint32_t stack = *(const uint32_t *)address;
   uint32_t reset = *(const uint32_t *)(address + 4U);
   uint32_t reset_address = reset & ~1U;
 
-  /* STM32F103C8T6 SRAM: 0x20000000..0x20004FFF.  MSP may legally point
-     one byte past the RAM end (0x20005000) and must be word aligned. */
+  /* STM32F103CBT6 SRAM 范围为 0x20000000..0x20004FFF。MSP 可以合法指向
+     RAM 末尾后一地址 0x20005000，但必须按字对齐。 */
   if ((stack < 0x20000000U) || (stack > 0x20005000U) || ((stack & 3U) != 0U))
     return 0U;
   if ((reset & 1U) == 0U)
@@ -311,6 +339,8 @@ static uint32_t ReadDeviceInfoPart(uint8_t part)
 
 static uint8_t ReadSlotPage(uint32_t page, uint8_t *found)
 {
+  /* 每条记录包含两个互补标记。只追加记录配合备份页，可保证主记录页换页期间
+   * 仍能恢复之前的活动槽位。 */
   uint32_t address;
   uint8_t slot = 0U;
   *found = 0U;
@@ -375,6 +405,8 @@ static uint8_t ProgramSlotRecord(uint32_t address, uint8_t slot)
 
 static uint8_t AppendActiveSlot(uint8_t slot)
 {
+  /* 不能擦除唯一有效副本：先把最新槽位写入备份页，再重建主记录页，最后清除
+   * 临时备份。 */
   uint32_t address;
   uint8_t status;
 
@@ -386,8 +418,8 @@ static uint8_t AppendActiveSlot(uint8_t slot)
       return ProgramSlotRecord(address, slot);
     }
   }
-  /* Journal full: back up the old active slot before erasing the dedicated
-     Boot record page.  Startup falls back to this page if power is lost. */
+  /* 日志页已满：擦除 Boot 主记录页前先备份旧活动槽位；如果此时掉电，
+     下次启动会从备份页恢复。 */
   status = EraseFlashPage(RECORD_BACKUP_PAGE);
   if (status == STATUS_OK)
     status = ProgramSlotRecord(RECORD_BACKUP_PAGE, active_slot);
@@ -435,6 +467,8 @@ static uint8_t SetUpgradeRequest(void)
 
 static void JumpToApp(uint32_t address)
 {
+  /* 跳转前必须关闭外设和中断。替换 MSP 后，由 App 重新配置自己的向量表、
+   * 时钟和 CAN。 */
   uint32_t app_stack;
   uint32_t app_reset;
   uint32_t index;
@@ -460,9 +494,8 @@ static void JumpToApp(uint32_t address)
   SysTick->CTRL = 0U;
   SysTick->LOAD = 0U;
   SysTick->VAL = 0U;
-  /* Remove every enabled/pending interrupt left by Boot.  Otherwise App can
-     service a stale CAN IRQ immediately after __enable_irq(), before its own
-     CAN handle has been initialized. */
+  /* 清除 Boot 遗留的全部使能和待处理中断，防止 App 重新开中断后，在自己的
+     CAN 句柄尚未初始化时立即响应旧 CAN 中断。 */
   for (index = 0U; index < 8U; ++index)
   {
     NVIC->ICER[index] = 0xFFFFFFFFU;
@@ -495,11 +528,27 @@ static void SendResponse(uint8_t command, uint8_t status, uint16_t sequence, uin
   data[6] = (uint8_t)(value >> 16);
   data[7] = (uint8_t)(value >> 24);
 
-  (void)HAL_CAN_AddTxMessage(&hcan, &header, data, &mailbox);
+  /* 在关中断区间内提交邮箱并记录LED属性，避免发送完成回调早于属性写入。
+   * GUI后台使用的INFO/DEVICE_INFO应答不触发LED5。 */
+  {
+    uint32_t primask = __get_PRIMASK();
+    __disable_irq();
+    if (HAL_CAN_AddTxMessage(&hcan, &header, data, &mailbox) == HAL_OK)
+    {
+      if ((command == CMD_INFO) || (command == CMD_DEVICE_INFO))
+        tx_led_mailboxes &= ~mailbox;
+      else
+        tx_led_mailboxes |= mailbox;
+    }
+    if (primask == 0U)
+      __enable_irq();
+  }
 }
 
 static uint8_t EraseAppArea(void)
 {
+  /* 只擦除非活动目标槽位；完整镜像通过结束阶段全部校验前，当前活动 App
+   * 始终保持不变。 */
   FLASH_EraseInitTypeDef erase = {0};
   uint32_t page_error = 0U;
 
@@ -518,6 +567,8 @@ static uint8_t EraseAppArea(void)
 
 static uint8_t ProgramData(const uint8_t *data, uint8_t length)
 {
+  /* 每个 CAN 数据包最多携带 4 字节固件密文。AES-CTR 无需填充，并支持从任意
+   * 断点偏移继续解密。 */
   uint8_t i;
   uint16_t halfword;
   uint32_t address = target_address + received_size;
@@ -546,11 +597,12 @@ static uint8_t ProgramData(const uint8_t *data, uint8_t length)
 
 static void ProcessFrame(const BootRxFrame *frame)
 {
+  /* 在此严格执行“安全元数据 -> START -> 顺序 DATA -> FINISH”状态机；
+   * 乱序或非预期命令不会推进 Flash 写入状态。 */
   uint8_t command;
   uint8_t status;
   uint16_t sequence;
   uint8_t length;
-  uint8_t reset_before_jump = 0U;
 
   if ((frame->header.IDE != CAN_ID_STD) || (frame->header.RTR != CAN_RTR_DATA) ||
       (frame->header.DLC == 0U))
@@ -559,6 +611,17 @@ static void ProcessFrame(const BootRxFrame *frame)
   }
 
   command = frame->data[0];
+  /* 仅真正参与升级的报文刷新35秒空闲计时。GUI的CMD_INFO状态轮询不能让
+   * STM32永久停留在Boot模式。 */
+  if (update_selected &&
+      (((frame->header.StdId == CAN_ID_DATA) && (command == CMD_DATA)) ||
+       ((frame->header.StdId == CAN_ID_COMMAND) &&
+        ((command == CMD_PROGRESS) || (command == CMD_SEC_NONCE) ||
+         (command == CMD_AUTH_TAG) || (command == CMD_START) ||
+         (command == CMD_FINISH) || (command == CMD_ABORT)))))
+  {
+    update_idle_at = HAL_GetTick() + BOOT_UPDATE_IDLE_TIMEOUT_MS;
+  }
   if (frame->header.StdId == CAN_ID_COMMAND)
   {
     if ((command == CMD_JUMP_APP) && (frame->header.DLC >= 2U) && (frame->data[1] == 0xA5U))
@@ -570,8 +633,8 @@ static void ProcessFrame(const BootRxFrame *frame)
       }
       if (UpgradeRequested())
       {
-        /* "Run App without upgrading" explicitly abandons any saved
-           transfer.  Clear resume state before clearing the request flag. */
+        /* “不升级，运行 App”表示明确放弃已保存任务；先清除续传状态，
+           再清除升级请求标志。 */
         status = ErasePage(RESUME_STATE_ADDRESS);
         if (status == STATUS_OK)
           status = EraseUpgradeRequest();
@@ -580,12 +643,42 @@ static void ProcessFrame(const BootRxFrame *frame)
           SendResponse(command, status, 0U, 0U);
           return;
         }
-        reset_before_jump = 1U;
       }
       SendResponse(command, STATUS_OK, 0U, 0U);
       HAL_Delay(50U);
-      if (reset_before_jump)
-        NVIC_SystemReset();
+      /* 升级请求已经清除，可直接跳转活动App，不再复位并重复等待8秒。 */
+      JumpToApp(SlotAddress(active_slot));
+    }
+    else if ((command == CMD_ROLLBACK) && (frame->header.DLC >= 2U) &&
+             (frame->data[1] == 0xA5U))
+    {
+      uint8_t rollback_slot = (uint8_t)(active_slot ^ 1U);
+      if (!AppIsValid(SlotAddress(rollback_slot)))
+      {
+        SendResponse(command, STATUS_NO_APP, rollback_slot,
+                     AppInvalidVector(SlotAddress(rollback_slot)));
+        return;
+      }
+
+      /* 回退表示明确放弃当前升级任务。先清除断点和升级请求，再切换活动槽；
+       * 任一步失败都不会跳转到未经验证的镜像。 */
+      status = ErasePage(RESUME_STATE_ADDRESS);
+      if ((status == STATUS_OK) && UpgradeRequested())
+        status = EraseUpgradeRequest();
+      if (status == STATUS_OK)
+        status = AppendActiveSlot(rollback_slot);
+      if (status != STATUS_OK)
+      {
+        SendResponse(command, status, rollback_slot, 0U);
+        return;
+      }
+
+      active_slot = rollback_slot;
+      update_selected = 0U;
+      transfer_active = 0U;
+      update_idle_at = 0U;
+      SendResponse(command, STATUS_OK, active_slot, SlotAddress(active_slot));
+      HAL_Delay(50U);
       JumpToApp(SlotAddress(active_slot));
     }
     else if ((command == CMD_ENTER_UPDATE) && (frame->header.DLC >= 2U) && (frame->data[1] == 0xA5U))
@@ -595,6 +688,7 @@ static void ProcessFrame(const BootRxFrame *frame)
       {
         update_selected = 1U;
         target_address = SlotAddress((uint8_t)(active_slot ^ 1U));
+        update_idle_at = HAL_GetTick() + BOOT_UPDATE_IDLE_TIMEOUT_MS;
         boot_led_off_at = 0U;
         HAL_GPIO_WritePin(GPIOA, GPIO_PIN_9, GPIO_PIN_RESET);
       }
@@ -672,8 +766,8 @@ static void ProcessFrame(const BootRxFrame *frame)
       else if (transfer_active && (requested_size == image_size) &&
                (requested_crc == image_crc))
       {
-        /* Reconnected host is sending the same image.  Keep Flash contents
-           and return the next packet number plus committed byte count. */
+        /* 重连后的上位机发送的是同一固件：保留 Flash 内容，并返回下一包序号
+           和已经提交的字节数。 */
         SendResponse(command, STATUS_OK, expected_sequence, received_size);
       }
       else
@@ -761,8 +855,7 @@ static void ProcessFrame(const BootRxFrame *frame)
       status = STATUS_BAD_STATE;
     else if ((expected_sequence != 0U) && (sequence == (uint16_t)(expected_sequence - 1U)))
     {
-      /* The previous ACK may have been lost.  Acknowledge the duplicate
-         without programming the same Flash halfwords again. */
+      /* 上一个应答可能丢失：对重复数据包再次应答，但不重复写入 Flash 半字。 */
       status = STATUS_OK;
     }
     else if (sequence != expected_sequence)
@@ -816,13 +909,13 @@ int main(void)
   if (UpgradeRequested())
   {
     update_selected = 1U;
+    update_idle_at = HAL_GetTick() + BOOT_UPDATE_IDLE_TIMEOUT_MS;
     HAL_GPIO_WritePin(GPIOA, GPIO_PIN_9, GPIO_PIN_RESET);
   }
   else if (AppIsValid(SlotAddress(active_slot)))
   {
-    /* Keep a short CAN recovery window.  It allows installation of the first
-       flag-aware App and provides a way back into Boot when an older App is
-       still present.  With a pending flag, this timeout is never started. */
+    /* 保留一个短 CAN 恢复窗口，既可安装首个支持升级标志的 App，也能在旧 App
+       仍存在时返回 Boot；存在待处理升级标志时不会启动此超时。 */
     app_jump_at = HAL_GetTick() + BOOT_RECOVERY_WINDOW_MS;
   }
 
@@ -842,8 +935,25 @@ int main(void)
       app_jump_at = 0U;
       JumpToApp(SlotAddress(active_slot));
     }
-    /* Before the host makes its choice, LED7 gives a 100 ms pulse every
-       500 ms.  Once update mode is selected, LED7 remains continuously on. */
+    if (update_selected && (update_idle_at != 0U) &&
+        AppIsValid(SlotAddress(active_slot)) &&
+        ((int32_t)(HAL_GetTick() - update_idle_at) >= 0))
+    {
+      /* 活动槽从未在升级过程中擦除，因此超时后可安全返回旧App。只清除升级
+       * 请求，保留RESUME_STATE断点；下次App再次请求升级时仍可继续传输。 */
+      if (EraseUpgradeRequest() == STATUS_OK)
+      {
+        update_selected = 0U;
+        update_idle_at = 0U;
+        JumpToApp(SlotAddress(active_slot));
+      }
+      else
+      {
+        /* Flash偶发失败时延后重试，避免主循环连续执行擦除。 */
+        update_idle_at = HAL_GetTick() + BOOT_UPDATE_IDLE_TIMEOUT_MS;
+      }
+    }
+    /* 上位机作出选择前，LED7 每 500 ms 点亮 100 ms；选定升级模式后 LED7 常亮。 */
     if (!update_selected && (boot_led_off_at == 0U) &&
         ((int32_t)(HAL_GetTick() - boot_led_next_at) >= 0))
     {
@@ -939,10 +1049,10 @@ static void MX_GPIO_Init(void)
   gpio.Pull = GPIO_NOPULL;
   gpio.Speed = GPIO_SPEED_FREQ_LOW;
   HAL_GPIO_Init(GPIOA, &gpio);
-  /* LED5/LED6/LED7 are active-low; LED14 is active-high. */
+  /* LED5、LED6、LED7 为低电平点亮，LED14 为高电平点亮。 */
   HAL_GPIO_WritePin(GPIOA, GPIO_PIN_5 | GPIO_PIN_8, GPIO_PIN_SET);
-  HAL_GPIO_WritePin(GPIOA, GPIO_PIN_4, GPIO_PIN_RESET); /* LED14 off */
-  HAL_GPIO_WritePin(GPIOA, GPIO_PIN_9, GPIO_PIN_SET);   /* LED7 off; waiting blink is in main */
+  HAL_GPIO_WritePin(GPIOA, GPIO_PIN_4, GPIO_PIN_RESET); /* 熄灭 LED14 */
+  HAL_GPIO_WritePin(GPIOA, GPIO_PIN_9, GPIO_PIN_SET);   /* 先熄灭 LED7，等待闪烁由主循环控制 */
 }
 
 void HAL_CAN_RxFifo0MsgPendingCallback(CAN_HandleTypeDef *handle)
@@ -959,26 +1069,42 @@ void HAL_CAN_RxFifo0MsgPendingCallback(CAN_HandleTypeDef *handle)
         rx_frame.data[i] = data[i];
       rx_pending = 1U;
     }
-    led6_event = 1U;
+    /* GUI周期发送的模式/设备信息查询不触发LED6，其余CAN报文保持原指示。 */
+    if (!((header.IDE == CAN_ID_STD) && (header.RTR == CAN_RTR_DATA) &&
+          (header.StdId == CAN_ID_COMMAND) && (header.DLC >= 1U) &&
+          ((data[0] == CMD_INFO) || (data[0] == CMD_DEVICE_INFO))))
+      led6_event = 1U;
   }
 }
 
 void HAL_CAN_TxMailbox0CompleteCallback(CAN_HandleTypeDef *handle)
 {
   (void)handle;
-  led5_event = 1U;
+  if ((tx_led_mailboxes & CAN_TX_MAILBOX0) != 0U)
+  {
+    tx_led_mailboxes &= ~CAN_TX_MAILBOX0;
+    led5_event = 1U;
+  }
 }
 
 void HAL_CAN_TxMailbox1CompleteCallback(CAN_HandleTypeDef *handle)
 {
   (void)handle;
-  led5_event = 1U;
+  if ((tx_led_mailboxes & CAN_TX_MAILBOX1) != 0U)
+  {
+    tx_led_mailboxes &= ~CAN_TX_MAILBOX1;
+    led5_event = 1U;
+  }
 }
 
 void HAL_CAN_TxMailbox2CompleteCallback(CAN_HandleTypeDef *handle)
 {
   (void)handle;
-  led5_event = 1U;
+  if ((tx_led_mailboxes & CAN_TX_MAILBOX2) != 0U)
+  {
+    tx_led_mailboxes &= ~CAN_TX_MAILBOX2;
+    led5_event = 1U;
+  }
 }
 
 void Error_Handler(void)
