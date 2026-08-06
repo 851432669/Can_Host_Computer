@@ -1,0 +1,312 @@
+"""SQLite本地连接会话和固件烧录审计记录。"""
+
+from __future__ import annotations
+
+import binascii
+import hashlib
+import json
+import logging
+from logging.handlers import RotatingFileHandler
+import os
+import re
+import sqlite3
+import tempfile
+import time
+import uuid
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+try:
+    # 正常由 main.py 作为 app.storage 包加载。
+    from ..firmware_tools import firmware_trace_metadata
+except ImportError:  # 兼容直接执行 audit.py 的诊断场景
+    import sys
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+    from app.firmware_tools import firmware_trace_metadata
+
+BEIJING_TZ = timezone(timedelta(hours=8), name="Asia/Shanghai")
+COMMAND_PATTERN = re.compile(r"命令\s*0x([0-9A-Fa-f]{2})")
+STATUS_PATTERN = re.compile(r"状态码=0x([0-9A-Fa-f]{2})")
+
+
+def _now() -> tuple[int, str]:
+    current = datetime.now(BEIJING_TZ)
+    return int(time.time() * 1000), current.isoformat(timespec="milliseconds")
+
+
+def default_database_path() -> Path:
+    override = os.environ.get("CAN_UPGRADE_DATA_DIR")
+    if override:
+        return Path(override) / "upgrade_history.db"
+    base = Path(os.environ.get("LOCALAPPDATA", Path.home() / "AppData" / "Local"))
+    return base / "STM32CANUpgrade" / "data" / "upgrade_history.db"
+
+
+def collect_firmware_audit(firmware_path: str, key_path: str) -> dict[str, object]:
+    """收集固件和密钥指纹；绝不保存AES/HMAC密钥原文。"""
+    path = Path(firmware_path)
+    result: dict[str, object] = {
+        "firmware_path": str(path.resolve()),
+        "firmware_file_name": path.name,
+        "firmware_file_format": path.suffix.lstrip(".").upper(),
+    }
+    try:
+        result.update(firmware_trace_metadata(path))
+    except Exception as exc:
+        result["metadata_error"] = str(exc)
+        try:
+            raw = path.read_bytes()
+            result.update({
+                "firmware_file_size": len(raw),
+                "firmware_sha256": hashlib.sha256(raw).hexdigest(),
+                "firmware_crc32": binascii.crc32(raw) & 0xFFFFFFFF,
+            })
+        except OSError:
+            pass
+    try:
+        key = Path(key_path).read_bytes()
+        if len(key) != 48:
+            key = bytes.fromhex(key.decode("ascii"))
+        result["key_id"] = hashlib.sha256(key).hexdigest()[:16].upper()
+    except Exception:
+        result["key_id"] = "UNKNOWN"
+    return result
+
+
+class LocalAuditStore:
+    """以一次CAN连接为会话，关联该连接期间的全部烧录记录。"""
+
+    def __init__(self, path: Path | None = None):
+        self.path = path or default_database_path()
+        try:
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+        except OSError:
+            self.path = Path(tempfile.gettempdir()) / "STM32CANUpgrade" / "data" / "upgrade_history.db"
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+        self.log_path = self.path.parent.parent / "logs" / "app.log"
+        self.log_path.parent.mkdir(parents=True, exist_ok=True)
+        self.logger = logging.getLogger("stm32_can_upgrade")
+        if not self.logger.handlers:
+            try:
+                handler = RotatingFileHandler(
+                    self.log_path, maxBytes=2 * 1024 * 1024, backupCount=3,
+                    encoding="utf-8",
+                )
+                handler.setFormatter(logging.Formatter(
+                    "%(asctime)s %(levelname)s %(message)s",
+                    datefmt="%Y-%m-%d %H:%M:%S",
+                ))
+                self.logger.addHandler(handler)
+            except OSError:
+                # 日志只是辅助诊断；目录不可写时不能阻止离线CAN工具启动。
+                self.logger.addHandler(logging.NullHandler())
+            self.logger.setLevel(logging.INFO)
+        try:
+            self.connection = sqlite3.connect(self.path, timeout=5.0)
+            self.connection.execute("PRAGMA journal_mode=WAL")
+        except sqlite3.Error:
+            # 极少数受限环境无法写入用户目录时，先保证CAN功能可启动；
+            # 正常桌面环境仍使用上面的持久化SQLite文件。
+            try:
+                self.connection.close()
+            except Exception:
+                pass
+            self.path = Path(":memory:")
+            self.connection = sqlite3.connect(":memory:")
+        self.connection.execute("PRAGMA foreign_keys=ON")
+        try:
+            self._create_schema()
+            self._recover_interrupted_records()
+        except sqlite3.Error:
+            # 数据库文件存在但被设为只读时，建表/恢复阶段也可能失败。
+            self.connection.close()
+            self.path = Path(":memory:")
+            self.connection = sqlite3.connect(":memory:")
+            self.connection.execute("PRAGMA foreign_keys=ON")
+            self._create_schema()
+            self._recover_interrupted_records()
+
+    def _create_schema(self) -> None:
+        self.connection.executescript("""
+        CREATE TABLE IF NOT EXISTS schema_versions (
+            version INTEGER PRIMARY KEY,
+            applied_at_bjt TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS connection_sessions (
+            session_id TEXT PRIMARY KEY,
+            connected_epoch_ms INTEGER NOT NULL,
+            connected_at_bjt TEXT NOT NULL,
+            disconnected_epoch_ms INTEGER,
+            disconnected_at_bjt TEXT,
+            disconnect_reason TEXT,
+            interface_name TEXT NOT NULL,
+            backend TEXT NOT NULL,
+            channel TEXT NOT NULL,
+            bitrate INTEGER NOT NULL,
+            adapter_info TEXT,
+            stm32_uid TEXT,
+            stm32_flash_kb INTEGER,
+            hardware_major INTEGER,
+            hardware_minor INTEGER,
+            boot_version_code INTEGER,
+            app_version_code INTEGER,
+            mode_at_connect TEXT
+        );
+        CREATE TABLE IF NOT EXISTS upgrade_records (
+            upgrade_id TEXT PRIMARY KEY,
+            session_id TEXT NOT NULL REFERENCES connection_sessions(session_id),
+            started_epoch_ms INTEGER NOT NULL,
+            started_at_bjt TEXT NOT NULL,
+            finished_epoch_ms INTEGER,
+            finished_at_bjt TEXT,
+            result TEXT NOT NULL,
+            firmware_path TEXT,
+            firmware_file_name TEXT,
+            firmware_file_format TEXT,
+            firmware_file_size INTEGER,
+            firmware_sha256 TEXT,
+            firmware_crc32 INTEGER,
+            firmware_app_version_code INTEGER,
+            key_id TEXT,
+            failed_command_code INTEGER,
+            failed_status_code INTEGER,
+            failure_reason TEXT
+        );
+        CREATE TABLE IF NOT EXISTS operation_events (
+            event_id INTEGER PRIMARY KEY AUTOINCREMENT,
+            session_id TEXT REFERENCES connection_sessions(session_id),
+            occurred_epoch_ms INTEGER NOT NULL,
+            occurred_at_bjt TEXT NOT NULL,
+            event_type TEXT NOT NULL,
+            details_json TEXT
+        );
+        CREATE INDEX IF NOT EXISTS idx_upgrade_session
+            ON upgrade_records(session_id, started_epoch_ms);
+        CREATE INDEX IF NOT EXISTS idx_event_session
+            ON operation_events(session_id, occurred_epoch_ms);
+        """)
+        epoch_ms, bjt = _now()
+        del epoch_ms
+        self.connection.execute(
+            "INSERT OR IGNORE INTO schema_versions(version, applied_at_bjt) VALUES(1, ?)",
+            (bjt,),
+        )
+        self.connection.commit()
+
+    def _recover_interrupted_records(self) -> None:
+        epoch_ms, bjt = _now()
+        self.connection.execute(
+            """UPDATE upgrade_records SET result='INTERRUPTED',
+               finished_epoch_ms=?, finished_at_bjt=?,
+               failure_reason=COALESCE(failure_reason, '上位机异常退出或电脑断电')
+               WHERE result='RUNNING'""",
+            (epoch_ms, bjt),
+        )
+        self.connection.execute(
+            """UPDATE connection_sessions SET disconnected_epoch_ms=?,
+               disconnected_at_bjt=?, disconnect_reason='上位机异常退出或电脑断电'
+               WHERE disconnected_epoch_ms IS NULL""",
+            (epoch_ms, bjt),
+        )
+        self.connection.commit()
+
+    def add_event(self, session_id: str | None, event_type: str,
+                  details: dict[str, object] | None = None) -> None:
+        epoch_ms, bjt = _now()
+        self.connection.execute(
+            """INSERT INTO operation_events(
+               session_id, occurred_epoch_ms, occurred_at_bjt, event_type, details_json)
+               VALUES(?, ?, ?, ?, ?)""",
+            (session_id, epoch_ms, bjt, event_type,
+             json.dumps(details or {}, ensure_ascii=False)),
+        )
+        self.connection.commit()
+        self.logger.info("%s %s", event_type, details or {})
+
+    def start_session(self, interface_name: str, backend: str, channel: str,
+                      bitrate: int, mode: str,
+                      device_info: dict[str, object]) -> str:
+        session_id = str(uuid.uuid4())
+        epoch_ms, bjt = _now()
+        self.connection.execute(
+            """INSERT INTO connection_sessions(
+               session_id, connected_epoch_ms, connected_at_bjt,
+               interface_name, backend, channel, bitrate, adapter_info,
+               stm32_uid, stm32_flash_kb, hardware_major, hardware_minor,
+               boot_version_code, app_version_code, mode_at_connect)
+               VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            (session_id, epoch_ms, bjt, interface_name, backend, channel, bitrate,
+             str(device_info.get("can_channel_info", "")),
+             device_info.get("uid"), device_info.get("flash_kb"),
+             device_info.get("hardware_major"), device_info.get("hardware_minor"),
+             device_info.get("boot_version_code"), device_info.get("app_version_code"),
+             mode),
+        )
+        self.connection.commit()
+        self.add_event(session_id, "CAN_CONNECTED", {
+            "mode": mode, "device_info": device_info,
+        })
+        return session_id
+
+    def finish_session(self, session_id: str, reason: str) -> None:
+        epoch_ms, bjt = _now()
+        self.add_event(session_id, "CAN_DISCONNECTED", {"reason": reason})
+        self.connection.execute(
+            """UPDATE connection_sessions SET disconnected_epoch_ms=?,
+               disconnected_at_bjt=?, disconnect_reason=? WHERE session_id=?""",
+            (epoch_ms, bjt, reason, session_id),
+        )
+        self.connection.commit()
+
+    def start_upgrade(self, session_id: str,
+                      metadata: dict[str, object]) -> str:
+        upgrade_id = str(uuid.uuid4())
+        epoch_ms, bjt = _now()
+        self.connection.execute(
+            """INSERT INTO upgrade_records(
+               upgrade_id, session_id, started_epoch_ms, started_at_bjt, result,
+               firmware_path, firmware_file_name, firmware_file_format,
+               firmware_file_size, firmware_sha256, firmware_crc32,
+               firmware_app_version_code, key_id)
+               VALUES(?, ?, ?, ?, 'RUNNING', ?, ?, ?, ?, ?, ?, ?, ?)""",
+            (upgrade_id, session_id, epoch_ms, bjt,
+             metadata.get("firmware_path"), metadata.get("firmware_file_name"),
+             metadata.get("firmware_file_format"), metadata.get("firmware_file_size"),
+             metadata.get("firmware_sha256"), metadata.get("firmware_crc32"),
+             metadata.get("firmware_app_version_code"), metadata.get("key_id")),
+        )
+        self.connection.commit()
+        self.add_event(session_id, "FLASH_STARTED", {
+            "upgrade_id": upgrade_id,
+            "file_name": metadata.get("firmware_file_name"),
+        })
+        return upgrade_id
+
+    def finish_upgrade(self, upgrade_id: str, success: bool,
+                       error_message: str = "") -> None:
+        epoch_ms, bjt = _now()
+        command_match = COMMAND_PATTERN.search(error_message)
+        status_match = STATUS_PATTERN.search(error_message)
+        command = int(command_match.group(1), 16) if command_match else None
+        status = int(status_match.group(1), 16) if status_match else None
+        result = "SUCCESS" if success else "FAILED"
+        row = self.connection.execute(
+            "SELECT session_id FROM upgrade_records WHERE upgrade_id=?",
+            (upgrade_id,),
+        ).fetchone()
+        self.connection.execute(
+            """UPDATE upgrade_records SET finished_epoch_ms=?, finished_at_bjt=?,
+               result=?, failed_command_code=?, failed_status_code=?, failure_reason=?
+               WHERE upgrade_id=?""",
+            (epoch_ms, bjt, result, command, status,
+             None if success else error_message, upgrade_id),
+        )
+        self.connection.commit()
+        if row:
+            self.add_event(row[0], "FLASH_SUCCEEDED" if success else "FLASH_FAILED", {
+                "upgrade_id": upgrade_id, "command_code": command,
+                "status_code": status, "reason": error_message,
+            })
+
+    def close(self) -> None:
+        self.connection.close()
