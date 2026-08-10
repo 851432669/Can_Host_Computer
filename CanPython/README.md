@@ -8,8 +8,9 @@ py -m pip install -r requirements.txt
 py main.py
 ```
 
-程序默认直接进入离线CAN升级界面，不依赖MySQL或FastAPI服务器。服务器代码保留在
-`app/server_client.py`作为后续云端适配接口，当前不会在启动时连接或阻止CAN操作。
+程序先进入本地授权登录界面，不依赖MySQL、FastAPI或云服务器。账号注册和修改密码
+采用离线申请文件与管理员Ed25519签名授权；登录成功后进入CAN升级界面。服务器代码
+仅作为后续云端适配接口保留，当前不会在启动时连接。
 
 界面分为两个步骤：
 
@@ -45,11 +46,27 @@ app/canbus/transport.py         CAN帧收发、超时和重试
 app/firmware_tools/codec.py     BIN/HEX、AES-CTR、HMAC和元数据
 app/services/bootloader.py      Boot/App、A/B、断点续传和烧写业务
 app/network/upgrade_server.py   可选服务器和账号接口
+app/auth/                       本地账号、密码哈希、申请文件和签名校验
 app/storage/audit.py            SQLite本地审计
+app/gui/login_window.py         QQ风格登录、注册和忘记密码界面
 app/gui/main_window.py          PyQt6主窗口
 app/gui/workers.py              GUI后台线程
 app/legacy_core.py              旧版导入兼容层，不再增加业务代码
 ```
+
+## 本地账号与离线授权
+
+1. 注册页面填写账号、姓名、密码和确认密码，生成`*.canreq.json`申请文件。
+2. 管理员使用`..\LocalAuthAdmin\dist\CAN本地授权签发工具.exe`打开申请，选择
+   普通用户/管理员及授权天数，生成`*.canauth.json`。
+3. 用户回到生成申请的原电脑导入授权文件，完成注册并登录。
+4. 忘记密码采用相同申请和签发流程；普通登录只校验本地账号密码及授权有效期。
+
+客户端账号保存在`%LOCALAPPDATA%\STM32CANUpgrade\data\local_auth.db`，管理员签发
+记录保存在`LocalAuthAdmin\dist\data\issued_authorizations.db`。两端都保存账号、姓名、
+角色、注册/授权时间、授权天数和北京时间起止日期。密码不保存明文，只保存
+PBKDF2-HMAC-SHA256派生值。授权文件绑定申请ID和电脑ID，使用Ed25519签名且只能导入一次。
+管理员私钥只位于`LocalAuthAdmin\dist\keys`，绝不能复制到CAN升级上位机目录或发给用户。
 
 ## 硬件、通道和波特率
 
@@ -111,6 +128,9 @@ py main.py reset --interface pcan --channel PCAN_USBBUS1 --bitrate 125000
 - App 收到“复位到 Boot”命令后，先写入升级标志，再复位。
 - Boot 上电发现升级标志时强制留在升级模式。
 - HMAC、CRC32和App向量表检查全部成功后，Boot才切换槽、擦除升级标志并跳转App。
+- 开始擦除非活动槽之前，Boot会在`0x0801F400`回退状态页追加“未认证”记录；
+  只有HMAC、CRC32和向量表全部通过后才追加“认证有效”。App切换同时检查该记录，
+  因此半途失败但向量表看似合法的槽也不能跳转。
 - 升级中途断电或通信中断时，参数页不会被 App 区擦除；再次上电仍会进入 Boot 升级模式。
 - 没有升级标志且 App 有效时，Boot 会先提供 8 秒 CAN 恢复窗口，超时后跳转 App。
 - “不升级，运行App”会放弃非活动槽的续传记录，只跳转仍然有效的活动槽。

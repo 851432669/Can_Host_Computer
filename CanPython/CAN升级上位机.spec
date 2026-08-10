@@ -1,7 +1,11 @@
 # -*- mode: python ; coding: utf-8 -*-
 from pathlib import Path
 
-datas = [('firmware_key.hex', '.'), ('icons/logo_16x16.png', 'icons')]
+datas = [
+    ('firmware_key.hex', '.'),
+    ('icons/logo_16x16.png', 'icons'),
+    ('app/auth/admin_public_key.pem', 'app/auth'),
+]
 binaries = []
 hiddenimports = ['can.interfaces.pcan']
 # ZCAN主库会按相对路径读取kerneldlls内的DLL、INI和设备属性XML，必须完整收集。

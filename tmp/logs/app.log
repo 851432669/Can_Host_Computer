@@ -1,0 +1,2 @@
+2026-08-10 14:52:51 INFO CAN_CONNECTED {'mode': 'Boot 模式', 'device_info': {}}
+2026-08-10 14:52:52 INFO FLASH_STARTED {'upgrade_id': '3e7f4622-e411-46cb-bb86-f2a6cae88fd5', 'file_name': None}

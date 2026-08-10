@@ -28,6 +28,7 @@ CAN_HandleTypeDef hcan;
 #define SLOT_A_MARK_2      0x5AA5U
 #define SLOT_B_MARK_1      0x5AA5U
 #define SLOT_B_MARK_2      0xA55AU
+#define SLOT_STATE_BASE    0x6A50U
 #define RESUME_MAGIC       0x52534D31U
 /* 44 KiB / 每包 4 字节 = 11264 包。1 KiB 状态页可保存 126 条进度记录，
    因此每 128 包保存一次断点即可覆盖完整槽位。 */
@@ -295,6 +296,113 @@ static uint32_t AppInvalidVector(uint32_t address)
   if ((stack < 0x20000000U) || (stack > 0x20005000U) || ((stack & 3U) != 0U))
     return stack;
   return *(const uint32_t *)(address + 4U);
+}
+
+static uint8_t ReadSlotValidation(uint8_t slot, uint8_t *found)
+{
+  /* 回退状态页采用只追加记录：低两位依次表示“槽位”和“认证有效”。
+   * 第二个半字必须是第一个半字的反码，掉电造成的半条记录不会生效。 */
+  uint32_t address;
+  uint8_t valid = 0U;
+  *found = 0U;
+  for (address = ROLLBACK_STATE_ADDRESS;
+       address < ROLLBACK_STATE_ADDRESS + FLASH_PAGE_BYTES; address += 4U)
+  {
+    uint16_t value = *(const uint16_t *)address;
+    uint16_t inverse = *(const uint16_t *)(address + 2U);
+    if ((value == 0xFFFFU) && (inverse == 0xFFFFU))
+      break;
+    if (((value & 0xFFFCU) == SLOT_STATE_BASE) &&
+        ((uint16_t)~value == inverse) &&
+        (((value >> 1) & 1U) == slot))
+    {
+      valid = (uint8_t)(value & 1U);
+      *found = 1U;
+    }
+  }
+  return valid;
+}
+
+static uint8_t AppSlotIsBootable(uint8_t slot)
+{
+  uint8_t found;
+  uint8_t authenticated = ReadSlotValidation(slot, &found);
+
+  /* 新版Boot只启动有认证记录且向量表合法的镜像。首次启动的迁移函数会把
+   * 当前可运行槽登记为可信，把另一槽登记为不可切换。 */
+  if (!found || !authenticated)
+    return 0U;
+  return AppIsValid(BootSlotAddress(slot));
+}
+
+static uint8_t AppendSlotValidation(uint8_t slot, uint8_t valid)
+{
+  uint32_t address;
+  uint16_t value = (uint16_t)(SLOT_STATE_BASE |
+                              ((uint16_t)(slot & 1U) << 1) |
+                              (valid ? 1U : 0U));
+  uint16_t inverse = (uint16_t)~value;
+
+  for (address = ROLLBACK_STATE_ADDRESS;
+       address < ROLLBACK_STATE_ADDRESS + FLASH_PAGE_BYTES; address += 4U)
+  {
+    if ((*(const uint16_t *)address == 0xFFFFU) &&
+        (*(const uint16_t *)(address + 2U) == 0xFFFFU))
+    {
+      HAL_FLASH_Unlock();
+      if ((HAL_FLASH_Program(FLASH_TYPEPROGRAM_HALFWORD, address, value) != HAL_OK) ||
+          (HAL_FLASH_Program(FLASH_TYPEPROGRAM_HALFWORD, address + 2U, inverse) != HAL_OK))
+      {
+        HAL_FLASH_Lock();
+        return STATUS_FLASH;
+      }
+      HAL_FLASH_Lock();
+      return STATUS_OK;
+    }
+  }
+
+  /* 一页可保存256次状态变化。页满时宁可拒绝继续升级，也不能擦除唯一的
+   * 认证历史并让失败槽重新退化为“只看向量表”的不安全状态。 */
+  return STATUS_FLASH;
+}
+
+static uint8_t InitializeSlotValidation(uint8_t current_slot)
+{
+  /* 兼容从旧Boot升级：当前活动App结构合法时只信任当前槽，另一槽即使向量表
+   * 看起来正常也必须重新完整烧录。若当前槽已经损坏，则允许结构合法的另一槽
+   * 作为唯一迁移来源，避免两个槽同时被判死。 */
+  uint8_t found_a, found_b;
+  uint8_t valid_a = ReadSlotValidation(SLOT_A, &found_a);
+  uint8_t valid_b = ReadSlotValidation(SLOT_B, &found_b);
+  uint8_t preferred = SLOT_NONE;
+  uint8_t status;
+
+  (void)valid_a;
+  (void)valid_b;
+  if (found_a || found_b)
+  {
+    if (!found_a && (AppendSlotValidation(SLOT_A, 0U) != STATUS_OK))
+      return STATUS_FLASH;
+    if (!found_b && (AppendSlotValidation(SLOT_B, 0U) != STATUS_OK))
+      return STATUS_FLASH;
+    return STATUS_OK;
+  }
+
+  if (AppIsValid(BootSlotAddress(current_slot)))
+    preferred = current_slot;
+  else if (AppIsValid(BootSlotAddress((uint8_t)(current_slot ^ 1U))))
+    preferred = (uint8_t)(current_slot ^ 1U);
+
+  /* 先写唯一可信槽，确保两条初始化记录之间掉电时仍至少保留一个可启动App。 */
+  if (preferred != SLOT_NONE)
+  {
+    status = AppendSlotValidation(preferred, 1U);
+    if (status != STATUS_OK) return status;
+    return AppendSlotValidation((uint8_t)(preferred ^ 1U), 0U);
+  }
+  status = AppendSlotValidation(SLOT_A, 0U);
+  if (status != STATUS_OK) return status;
+  return AppendSlotValidation(SLOT_B, 0U);
 }
 
 static uint32_t SlotAddress(uint8_t slot)
@@ -626,7 +734,7 @@ static void ProcessFrame(const BootRxFrame *frame)
   {
     if ((command == CMD_JUMP_APP) && (frame->header.DLC >= 2U) && (frame->data[1] == 0xA5U))
     {
-      if (!AppIsValid(SlotAddress(active_slot)))
+      if (!AppSlotIsBootable(active_slot))
       {
         SendResponse(command, STATUS_NO_APP, 0U, 0U);
         return;
@@ -653,7 +761,7 @@ static void ProcessFrame(const BootRxFrame *frame)
              (frame->data[1] == 0xA5U))
     {
       uint8_t rollback_slot = (uint8_t)(active_slot ^ 1U);
-      if (!AppIsValid(SlotAddress(rollback_slot)))
+      if (!AppSlotIsBootable(rollback_slot))
       {
         SendResponse(command, STATUS_NO_APP, rollback_slot,
                      AppInvalidVector(SlotAddress(rollback_slot)));
@@ -774,7 +882,11 @@ static void ProcessFrame(const BootRxFrame *frame)
       {
         image_size = requested_size;
         image_crc = requested_crc;
-        status = EraseAppArea();
+        /* 擦除非活动槽之前先持久化“未认证”。即使写完向量表后断电，
+         * App切换也不会把半成品误认为可启动镜像。 */
+        status = AppendSlotValidation((uint8_t)(active_slot ^ 1U), 0U);
+        if (status == STATUS_OK)
+          status = EraseAppArea();
         received_size = 0U;
         expected_sequence = 0U;
         if (status == STATUS_OK)
@@ -806,7 +918,10 @@ static void ProcessFrame(const BootRxFrame *frame)
       }
       else
       {
-        status = AppendActiveSlot((uint8_t)(active_slot ^ 1U));
+        /* 只有HMAC、CRC和向量表全部通过后才恢复目标槽的认证状态。 */
+        status = AppendSlotValidation((uint8_t)(active_slot ^ 1U), 1U);
+        if (status == STATUS_OK)
+          status = AppendActiveSlot((uint8_t)(active_slot ^ 1U));
         if (status != STATUS_OK)
         {
           SendResponse(command, status, expected_sequence, 0U);
@@ -897,7 +1012,8 @@ int main(void)
     Error_Handler();
 
   active_slot = ReadActiveSlot();
-  if (!AppIsValid(SlotAddress(active_slot)) && AppIsValid(SlotAddress((uint8_t)(active_slot ^ 1U))))
+  (void)InitializeSlotValidation(active_slot);
+  if (!AppSlotIsBootable(active_slot) && AppSlotIsBootable((uint8_t)(active_slot ^ 1U)))
   {
     active_slot ^= 1U;
     (void)AppendActiveSlot(active_slot);
@@ -912,7 +1028,7 @@ int main(void)
     update_idle_at = HAL_GetTick() + BOOT_UPDATE_IDLE_TIMEOUT_MS;
     HAL_GPIO_WritePin(GPIOA, GPIO_PIN_9, GPIO_PIN_RESET);
   }
-  else if (AppIsValid(SlotAddress(active_slot)))
+  else if (AppSlotIsBootable(active_slot))
   {
     /* 保留一个短 CAN 恢复窗口，既可安装首个支持升级标志的 App，也能在旧 App
        仍存在时返回 Boot；存在待处理升级标志时不会启动此超时。 */
@@ -936,7 +1052,7 @@ int main(void)
       JumpToApp(SlotAddress(active_slot));
     }
     if (update_selected && (update_idle_at != 0U) &&
-        AppIsValid(SlotAddress(active_slot)) &&
+        AppSlotIsBootable(active_slot) &&
         ((int32_t)(HAL_GetTick() - update_idle_at) >= 0))
     {
       /* 活动槽从未在升级过程中擦除，因此超时后可安全返回旧App。只清除升级

@@ -28,6 +28,7 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
+from ..auth import AuthSession, LocalAuthorizationService
 from ..domain.protocol import DEFAULT_KEY_PATH
 from ..storage import LocalAuditStore, collect_firmware_audit
 from .config import (
@@ -69,9 +70,14 @@ def gui_settings_path() -> Path:
 class MainWindow(QMainWindow):
     """离线CAN升级主窗口。"""
 
-    def __init__(self) -> None:
+    def __init__(self, session: AuthSession | None = None) -> None:
         super().__init__()
-        self.setWindowTitle("STM32 CAN升级工具")
+        self._auth_session = session
+        self._operator_username = session.username if session else "LOCAL"
+        self.setWindowTitle(
+            f"STM32 CAN升级工具 - {self._operator_username}"
+            if session else "STM32 CAN升级工具"
+        )
         self.setWindowIcon(QIcon(str(application_icon_path())))
         self.resize(920, 620)
         self._thread: QThread | None = None
@@ -84,6 +90,7 @@ class MainWindow(QMainWindow):
         self._disconnect_requested = False
         self._pending_operation: str | None = None
         self._requested_operations: set[str] = set()
+        self._last_flash_failed = False
         self._boot_recovery_deadline: float | None = None
         # 明确使用INI文件，避免Windows注册表权限或打包方式影响记忆功能。
         self._settings = QSettings(
@@ -104,6 +111,15 @@ class MainWindow(QMainWindow):
         root = QWidget()
         self.setCentralWidget(root)
         layout = QVBoxLayout(root)
+
+        account_text = self._operator_username
+        if self._auth_session and self._auth_session.display_name:
+            account_text += f"（{self._auth_session.display_name}）"
+        if self._auth_session:
+            account_text += " - " + ("管理员" if self._auth_session.role == "ADMIN" else "普通用户")
+        self.account_status = QLabel(f"当前授权账号：{account_text}")
+        self.account_status.setStyleSheet("font-weight: 600;")
+        layout.addWidget(self.account_status)
 
         connection = QGroupBox("CAN硬件连接")
         grid = QGridLayout(connection)
@@ -332,6 +348,7 @@ class MainWindow(QMainWindow):
             self._current_mode = ""
             self._pending_operation = None
             self._requested_operations.clear()
+            self._last_flash_failed = False
             self._poll_timer.stop()
             self._clear_boot_countdown()
             self._set_connection_selectors_enabled(True)
@@ -379,6 +396,13 @@ class MainWindow(QMainWindow):
         if operation == "flash" and not Path(self.firmware.text().strip()).is_file():
             QMessageBox.warning(self, "固件文件", "请选择有效的BIN或HEX文件")
             return
+        if operation == "rollback" and self._last_flash_failed:
+            QMessageBox.warning(
+                self, "禁止App切换",
+                "最近一次烧录未成功，另一App槽尚未通过完整校验，不能执行App切换。\n"
+                "请先重新烧录成功，或重新连接后由新版Bootloader再次校验。",
+            )
+            return
         if operation == "rollback":
             answer = QMessageBox.question(
                 self, "确认App切换",
@@ -412,7 +436,7 @@ class MainWindow(QMainWindow):
             self._session_id = self._audit_store.start_session(
                 self.interface.currentText(), INTERFACES[self.interface.currentText()],
                 self.channel.currentText().strip(), bitrate_value(self.bitrate.currentText()),
-                mode, device_info,
+                mode, device_info, self._operator_username,
             )
         except Exception as exc:
             self.log.appendPlainText("本地记录写入失败：" + str(exc))
@@ -434,7 +458,7 @@ class MainWindow(QMainWindow):
             metadata = collect_firmware_audit(
                 self.firmware.text().strip(), self.key.text().strip())
             self._active_upgrade_id = self._audit_store.start_upgrade(
-                self._session_id, metadata)
+                self._session_id, metadata, self._operator_username)
         except Exception as exc:
             self.log.appendPlainText("本地记录写入失败：" + str(exc))
 
@@ -506,6 +530,7 @@ class MainWindow(QMainWindow):
         result_data = result if isinstance(result, dict) else {"message": str(result)}
         if operation == "flash":
             self._finish_audit_upgrade(True)
+            self._last_flash_failed = False
         self.connection_status.setText("CAN操作完成")
         self.log.appendPlainText(str(result_data.get("message", "CAN操作完成")))
         mode_hint = str(result_data.get("mode", ""))
@@ -527,6 +552,7 @@ class MainWindow(QMainWindow):
         self._thread = None
         if operation == "flash":
             self._finish_audit_upgrade(False, message)
+            self._last_flash_failed = True
         if operation in ("connect", "probe"):
             self._probe_running = False
             if operation == "connect":
@@ -555,6 +581,22 @@ class MainWindow(QMainWindow):
 def run_gui() -> int:
     app = QApplication.instance() or QApplication([])
     app.setWindowIcon(QIcon(str(application_icon_path())))
-    window = MainWindow()
-    window.show()
+    auth_service = LocalAuthorizationService()
+    windows: dict[str, QMainWindow] = {}
+
+    def authenticated(session: AuthSession) -> None:
+        window = MainWindow(session)
+        windows["main"] = window
+        window.show()
+        login = windows.pop("login", None)
+        if login is not None:
+            login.close()
+
+    # 延迟导入避免登录窗口与主窗口模块互相引用。
+    from .login_window import LoginWindow
+
+    login_window = LoginWindow(auth_service, authenticated, application_icon_path())
+    windows["login"] = login_window
+    login_window.show()
+    app.aboutToQuit.connect(auth_service.close)
     return app.exec()

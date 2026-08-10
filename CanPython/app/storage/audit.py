@@ -151,6 +151,7 @@ class LocalAuditStore:
             boot_version_code INTEGER,
             app_version_code INTEGER,
             mode_at_connect TEXT
+            ,operator_username TEXT
         );
         CREATE TABLE IF NOT EXISTS upgrade_records (
             upgrade_id TEXT PRIMARY KEY,
@@ -171,6 +172,7 @@ class LocalAuditStore:
             failed_command_code INTEGER,
             failed_status_code INTEGER,
             failure_reason TEXT
+            ,operator_username TEXT
         );
         CREATE TABLE IF NOT EXISTS operation_events (
             event_id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -185,6 +187,15 @@ class LocalAuditStore:
         CREATE INDEX IF NOT EXISTS idx_event_session
             ON operation_events(session_id, occurred_epoch_ms);
         """)
+        # 兼容旧版SQLite文件，登录功能启用后补充操作账号快照。
+        for table in ("connection_sessions", "upgrade_records"):
+            columns = {
+                row[1] for row in self.connection.execute(f"PRAGMA table_info({table})")
+            }
+            if "operator_username" not in columns:
+                self.connection.execute(
+                    f"ALTER TABLE {table} ADD COLUMN operator_username TEXT"
+                )
         epoch_ms, bjt = _now()
         del epoch_ms
         self.connection.execute(
@@ -225,7 +236,8 @@ class LocalAuditStore:
 
     def start_session(self, interface_name: str, backend: str, channel: str,
                       bitrate: int, mode: str,
-                      device_info: dict[str, object]) -> str:
+                      device_info: dict[str, object],
+                      operator_username: str = "LOCAL") -> str:
         session_id = str(uuid.uuid4())
         epoch_ms, bjt = _now()
         self.connection.execute(
@@ -233,14 +245,15 @@ class LocalAuditStore:
                session_id, connected_epoch_ms, connected_at_bjt,
                interface_name, backend, channel, bitrate, adapter_info,
                stm32_uid, stm32_flash_kb, hardware_major, hardware_minor,
-               boot_version_code, app_version_code, mode_at_connect)
-               VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+               boot_version_code, app_version_code, mode_at_connect,
+               operator_username)
+               VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
             (session_id, epoch_ms, bjt, interface_name, backend, channel, bitrate,
              str(device_info.get("can_channel_info", "")),
              device_info.get("uid"), device_info.get("flash_kb"),
              device_info.get("hardware_major"), device_info.get("hardware_minor"),
              device_info.get("boot_version_code"), device_info.get("app_version_code"),
-             mode),
+             mode, operator_username),
         )
         self.connection.commit()
         self.add_event(session_id, "CAN_CONNECTED", {
@@ -259,7 +272,8 @@ class LocalAuditStore:
         self.connection.commit()
 
     def start_upgrade(self, session_id: str,
-                      metadata: dict[str, object]) -> str:
+                      metadata: dict[str, object],
+                      operator_username: str = "LOCAL") -> str:
         upgrade_id = str(uuid.uuid4())
         epoch_ms, bjt = _now()
         self.connection.execute(
@@ -267,13 +281,14 @@ class LocalAuditStore:
                upgrade_id, session_id, started_epoch_ms, started_at_bjt, result,
                firmware_path, firmware_file_name, firmware_file_format,
                firmware_file_size, firmware_sha256, firmware_crc32,
-               firmware_app_version_code, key_id)
-               VALUES(?, ?, ?, ?, 'RUNNING', ?, ?, ?, ?, ?, ?, ?, ?)""",
+               firmware_app_version_code, key_id, operator_username)
+               VALUES(?, ?, ?, ?, 'RUNNING', ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
             (upgrade_id, session_id, epoch_ms, bjt,
              metadata.get("firmware_path"), metadata.get("firmware_file_name"),
              metadata.get("firmware_file_format"), metadata.get("firmware_file_size"),
              metadata.get("firmware_sha256"), metadata.get("firmware_crc32"),
-             metadata.get("firmware_app_version_code"), metadata.get("key_id")),
+             metadata.get("firmware_app_version_code"), metadata.get("key_id"),
+             operator_username),
         )
         self.connection.commit()
         self.add_event(session_id, "FLASH_STARTED", {
