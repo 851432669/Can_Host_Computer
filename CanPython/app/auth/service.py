@@ -89,13 +89,13 @@ class LocalAuthorizationService:
         password: str = "", display_name: str = "",
     ) -> Path:
         action = action.upper()
-        if action not in ("REGISTER", "RESET_PASSWORD", "LOGIN"):
+        if action not in ("REGISTER", "RESET_PASSWORD", "LOGIN", "EXTEND_LICENSE"):
             raise ValueError("不支持的授权申请类型")
         username = self._normalize_username(username)
         user = self.store.user(username)
         if action == "REGISTER" and user is not None:
             raise ValueError("该账号已经注册")
-        if action in ("RESET_PASSWORD", "LOGIN") and user is None:
+        if action in ("RESET_PASSWORD", "LOGIN", "EXTEND_LICENSE") and user is None:
             raise ValueError("本机不存在该账号")
 
         request: dict[str, object] = {
@@ -111,6 +111,18 @@ class LocalAuthorizationService:
             request["display_name"] = display_name.strip()
         if action in ("REGISTER", "RESET_PASSWORD"):
             request["password"] = password_record(password)
+        if user is not None:
+            # 已存在账号的操作携带当前授权边界，管理员签发重置/登录时不得
+            # 顺便改变期限；只有EXTEND_LICENSE可以延长到期时间。
+            request.update({
+                "current_role": user["role"] or "USER",
+                "current_registered_at_bjt": user["registered_at_bjt"] or "",
+                "current_authorization_days": user["authorization_days"] or 0,
+                "current_authorization_start_utc": user["authorization_start_utc"] or "",
+                "current_authorization_end_utc": user["authorization_end_utc"] or "",
+                "current_authorization_start_bjt": user["authorization_start_bjt"] or "",
+                "current_authorization_end_bjt": user["authorization_end_bjt"] or "",
+            })
 
         digest = payload_digest(request)
         self.store.save_pending(request, digest)
@@ -160,6 +172,18 @@ class LocalAuthorizationService:
             row["role"] or "USER", end_text,
         )
 
+    def authorization_summary(self, username: str) -> dict[str, str]:
+        """供延期页面和用户中心读取当前本地授权，不暴露密码摘要。"""
+        row = self.store.user(self._normalize_username(username))
+        if row is None:
+            raise ValueError("本机不存在该账号")
+        return {
+            "username": row["username"],
+            "display_name": row["display_name"] or "",
+            "role": row["role"] or "USER",
+            "authorization_end_utc": row["authorization_end_utc"] or "",
+        }
+
     def import_authorization(self, path: str | Path) -> tuple[str, AuthSession | None]:
         document = json.loads(Path(path).read_text(encoding="utf-8"))
         payload = document.get("payload")
@@ -174,8 +198,11 @@ class LocalAuthorizationService:
             raise ValueError("授权文件中的申请版本不兼容")
         if request.get("machine_id") != self.machine_id:
             raise ValueError("授权文件不属于当前电脑")
-        if utc_now() > parse_utc(str(payload.get("expires_at_utc", ""))):
-            raise ValueError("授权文件已经过期")
+        # 新版授权文件不再单独设置“可导入期限”；旧文件若带此字段，
+        # 仍按原规则校验，以保持已经签发文件的安全语义和向后兼容。
+        import_deadline = str(payload.get("expires_at_utc", "")).strip()
+        if import_deadline and utc_now() > parse_utc(import_deadline):
+            raise ValueError("授权文件已经超过原签发版本规定的可导入期限")
         if payload.get("role") not in ("USER", "ADMIN"):
             raise ValueError("授权文件中的账号类型无效")
         for field in (
@@ -196,11 +223,16 @@ class LocalAuthorizationService:
             raise ValueError("授权文件与本机申请内容不一致")
 
         now = utc_text()
+        action = str(request["action"])
+        if action == "LOGIN":
+            current = self.store.user(str(request["username"]))
+            if current is None or utc_now() > parse_utc(str(current["authorization_end_utc"] or "")):
+                raise ValueError("账号授权已经到期，请先办理延长授权")
+
         self.store.apply_authorization(
             authorization_id, request,
             json.dumps(document, ensure_ascii=False), payload, now,
         )
-        action = str(request["action"])
         if action in ("REGISTER", "LOGIN"):
             row = self.store.user(str(request["username"]))
             if row is None:

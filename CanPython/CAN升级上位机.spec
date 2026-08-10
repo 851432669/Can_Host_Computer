@@ -3,7 +3,7 @@ from pathlib import Path
 
 datas = [
     ('firmware_key.hex', '.'),
-    ('icons/logo_16x16.png', 'icons'),
+    ('icons', 'icons'),
     ('app/auth/admin_public_key.pem', 'app/auth'),
 ]
 binaries = []
@@ -41,7 +41,7 @@ exe = EXE(
     a.datas,
     [],
     name='CAN升级上位机',
-    icon='icons/logo_16x16.ico',
+    icon='icons/logo_app.ico',
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,

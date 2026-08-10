@@ -5,7 +5,7 @@ root = Path('..')
 a = Analysis(
     ['main.py'],
     pathex=[str(root / 'CanPython')],
-    datas=[(str(root / 'CanPython' / 'icons' / 'logo_16x16.png'), 'icons')],
+    datas=[(str(root / 'CanPython' / 'icons'), 'icons')],
     hiddenimports=[],
     hookspath=[],
     hooksconfig={},
@@ -18,7 +18,7 @@ pyz = PYZ(a.pure)
 exe = EXE(
     pyz, a.scripts, a.binaries, a.datas, [],
     name='CAN本地授权签发工具',
-    icon=str(root / 'CanPython' / 'icons' / 'logo_16x16.ico'),
+    icon=str(root / 'CanPython' / 'icons' / 'logo_app.ico'),
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,

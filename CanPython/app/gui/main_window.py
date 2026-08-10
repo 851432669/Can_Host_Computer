@@ -8,44 +8,43 @@ import time
 import sys
 from pathlib import Path
 
-from PyQt6.QtCore import QSettings, QThread, QTimer, Qt
+from PyQt6.QtCore import QSize, QSettings, QThread, QTimer
 from PyQt6.QtGui import QIcon
 from PyQt6.QtWidgets import (
     QApplication,
-    QComboBox,
     QFileDialog,
-    QFormLayout,
-    QGridLayout,
-    QGroupBox,
     QLabel,
-    QLineEdit,
     QMainWindow,
     QMessageBox,
-    QProgressBar,
-    QPlainTextEdit,
     QPushButton,
+    QHBoxLayout,
+    QStackedWidget,
     QVBoxLayout,
     QWidget,
 )
 
-from ..auth import AuthSession, LocalAuthorizationService
-from ..domain.protocol import DEFAULT_KEY_PATH
+from ..auth import (
+    AuthSession,
+    LocalAuthorizationService,
+    RolePermissions,
+    permissions_for_role,
+)
 from ..storage import LocalAuditStore, collect_firmware_audit
 from .config import (
-    BITRATE_OPTIONS_KBPS,
     BOOT_AUTO_RECOVERY_SECONDS,
     CHANNEL_OPTIONS,
     INTERFACES,
-    bitrate_label,
     bitrate_value,
 )
 from .workers import OperationWorker
+from .pages import ConnectionPage, FlashPage, UserPage
+from .resources import icon_path
 
 
 def application_icon_path() -> Path:
     """兼容源码运行和PyInstaller单文件运行的统一图标路径。"""
     bundle_root = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parents[2]))
-    return bundle_root / "icons" / "logo_16x16.png"
+    return bundle_root / "icons" / "logo_420x420.png"
 
 
 def gui_settings_path() -> Path:
@@ -67,19 +66,39 @@ def gui_settings_path() -> Path:
     return data_dir / "gui_settings.ini"
 
 
+class _MirroredLabel:
+    """把状态文本同步到连接页和烧录页，控制逻辑无需关心页面数量。"""
+
+    def __init__(self, *labels: QLabel) -> None:
+        self.labels = labels
+
+    def setText(self, text: str) -> None:
+        for label in self.labels:
+            label.setText(text)
+
+
 class MainWindow(QMainWindow):
     """离线CAN升级主窗口。"""
 
-    def __init__(self, session: AuthSession | None = None) -> None:
+    def __init__(
+        self, session: AuthSession | None = None,
+        logout_callback=None,
+    ) -> None:
         super().__init__()
         self._auth_session = session
         self._operator_username = session.username if session else "LOCAL"
+        # 无登录会话时采用普通用户最小权限，不能因为角色缺失而开放App切换。
+        self._permissions: RolePermissions = permissions_for_role(
+            session.role if session else "USER"
+        )
         self.setWindowTitle(
             f"STM32 CAN升级工具 - {self._operator_username}"
             if session else "STM32 CAN升级工具"
         )
         self.setWindowIcon(QIcon(str(application_icon_path())))
-        self.resize(920, 620)
+        self.resize(1100, 720)
+        self.setMinimumSize(980, 650)
+        self._logout_callback = logout_callback
         self._thread: QThread | None = None
         self._worker: OperationWorker | None = None
         self._operation_name = ""
@@ -98,6 +117,7 @@ class MainWindow(QMainWindow):
         self._audit_store = LocalAuditStore()
         self._session_id: str | None = None
         self._active_upgrade_id: str | None = None
+        self._active_upgrade_started_at: float | None = None
         self._build_ui()
         self._poll_timer = QTimer(self)
         self._poll_timer.setInterval(1000)
@@ -108,103 +128,90 @@ class MainWindow(QMainWindow):
         self._countdown_timer.start()
 
     def _build_ui(self) -> None:
+        """组装三页式外壳；各页面的控件与布局由独立模块维护。"""
         root = QWidget()
         self.setCentralWidget(root)
-        layout = QVBoxLayout(root)
+        layout = QHBoxLayout(root)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(0)
 
-        account_text = self._operator_username
-        if self._auth_session and self._auth_session.display_name:
-            account_text += f"（{self._auth_session.display_name}）"
-        if self._auth_session:
-            account_text += " - " + ("管理员" if self._auth_session.role == "ADMIN" else "普通用户")
-        self.account_status = QLabel(f"当前授权账号：{account_text}")
-        self.account_status.setStyleSheet("font-weight: 600;")
-        layout.addWidget(self.account_status)
+        navigation = QWidget()
+        navigation.setObjectName("navigation")
+        navigation.setFixedWidth(178)
+        navigation_layout = QVBoxLayout(navigation)
+        navigation_layout.setContentsMargins(14, 22, 14, 18)
+        brand = QLabel("STM32 CAN\n升级工具")
+        brand.setObjectName("brand")
+        navigation_layout.addWidget(brand)
 
-        connection = QGroupBox("CAN硬件连接")
-        grid = QGridLayout(connection)
-        self.interface = QComboBox()
-        self.interface.addItems(INTERFACES.keys())
-        self.channel = QComboBox()
-        self.channel.setEditable(False)
-        self.bitrate = QComboBox()
-        self.bitrate.addItems([bitrate_label(value) for value in BITRATE_OPTIONS_KBPS])
-        self.bitrate.setCurrentText("125 kbps")
-        self.connect_button = QPushButton("连接并读取状态")
-        self.connect_button.clicked.connect(self.connect_can)
+        self.connection_page = ConnectionPage(
+            self.connect_can, self._query_usage_history
+        )
+        self.flash_page = FlashPage(
+            self.choose_firmware,
+            self.choose_key,
+            self.start_operation,
+            self._permissions,
+        )
+        fallback_session = self._auth_session or AuthSession(
+            self._operator_username, "", "", "USER", ""
+        )
+        self.user_page = UserPage(fallback_session, self.logout)
+        self.page_stack = QStackedWidget()
+        for page in (self.connection_page, self.flash_page, self.user_page):
+            self.page_stack.addWidget(page)
+
+        nav_items = (
+            ("CAN连接", "cil-link.png", 0),
+            ("固件烧录", "cil-arrow-circle-bottom.png", 1),
+            ("用户中心", "cil-user.png", 2),
+        )
+        self.navigation_buttons: list[QPushButton] = []
+        for text, asset, index in nav_items:
+            button = QPushButton(text)
+            button.setObjectName("navButton")
+            button.setCheckable(True)
+            button.setIcon(QIcon(str(icon_path(asset))))
+            button.setIconSize(QSize(20, 20))
+            button.clicked.connect(
+                lambda checked=False, page_index=index: self._show_page(page_index)
+            )
+            navigation_layout.addWidget(button)
+            self.navigation_buttons.append(button)
+        navigation_layout.addStretch(1)
+        layout.addWidget(navigation)
+        layout.addWidget(self.page_stack, 1)
+
+        # 为现有控制逻辑提供稳定控件接口，避免页面重构改变CAN协议行为。
+        self.interface = self.connection_page.interface
+        self.channel = self.connection_page.channel
+        self.bitrate = self.connection_page.bitrate
+        self.connect_button = self.connection_page.connect_button
+        self.firmware = self.flash_page.firmware
+        self.key = self.flash_page.key
+        self.flash_button = self.flash_page.flash_button
+        self.jump_button = self.flash_page.jump_button
+        self.reset_button = self.flash_page.reset_button
+        self.rollback_button = self.flash_page.rollback_button
+        self.progress = self.flash_page.progress
+        self.progress_bar = self.flash_page.progress_bar
+        self.log = self.flash_page.log
+        self.connection_status = _MirroredLabel(
+            self.connection_page.connection_status,
+            self.flash_page.connection_status,
+        )
+        self.mode_status = _MirroredLabel(
+            self.connection_page.mode_status, self.flash_page.mode_status
+        )
+        self.auto_recovery_status = _MirroredLabel(
+            self.connection_page.auto_recovery_status,
+            self.flash_page.auto_recovery_status,
+        )
+        self.hardware_status = _MirroredLabel(
+            self.connection_page.hardware_status, self.flash_page.hardware_status
+        )
+
         self.interface.currentTextChanged.connect(self.update_channel_options)
-        self.connection_status = QLabel("未连接")
-        self.mode_status = QLabel("当前模式/App：未知")
-        self.auto_recovery_status = QLabel("自动恢复：--")
-        self.hardware_status = QLabel("STM32硬件信息：未知")
-        grid.setColumnStretch(0, 0)
-        grid.setColumnStretch(1, 1)
-        grid.setColumnStretch(2, 0)
-        grid.setColumnStretch(3, 1)
-        grid.addWidget(QLabel("硬件"), 0, 0)
-        grid.addWidget(self.interface, 0, 1)
-        grid.addWidget(QLabel("通道"), 0, 2,
-                       alignment=Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
-        grid.addWidget(self.channel, 0, 3)
-        grid.addWidget(QLabel("波特率"), 1, 0)
-        grid.addWidget(self.bitrate, 1, 1)
-        grid.addWidget(self.connect_button, 1, 2, 1, 2)
-        grid.addWidget(self.connection_status, 2, 0, 1, 4)
-        grid.addWidget(self.mode_status, 3, 0, 1, 4)
-        grid.addWidget(self.auto_recovery_status, 4, 0, 1, 4)
-        grid.addWidget(self.hardware_status, 5, 0, 1, 4)
-        layout.addWidget(connection)
-
-        firmware_box = QGroupBox("固件操作")
-        form = QFormLayout(firmware_box)
-        self.firmware = QLineEdit()
-        browse = QPushButton("选择BIN/HEX")
-        browse.clicked.connect(self.choose_firmware)
-        firmware_row = QWidget()
-        firmware_layout = QGridLayout(firmware_row)
-        firmware_layout.setContentsMargins(0, 0, 0, 0)
-        firmware_layout.addWidget(self.firmware, 0, 0)
-        firmware_layout.addWidget(browse, 0, 1)
-        form.addRow("固件文件", firmware_row)
-        self.key = QLineEdit(str(DEFAULT_KEY_PATH))
-        key_browse = QPushButton("选择密钥")
-        key_browse.clicked.connect(self.choose_key)
-        key_row = QWidget()
-        key_layout = QGridLayout(key_row)
-        key_layout.setContentsMargins(0, 0, 0, 0)
-        key_layout.addWidget(self.key, 0, 0)
-        key_layout.addWidget(key_browse, 0, 1)
-        form.addRow("AES/HMAC密钥", key_row)
-        actions = QWidget()
-        actions_layout = QGridLayout(actions)
-        self.flash_button = QPushButton("烧录并运行App")
-        self.flash_button.clicked.connect(lambda: self.start_operation("flash"))
-        self.jump_button = QPushButton("运行App")
-        self.jump_button.clicked.connect(lambda: self.start_operation("jump"))
-        self.reset_button = QPushButton("App复位到Boot")
-        self.reset_button.clicked.connect(lambda: self.start_operation("reset"))
-        self.rollback_button = QPushButton("App切换")
-        self.rollback_button.clicked.connect(lambda: self.start_operation("rollback"))
-        actions_layout.addWidget(self.flash_button, 0, 0)
-        actions_layout.addWidget(self.jump_button, 0, 1)
-        actions_layout.addWidget(self.reset_button, 0, 2)
-        actions_layout.addWidget(self.rollback_button, 0, 3)
-        form.addRow(actions)
-        layout.addWidget(firmware_box)
-
-        progress_row = QWidget()
-        progress_layout = QGridLayout(progress_row)
-        progress_layout.setContentsMargins(0, 0, 0, 0)
-        self.progress = QLabel("分包进度：未开始")
-        self.progress_bar = QProgressBar()
-        self.progress_bar.setRange(0, 100)
-        self.progress_bar.setValue(0)
-        progress_layout.addWidget(self.progress, 0, 0)
-        progress_layout.addWidget(self.progress_bar, 1, 0)
-        layout.addWidget(progress_row)
-        self.log = QPlainTextEdit()
-        self.log.setReadOnly(True)
-        layout.addWidget(self.log, 1)
         self.update_channel_options(self.interface.currentText())
         self._restore_last_selections()
         # 恢复完成后再绑定保存信号，避免初始化控件时覆盖上一次配置。
@@ -212,6 +219,75 @@ class MainWindow(QMainWindow):
         self.channel.currentTextChanged.connect(self._save_last_selections)
         self.bitrate.currentTextChanged.connect(self._save_last_selections)
         self.firmware.textChanged.connect(self._save_last_selections)
+        self._show_page(0)
+        self._apply_style()
+        self.refresh_usage_history()
+
+    def _show_page(self, index: int) -> None:
+        self.page_stack.setCurrentIndex(index)
+        for button_index, button in enumerate(self.navigation_buttons):
+            button.setChecked(button_index == index)
+
+    def refresh_usage_history(self) -> None:
+        """刷新持久化烧录记录；读取失败不影响CAN操作。"""
+        try:
+            self.connection_page.refresh_history()
+        except Exception as exc:
+            self.log.appendPlainText("使用日志读取失败：" + str(exc))
+
+    def _query_usage_history(
+        self, start_ms: int | None, end_ms: int | None,
+        hardware_id: str, page: int, page_size: int,
+    ) -> dict[str, object]:
+        """作为GUI与存储层之间的接口，页面不直接依赖SQLite实现。"""
+        return self._audit_store.query_usage_logs(
+            start_ms, end_ms, hardware_id, page, page_size
+        )
+
+    def logout(self) -> None:
+        """先由应用层重新显示登录窗，再关闭当前主窗口。"""
+        if self._operation_running:
+            QMessageBox.warning(self, "退出登录", "CAN操作进行中，暂不能退出登录")
+            return
+        self._finish_audit_session("退出登录")
+        if self._logout_callback is not None:
+            self._logout_callback(self)
+        else:
+            self.close()
+
+    def _apply_style(self) -> None:
+        self.setStyleSheet("""
+            QMainWindow { background: #f4f7fb; }
+            QWidget#navigation { background: #1f2d3d; }
+            QLabel#brand { color: white; font-size: 20px; font-weight: 600; padding: 8px; }
+            QPushButton#navButton {
+                color: #dce6f2; text-align: left; padding: 12px 14px;
+                border: none; border-radius: 8px; font-size: 15px;
+            }
+            QPushButton#navButton:hover { background: #30465f; }
+            QPushButton#navButton:checked { background: #2f80ed; color: white; }
+            QLabel#pageTitle { color: #24364b; font-size: 22px; font-weight: 600; }
+            QGroupBox {
+                background: white; border: 1px solid #dbe3ec; border-radius: 8px;
+                margin-top: 12px; padding-top: 10px; font-weight: 600;
+            }
+            QGroupBox::title { subcontrol-origin: margin; left: 12px; padding: 0 5px; }
+            QLineEdit, QComboBox, QPushButton { min-height: 30px; }
+            QPushButton#dateRangeButton {
+                background: white; border: 1px solid #cfd9e5; border-radius: 6px;
+                padding: 0 10px; text-align: left; color: #33465d;
+            }
+            QPushButton#dateRangeButton:hover { border-color: #2f80ed; }
+            QFrame#dateRangePopup {
+                background: white; border: 1px solid #cfd9e5; border-radius: 7px;
+            }
+            QPushButton#primaryButton {
+                color: white; background: #2f80ed; border: none;
+                border-radius: 6px; padding: 0 18px;
+            }
+            QFrame#userCard { background: white; border: 1px solid #dbe3ec; border-radius: 12px; }
+            QPushButton#dangerButton { color: white; background: #d9534f; border: none; border-radius: 6px; }
+        """)
 
     def _restore_last_selections(self) -> None:
         """恢复上次使用的适配器、通道、波特率和固件文件。"""
@@ -276,6 +352,10 @@ class MainWindow(QMainWindow):
                     self.connection_status.setText("CAN操作排队中")
                     self.log.appendPlainText(f"已排队：{self._operation_text(operation)}")
             return
+        if operation == "flash":
+            # 从真正启动烧录线程的时刻计时，排队等待时间不计入烧录耗时。
+            self._active_upgrade_started_at = time.monotonic()
+            self._start_audit_upgrade()
         self._thread = QThread(self)
         self._worker = OperationWorker(operation, INTERFACES[self.interface.currentText()],
                                        self.channel.currentText().strip(),
@@ -379,6 +459,10 @@ class MainWindow(QMainWindow):
             self._start("probe")
 
     def start_operation(self, operation: str) -> None:
+        if operation == "rollback" and not self._permissions.can_switch_app:
+            # 页面隐藏是交互层限制，此处再做一次控制器校验，防止脚本或误调用绕过。
+            QMessageBox.warning(self, "权限不足", "普通用户不能使用App切换功能")
+            return
         if not self._connected:
             QMessageBox.warning(self, "CAN状态", "请先连接CAN硬件")
             return
@@ -423,8 +507,6 @@ class MainWindow(QMainWindow):
             self._start(operation)
             return
         self._requested_operations.add(operation)
-        if operation == "flash":
-            self._start_audit_upgrade()
         self._start(operation)
 
     def _start_audit_session(self, mode: str,
@@ -463,16 +545,25 @@ class MainWindow(QMainWindow):
             self.log.appendPlainText("本地记录写入失败：" + str(exc))
 
     def _finish_audit_upgrade(self, success: bool,
-                              error_message: str = "") -> None:
-        if self._active_upgrade_id is None:
-            return
+                              error_message: str = "") -> float:
+        """保存烧录结果并返回耗时；失败按数据库约定返回-1。"""
+        elapsed_seconds = (
+            max(0.0, time.monotonic() - self._active_upgrade_started_at)
+            if self._active_upgrade_started_at is not None else 0.0
+        )
         try:
-            self._audit_store.finish_upgrade(
-                self._active_upgrade_id, success, error_message)
+            if self._active_upgrade_id is not None:
+                self._audit_store.finish_upgrade(
+                    self._active_upgrade_id, success, error_message,
+                    elapsed_seconds if success else None,
+                )
         except Exception as exc:
             self.log.appendPlainText("本地记录写入失败：" + str(exc))
         finally:
             self._active_upgrade_id = None
+            self._active_upgrade_started_at = None
+            self.refresh_usage_history()
+        return round(elapsed_seconds, 3) if success else -1.0
 
     def _set_busy(self, busy: bool, operation: str = "") -> None:
         self.connect_button.setEnabled(not busy)
@@ -528,11 +619,15 @@ class MainWindow(QMainWindow):
             self._run_pending_operation()
             return
         result_data = result if isinstance(result, dict) else {"message": str(result)}
+        flash_duration: float | None = None
         if operation == "flash":
-            self._finish_audit_upgrade(True)
+            flash_duration = self._finish_audit_upgrade(True)
             self._last_flash_failed = False
         self.connection_status.setText("CAN操作完成")
-        self.log.appendPlainText(str(result_data.get("message", "CAN操作完成")))
+        message = str(result_data.get("message", "CAN操作完成"))
+        if flash_duration is not None:
+            message += f"；烧录耗时：{flash_duration:.3f} 秒"
+        self.log.appendPlainText(message)
         mode_hint = str(result_data.get("mode", ""))
         if mode_hint:
             self._set_mode_hint(mode_hint, str(result_data.get("slot", "")))
@@ -584,19 +679,27 @@ def run_gui() -> int:
     auth_service = LocalAuthorizationService()
     windows: dict[str, QMainWindow] = {}
 
+    def show_login() -> None:
+        from .login_window import LoginWindow
+
+        login_window = LoginWindow(auth_service, authenticated, application_icon_path())
+        windows["login"] = login_window
+        login_window.show()
+
+    def logout(window: MainWindow) -> None:
+        show_login()
+        windows.pop("main", None)
+        window.close()
+
     def authenticated(session: AuthSession) -> None:
-        window = MainWindow(session)
+        window = MainWindow(session, logout)
         windows["main"] = window
         window.show()
         login = windows.pop("login", None)
         if login is not None:
             login.close()
 
-    # 延迟导入避免登录窗口与主窗口模块互相引用。
-    from .login_window import LoginWindow
-
-    login_window = LoginWindow(auth_service, authenticated, application_icon_path())
-    windows["login"] = login_window
-    login_window.show()
+    # 登录窗口与主窗口按会话切换，授权服务在整个应用生命周期内保持打开。
+    show_login()
     app.aboutToQuit.connect(auth_service.close)
     return app.exec()

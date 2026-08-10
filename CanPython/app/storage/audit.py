@@ -34,6 +34,20 @@ def _now() -> tuple[int, str]:
     return int(time.time() * 1000), current.isoformat(timespec="milliseconds")
 
 
+def _display_bjt(value: str | None) -> str:
+    """把数据库ISO时间转换为界面需要的“年月日 时分秒”。"""
+    if not value:
+        return ""
+    try:
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        if parsed.tzinfo is not None:
+            parsed = parsed.astimezone(BEIJING_TZ)
+        return parsed.strftime("%Y-%m-%d %H:%M:%S")
+    except ValueError:
+        # 兼容用户已有数据库中可能存在的旧格式时间。
+        return value.replace("T", " ").split("+")[0].split(".")[0]
+
+
 def default_database_path() -> Path:
     override = os.environ.get("CAN_UPGRADE_DATA_DIR")
     if override:
@@ -172,7 +186,8 @@ class LocalAuditStore:
             failed_command_code INTEGER,
             failed_status_code INTEGER,
             failure_reason TEXT
-            ,operator_username TEXT
+            ,operator_username TEXT,
+            duration_seconds REAL
         );
         CREATE TABLE IF NOT EXISTS operation_events (
             event_id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -196,6 +211,15 @@ class LocalAuditStore:
                 self.connection.execute(
                     f"ALTER TABLE {table} ADD COLUMN operator_username TEXT"
                 )
+        upgrade_columns = {
+            row[1] for row in self.connection.execute(
+                "PRAGMA table_info(upgrade_records)"
+            )
+        }
+        if "duration_seconds" not in upgrade_columns:
+            self.connection.execute(
+                "ALTER TABLE upgrade_records ADD COLUMN duration_seconds REAL"
+            )
         epoch_ms, bjt = _now()
         del epoch_ms
         self.connection.execute(
@@ -209,6 +233,7 @@ class LocalAuditStore:
         self.connection.execute(
             """UPDATE upgrade_records SET result='INTERRUPTED',
                finished_epoch_ms=?, finished_at_bjt=?,
+               duration_seconds=-1,
                failure_reason=COALESCE(failure_reason, '上位机异常退出或电脑断电')
                WHERE result='RUNNING'""",
             (epoch_ms, bjt),
@@ -298,7 +323,9 @@ class LocalAuditStore:
         return upgrade_id
 
     def finish_upgrade(self, upgrade_id: str, success: bool,
-                       error_message: str = "") -> None:
+                       error_message: str = "",
+                       elapsed_seconds: float | None = None) -> None:
+        """结束烧录并保存秒级耗时；失败按需求固定写入-1。"""
         epoch_ms, bjt = _now()
         command_match = COMMAND_PATTERN.search(error_message)
         status_match = STATUS_PATTERN.search(error_message)
@@ -306,22 +333,107 @@ class LocalAuditStore:
         status = int(status_match.group(1), 16) if status_match else None
         result = "SUCCESS" if success else "FAILED"
         row = self.connection.execute(
-            "SELECT session_id FROM upgrade_records WHERE upgrade_id=?",
+            """SELECT session_id, started_epoch_ms FROM upgrade_records
+               WHERE upgrade_id=?""",
             (upgrade_id,),
         ).fetchone()
+        duration_seconds = -1.0
+        if success:
+            duration_seconds = (
+                max(0.0, float(elapsed_seconds))
+                if elapsed_seconds is not None
+                else max(0.0, (epoch_ms - int(row[1])) / 1000.0) if row else 0.0
+            )
+            duration_seconds = round(duration_seconds, 3)
         self.connection.execute(
             """UPDATE upgrade_records SET finished_epoch_ms=?, finished_at_bjt=?,
-               result=?, failed_command_code=?, failed_status_code=?, failure_reason=?
+               result=?, failed_command_code=?, failed_status_code=?, failure_reason=?,
+               duration_seconds=?
                WHERE upgrade_id=?""",
             (epoch_ms, bjt, result, command, status,
-             None if success else error_message, upgrade_id),
+             None if success else error_message, duration_seconds, upgrade_id),
         )
         self.connection.commit()
         if row:
             self.add_event(row[0], "FLASH_SUCCEEDED" if success else "FLASH_FAILED", {
                 "upgrade_id": upgrade_id, "command_code": command,
                 "status_code": status, "reason": error_message,
+                "duration_seconds": duration_seconds,
             })
+
+    def query_usage_logs(
+        self,
+        start_epoch_ms: int | None = None,
+        end_epoch_ms: int | None = None,
+        hardware_id: str = "",
+        page: int = 1,
+        page_size: int = 20,
+    ) -> dict[str, object]:
+        """按北京时间范围和STM32硬件ID分页查询烧录记录。"""
+        page_size = max(1, min(int(page_size), 200))
+        page = max(1, int(page))
+        conditions = ["u.result<>'RUNNING'"]
+        parameters: list[object] = []
+        # 搜索时间以烧录结束时刻为主，旧记录没有结束时刻时回退到开始时刻。
+        time_column = "COALESCE(u.finished_epoch_ms, u.started_epoch_ms)"
+        if start_epoch_ms is not None:
+            conditions.append(f"{time_column}>=?")
+            parameters.append(int(start_epoch_ms))
+        if end_epoch_ms is not None:
+            conditions.append(f"{time_column}<=?")
+            parameters.append(int(end_epoch_ms))
+        if hardware_id.strip():
+            conditions.append("LOWER(COALESCE(s.stm32_uid, '')) LIKE ?")
+            parameters.append(f"%{hardware_id.strip().lower()}%")
+        where_clause = " AND ".join(conditions)
+        total = int(self.connection.execute(
+            f"""SELECT COUNT(*)
+                FROM upgrade_records AS u
+                JOIN connection_sessions AS s ON s.session_id=u.session_id
+                WHERE {where_clause}""",
+            parameters,
+        ).fetchone()[0])
+        total_pages = max(1, (total + page_size - 1) // page_size)
+        page = min(page, total_pages)
+        offset = (page - 1) * page_size
+        rows = self.connection.execute(
+            f"""SELECT u.finished_at_bjt, s.stm32_uid, s.interface_name, s.channel,
+                       u.firmware_file_name, u.result, u.duration_seconds
+                FROM upgrade_records AS u
+                JOIN connection_sessions AS s ON s.session_id=u.session_id
+                WHERE {where_clause}
+                ORDER BY u.started_epoch_ms DESC LIMIT ? OFFSET ?""",
+            [*parameters, page_size, offset],
+        ).fetchall()
+        result_names = {
+            "SUCCESS": "成功", "FAILED": "失败", "INTERRUPTED": "中断",
+        }
+        values = [
+            {
+                "time": _display_bjt(row[0]),
+                "hardware_id": row[1] or "未知",
+                "adapter": f"{row[2] or ''} {row[3] or ''}".strip(),
+                "firmware": row[4] or "",
+                "result": result_names.get(row[5], row[5] or ""),
+                "duration_seconds": (
+                    "-1" if row[6] is None or float(row[6]) < 0
+                    else f"{float(row[6]):.3f}"
+                ),
+            }
+            for row in rows
+        ]
+        return {
+            "rows": values,
+            "page": page,
+            "page_size": page_size,
+            "total": total,
+            "total_pages": total_pages,
+        }
+
+    def recent_usage_logs(self, limit: int = 200) -> list[dict[str, object]]:
+        """兼容旧调用：返回最近若干条精简历史记录。"""
+        result = self.query_usage_logs(page=1, page_size=max(1, min(int(limit), 200)))
+        return list(result["rows"])
 
     def close(self) -> None:
         self.connection.close()

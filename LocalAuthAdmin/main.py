@@ -5,7 +5,6 @@ from __future__ import annotations
 import base64
 import json
 import os
-import sqlite3
 import sys
 import uuid
 from datetime import datetime, timedelta, timezone
@@ -48,6 +47,7 @@ from app.auth.crypto import (  # noqa: E402
     REQUEST_FORMAT,
     canonical_json,
 )
+from issuance_store import IssuanceStore  # noqa: E402
 
 
 def utc_text(value: datetime) -> str:
@@ -61,67 +61,6 @@ def bjt_text(value: datetime) -> str:
     return value.astimezone(BEIJING_TZ).isoformat(timespec="seconds")
 
 
-def record_issuance(document: dict[str, object]) -> None:
-    """在管理员电脑追加保存每次签发记录，不保存密码明文。"""
-    override = os.environ.get("CAN_AUTH_ADMIN_DATA_DIR")
-    database = (
-        Path(override) / "issued_authorizations.db"
-        if override else ADMIN_HOME / "data" / "issued_authorizations.db"
-    )
-    database.parent.mkdir(parents=True, exist_ok=True)
-    payload = document["payload"]
-    request = payload["request"]
-    password = request.get("password") if isinstance(request, dict) else None
-    connection = sqlite3.connect(database)
-    try:
-        connection.execute("""
-        CREATE TABLE IF NOT EXISTS issued_authorizations (
-            authorization_id TEXT PRIMARY KEY,
-            request_id TEXT NOT NULL,
-            action TEXT NOT NULL,
-            username TEXT NOT NULL,
-            display_name TEXT,
-            role TEXT NOT NULL,
-            machine_id TEXT NOT NULL,
-            request_created_at_utc TEXT NOT NULL,
-            registered_at_bjt TEXT,
-            authorized_at_utc TEXT NOT NULL,
-            authorized_at_bjt TEXT NOT NULL,
-            authorization_days INTEGER NOT NULL,
-            authorization_start_utc TEXT NOT NULL,
-            authorization_end_utc TEXT NOT NULL,
-            authorization_start_bjt TEXT NOT NULL,
-            authorization_end_bjt TEXT NOT NULL,
-            password_algorithm TEXT,
-            password_hash TEXT,
-            authorization_json TEXT NOT NULL
-        )
-        """)
-        connection.execute(
-            """INSERT INTO issued_authorizations VALUES(
-               ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-            (
-                payload["authorization_id"], request["request_id"], request["action"],
-                request["username"], request.get("display_name", ""), payload["role"],
-                request["machine_id"], request["created_at_utc"], payload["registered_at_bjt"],
-                payload["authorized_at_utc"], payload["authorized_at_bjt"],
-                payload["authorization_days"], payload["authorization_start_utc"],
-                payload["authorization_end_utc"], payload["authorization_start_bjt"],
-                payload["authorization_end_bjt"],
-                password.get("algorithm") if isinstance(password, dict) else None,
-                password.get("hash") if isinstance(password, dict) else None,
-                json.dumps(document, ensure_ascii=False),
-            ),
-        )
-        connection.commit()
-    finally:
-        connection.close()
-
-
-def runtime_root() -> Path:
-    return Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
-
-
 class AdminWindow(QMainWindow):
     """查看申请内容并用管理员Ed25519私钥签发一次性授权文件。"""
 
@@ -129,11 +68,12 @@ class AdminWindow(QMainWindow):
         super().__init__()
         self.setWindowTitle("CAN上位机本地授权签发工具")
         bundle_root = Path(getattr(sys, "_MEIPASS", PROJECT_ROOT / "CanPython"))
-        icon = bundle_root / "icons" / "logo_16x16.png"
+        icon = bundle_root / "icons" / "logo_420x420.png"
         if icon.is_file():
             self.setWindowIcon(QIcon(str(icon)))
         self.resize(760, 560)
         self._request: dict[str, object] | None = None
+        self._issuance_store = IssuanceStore()
 
         root = QWidget()
         self.setCentralWidget(root)
@@ -162,10 +102,10 @@ class AdminWindow(QMainWindow):
         form.addRow("申请文件", request_row)
 
         self.valid_days = QSpinBox()
-        self.valid_days.setRange(1, 30)
-        self.valid_days.setValue(7)
+        self.valid_days.setRange(1, 3650)
+        self.valid_days.setValue(365)
         self.valid_days.setSuffix(" 天")
-        form.addRow("授权文件有效期", self.valid_days)
+        form.addRow("账号授权/延长时长", self.valid_days)
         self.role = QComboBox()
         self.role.addItem("普通用户", "USER")
         self.role.addItem("管理员用户", "ADMIN")
@@ -200,8 +140,15 @@ class AdminWindow(QMainWindow):
             required = ("request_id", "action", "username", "machine_id", "created_at_utc", "nonce")
             if any(not request.get(name) for name in required):
                 raise ValueError("申请文件字段不完整")
-            if request["action"] not in ("REGISTER", "RESET_PASSWORD", "LOGIN"):
+            if request["action"] not in (
+                "REGISTER", "RESET_PASSWORD", "LOGIN", "EXTEND_LICENSE"
+            ):
                 raise ValueError("申请操作不受支持")
+            if request["action"] == "REGISTER":
+                # 打开申请时先提示一次，避免管理员填写完参数后才发现账号重复。
+                self._issuance_store.ensure_registration_available(
+                    str(request["username"])
+                )
             self._request = request
             self.request_path.setText(path)
             safe_preview = dict(request)
@@ -213,6 +160,9 @@ class AdminWindow(QMainWindow):
                     "hash": "（已隐藏）",
                 }
             self.preview.setPlainText(json.dumps(safe_preview, ensure_ascii=False, indent=2))
+            changes_term = request["action"] in ("REGISTER", "EXTEND_LICENSE")
+            self.valid_days.setEnabled(changes_term)
+            self.role.setEnabled(request["action"] == "REGISTER")
             self.sign_button.setEnabled(True)
         except Exception as exc:
             self._request = None
@@ -234,6 +184,11 @@ class AdminWindow(QMainWindow):
         if answer != QMessageBox.StandardButton.Yes:
             return
         try:
+            if self._request["action"] == "REGISTER":
+                # 实际签发前再次查询，防止申请打开后被另一个签发工具抢先注册。
+                self._issuance_store.ensure_registration_available(
+                    str(self._request["username"])
+                )
             password = self.password.text().encode("utf-8") or None
             key = serialization.load_pem_private_key(
                 Path(self.private_key.text().strip()).read_bytes(), password=password
@@ -241,20 +196,44 @@ class AdminWindow(QMainWindow):
             if not isinstance(key, Ed25519PrivateKey):
                 raise ValueError("管理员私钥不是Ed25519密钥")
             now = datetime.now(timezone.utc)
-            end = now + timedelta(days=self.valid_days.value())
+            action = str(self._request["action"])
+            if action == "REGISTER":
+                role = self.role.currentData()
+                authorization_days = self.valid_days.value()
+                start = now
+                end = start + timedelta(days=authorization_days)
+                registered_at_bjt = bjt_text(now)
+            elif action == "EXTEND_LICENSE":
+                role = self._request.get("current_role", "USER")
+                authorization_days = self.valid_days.value()
+                current_end_text = str(self._request.get("current_authorization_end_utc", ""))
+                current_end = datetime.fromisoformat(current_end_text.replace("Z", "+00:00"))
+                start = max(now, current_end)
+                end = start + timedelta(days=authorization_days)
+                registered_at_bjt = self._request.get("current_registered_at_bjt", "")
+            else:
+                # 修改密码和授权登录只确认身份，不允许暗中改变原授权期限。
+                role = self._request.get("current_role", "USER")
+                authorization_days = int(self._request.get("current_authorization_days", 0))
+                start = datetime.fromisoformat(
+                    str(self._request["current_authorization_start_utc"]).replace("Z", "+00:00")
+                )
+                end = datetime.fromisoformat(
+                    str(self._request["current_authorization_end_utc"]).replace("Z", "+00:00")
+                )
+                registered_at_bjt = self._request.get("current_registered_at_bjt", "")
             payload = {
                 "authorization_id": str(uuid.uuid4()),
                 "request": self._request,
                 "authorized_at_utc": utc_text(now),
                 "authorized_at_bjt": bjt_text(now),
-                "registered_at_bjt": bjt_text(now),
-                "role": self.role.currentData(),
-                "authorization_days": self.valid_days.value(),
-                "authorization_start_utc": utc_text(now),
+                "registered_at_bjt": registered_at_bjt,
+                "role": role,
+                "authorization_days": authorization_days,
+                "authorization_start_utc": utc_text(start),
                 "authorization_end_utc": utc_text(end),
-                "authorization_start_bjt": bjt_text(now),
+                "authorization_start_bjt": bjt_text(start),
                 "authorization_end_bjt": bjt_text(end),
-                "expires_at_utc": utc_text(end),
             }
             document = {
                 "format": AUTHORIZATION_FORMAT,
@@ -268,11 +247,34 @@ class AdminWindow(QMainWindow):
             )
             if not output:
                 return
-            Path(output).write_text(json.dumps(document, ensure_ascii=False, indent=2), encoding="utf-8")
-            record_issuance(document)
+            output_path = Path(output)
+            authorization_id = str(payload["authorization_id"])
+            temporary_path = output_path.with_name(
+                f".{output_path.name}.{authorization_id}.tmp"
+            )
+            recorded = False
+            try:
+                # 先写同目录临时文件，再登记数据库并原子替换，避免生成半截授权文件。
+                temporary_path.write_text(
+                    json.dumps(document, ensure_ascii=False, indent=2), encoding="utf-8"
+                )
+                self._issuance_store.record_issuance(document)
+                recorded = True
+                os.replace(temporary_path, output_path)
+            except Exception:
+                if recorded:
+                    self._issuance_store.remove_issuance(authorization_id)
+                raise
+            finally:
+                temporary_path.unlink(missing_ok=True)
             QMessageBox.information(self, "签发完成", "授权文件已生成，可以发回申请人导入。")
         except Exception as exc:
             QMessageBox.critical(self, "签发失败", str(exc))
+
+    def closeEvent(self, event) -> None:
+        """关闭签发工具时释放SQLite句柄，确保签发记录完整落盘。"""
+        self._issuance_store.close()
+        super().closeEvent(event)
 
 
 def main() -> int:

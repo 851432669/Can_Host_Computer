@@ -13,9 +13,15 @@ app/
   firmware_tools/codec.py       BIN/HEX、AES-CTR、HMAC、CRC和固件元数据
   services/bootloader.py        Boot/App状态、A/B切换、断点续传和烧写流程
   network/upgrade_server.py     登录、注册、目录和烧录记录HTTP接口
+  auth/permissions.py           普通用户/管理员的功能权限策略
+  auth/service.py               离线账号、申请文件和授权业务
+  auth/store.py                 本地账号SQLite存储
+  storage/audit.py              CAN会话、烧录耗时和历史审计SQLite存储
   gui/config.py                 GUI的硬件、通道、波特率配置
   gui/workers.py                Qt后台CAN任务
-  gui/main_window.py            主窗口、按钮、轮询、倒计时和进度条
+  gui/main_window.py            三页外壳与CAN操作调度
+  gui/pages/                    连接、固件烧录和用户中心页面
+  gui/widgets/                  日期弹层、历史筛选和20条分页等复用控件
 ```
 
 根目录下的 `app/can_host.py`、`app/firmware.py`、`app/protocol.py`、
@@ -24,10 +30,15 @@ app/
 
 `app/legacy_core.py` 只保留旧版名称的转发，禁止在其中继续增加实现代码。
 
+管理员工具的GUI位于`../LocalAuthAdmin/main.py`，签发历史、旧数据迁移和账号唯一性
+约束独立位于`../LocalAuthAdmin/issuance_store.py`，避免SQLite规则堆入窗口代码。
+
 ## 新功能放置规则
 
 - 新增CAN厂商适配：放入 `canbus/`，并由 `hardware.py` 统一创建。
 - 新增报文或协议命令：先改 `domain/protocol.py`，业务处理放入 `services/`。
 - 新增固件格式或安全算法：放入 `firmware_tools/`。
 - 新增窗口或对话框：放入 `gui/`，耗时任务放入独立Worker。
+- 新增账号角色权限：集中放入 `auth/permissions.py`，页面只读取权限结果。
+- 新增历史查询条件：存储查询写入`storage/`，筛选控件写入`gui/widgets/`。
 - 恢复云端账号、License或版本管理：放入 `network/` 和相应服务模块。

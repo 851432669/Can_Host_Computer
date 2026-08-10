@@ -182,6 +182,25 @@ class LocalAuthStore:
                         consumed_at_utc, username,
                     ),
                 )
+        elif action == "EXTEND_LICENSE":
+            user = self.user(username)
+            if user is None:
+                raise ValueError("本机不存在该账号，不能延长授权")
+            self.connection.execute(
+                """UPDATE local_users SET role=?, authorized_at_utc=?,
+                   authorized_at_bjt=?, authorization_days=?,
+                   authorization_start_utc=?, authorization_end_utc=?,
+                   authorization_start_bjt=?, authorization_end_bjt=?, updated_at_utc=?
+                   WHERE username=?""",
+                (
+                    authorization["role"], authorization["authorized_at_utc"],
+                    authorization["authorized_at_bjt"], authorization["authorization_days"],
+                    authorization["authorization_start_utc"],
+                    authorization["authorization_end_utc"],
+                    authorization["authorization_start_bjt"],
+                    authorization["authorization_end_bjt"], consumed_at_utc, username,
+                ),
+            )
         elif action == "LOGIN":
             if self.user(username) is None:
                 raise ValueError("本机不存在该账号，不能使用登录授权")

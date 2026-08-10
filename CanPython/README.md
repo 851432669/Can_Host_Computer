@@ -12,10 +12,15 @@ py main.py
 采用离线申请文件与管理员Ed25519签名授权；登录成功后进入CAN升级界面。服务器代码
 仅作为后续云端适配接口保留，当前不会在启动时连接。
 
-界面分为两个步骤：
+登录后的界面分为三个页面：
 
-1. 选择 CAN 硬件驱动、通道和波特率，然后点击“连接”。
-2. 硬件连接成功后，选择 BIN/HEX、48字节安全密钥并执行操作。
+1. CAN连接：选择硬件驱动、通道和波特率，并按时间/硬件ID查询历史日志。
+2. 固件烧录：选择BIN/HEX和48字节安全密钥，查看分包进度及操作日志。
+3. 用户中心：查看当前账号、角色和授权到期时间，或退出登录。
+
+历史日志每页固定20条，时间显示为`年-月-日 时:分:秒`。日期范围平时折叠成一行，
+点击后可选择起止时间、今天、7天、本周、30天、本月或全部。成功烧录会同时在操作
+日志和SQLite记录中保存耗时；失败或异常中断的耗时记为`-1`秒。
 
 点击“烧录并运行App”时，上位机会先尝试连接Boot；如果板子正在运行App，则自动命令App写入升级标志并复位，再继续刷写，不要求手工先点“App复位到Boot”。
 
@@ -47,9 +52,12 @@ app/firmware_tools/codec.py     BIN/HEX、AES-CTR、HMAC和元数据
 app/services/bootloader.py      Boot/App、A/B、断点续传和烧写业务
 app/network/upgrade_server.py   可选服务器和账号接口
 app/auth/                       本地账号、密码哈希、申请文件和签名校验
+app/auth/permissions.py         普通用户/管理员功能权限策略
 app/storage/audit.py            SQLite本地审计
 app/gui/login_window.py         QQ风格登录、注册和忘记密码界面
-app/gui/main_window.py          PyQt6主窗口
+app/gui/main_window.py          三页主窗口和CAN操作调度
+app/gui/pages/                  CAN连接、固件烧录、用户中心页面
+app/gui/widgets/                日期弹层、历史筛选和分页控件
 app/gui/workers.py              GUI后台线程
 app/legacy_core.py              旧版导入兼容层，不再增加业务代码
 ```
@@ -61,12 +69,20 @@ app/legacy_core.py              旧版导入兼容层，不再增加业务代码
    普通用户/管理员及授权天数，生成`*.canauth.json`。
 3. 用户回到生成申请的原电脑导入授权文件，完成注册并登录。
 4. 忘记密码采用相同申请和签发流程；普通登录只校验本地账号密码及授权有效期。
+5. 延长授权可在到期前或到期后申请；管理员只设置延长天数，新授权文件不再另设
+   “文件可导入期限”。授权文件仍绑定原电脑、原申请并且只能使用一次。
+
+普通用户不能使用A/B App切换，固件页不会显示“App切换”按钮；只有管理员账号显示
+并可执行该功能。权限策略集中在`app/auth/permissions.py`，控制器还会做第二次校验，
+避免通过脚本或误调用绕过界面限制。
 
 客户端账号保存在`%LOCALAPPDATA%\STM32CANUpgrade\data\local_auth.db`，管理员签发
 记录保存在`LocalAuthAdmin\dist\data\issued_authorizations.db`。两端都保存账号、姓名、
 角色、注册/授权时间、授权天数和北京时间起止日期。密码不保存明文，只保存
 PBKDF2-HMAC-SHA256派生值。授权文件绑定申请ID和电脑ID，使用Ed25519签名且只能导入一次。
 管理员私钥只位于`LocalAuthAdmin\dist\keys`，绝不能复制到CAN升级上位机目录或发给用户。
+签发工具通过独立的`LocalAuthAdmin/issuance_store.py`维护不区分大小写的账号唯一索引；
+同一签发数据库已经登记的账号不能在另一台PC重复注册。
 
 ## 硬件、通道和波特率
 

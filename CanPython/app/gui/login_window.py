@@ -126,6 +126,7 @@ class LoginWindow(QMainWindow):
         self.pages.addWidget(self._login_page())
         self.pages.addWidget(self._register_page())
         self.pages.addWidget(self._reset_page())
+        self.pages.addWidget(self._extend_page())
         root.addWidget(self.pages, 1)
 
         self.setStyleSheet("""
@@ -207,8 +208,27 @@ class LoginWindow(QMainWindow):
         separator.setStyleSheet("color: #8b9bb2;")
         links.addWidget(separator)
         links.addWidget(register)
+        separator2 = QLabel("|")
+        separator2.setStyleSheet("color: #8b9bb2;")
+        links.addWidget(separator2)
+        extend = QPushButton("延长授权")
+        extend.setObjectName("link")
+        extend.clicked.connect(lambda: self.pages.setCurrentIndex(3))
+        links.addWidget(extend)
         links.addStretch(1)
         layout.addLayout(links)
+        authorization_login = QHBoxLayout()
+        create_login_request = QPushButton("生成授权登录申请")
+        create_login_request.setObjectName("link")
+        create_login_request.clicked.connect(self.generate_login_request)
+        import_login = QPushButton("导入授权文件")
+        import_login.setObjectName("link")
+        import_login.clicked.connect(self.import_authorization)
+        authorization_login.addStretch(1)
+        authorization_login.addWidget(create_login_request)
+        authorization_login.addWidget(import_login)
+        authorization_login.addStretch(1)
+        layout.addLayout(authorization_login)
         return page
 
     def _register_page(self) -> QWidget:
@@ -267,6 +287,33 @@ class LoginWindow(QMainWindow):
         layout.addStretch(1)
         return page
 
+    def _extend_page(self) -> QWidget:
+        """授权未到期也允许申请延期，管理员签发后从原到期日继续累加。"""
+        page, layout = self._page_frame()
+        heading = QLabel("延长账号授权")
+        heading.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        heading.setStyleSheet("font-size: 18px; font-weight: 600;")
+        self.extend_username = self._text_edit("账号")
+        self.extend_status = QLabel("输入账号后生成延期申请文件")
+        self.extend_status.setWordWrap(True)
+        layout.addWidget(heading)
+        layout.addWidget(self.extend_username)
+        layout.addWidget(self.extend_status)
+        generate = QPushButton("生成延长授权申请")
+        generate.setObjectName("primary")
+        generate.clicked.connect(self.generate_extend_request)
+        import_auth = QPushButton("导入授权并延长期限")
+        import_auth.setObjectName("secondary")
+        import_auth.clicked.connect(self.import_authorization)
+        back = QPushButton("返回登录")
+        back.setObjectName("link")
+        back.clicked.connect(lambda: self.pages.setCurrentIndex(0))
+        layout.addWidget(generate)
+        layout.addWidget(import_auth)
+        layout.addWidget(back)
+        layout.addStretch(1)
+        return page
+
     def _request_output(self, username: str, action: str) -> str:
         suggested = f"{username or 'account'}_{action.lower()}.canreq.json"
         path, _ = QFileDialog.getSaveFileName(
@@ -313,6 +360,37 @@ class LoginWindow(QMainWindow):
         except Exception as exc:
             QMessageBox.critical(self, "生成失败", str(exc))
 
+    def generate_extend_request(self) -> None:
+        username = self.extend_username.text().strip()
+        output = self._request_output(username, "extend")
+        if not output:
+            return
+        try:
+            summary = self.service.authorization_summary(username)
+            self.service.create_request("EXTEND_LICENSE", username, output)
+            self.extend_status.setText(
+                f"当前授权到期：{summary['authorization_end_utc']}\n"
+                "管理员签发时选择延长天数；未到期会从原到期日继续累加。"
+            )
+            QMessageBox.information(
+                self, "申请已生成", "请把延期申请发给管理员签发，再导入授权文件。"
+            )
+        except Exception as exc:
+            QMessageBox.critical(self, "生成失败", str(exc))
+
+    def generate_login_request(self) -> None:
+        username = self.login_username.text().strip()
+        output = self._request_output(username, "login")
+        if not output:
+            return
+        try:
+            self.service.create_request("LOGIN", username, output)
+            QMessageBox.information(
+                self, "申请已生成", "管理员签发后导入，可执行一次免密码授权登录。"
+            )
+        except Exception as exc:
+            QMessageBox.critical(self, "生成失败", str(exc))
+
     def import_authorization(self) -> None:
         path, _ = QFileDialog.getOpenFileName(
             self, "导入管理员授权文件", "", "授权文件 (*.canauth.json);;JSON (*.json)"
@@ -325,9 +403,16 @@ class LoginWindow(QMainWindow):
                 QMessageBox.information(self, "修改成功", "密码已经修改，请使用新密码登录。")
                 self.pages.setCurrentIndex(0)
                 return
+            if action == "EXTEND_LICENSE":
+                QMessageBox.information(self, "延期成功", "账号授权期限已经延长。")
+                self.pages.setCurrentIndex(0)
+                return
             if session is None:
                 raise ValueError("授权完成但没有生成登录会话")
-            QMessageBox.information(self, "授权成功", "注册并登录成功。")
+            QMessageBox.information(
+                self, "授权成功",
+                "注册并登录成功。" if action == "REGISTER" else "授权登录成功。",
+            )
             self.authenticated(session)
         except Exception as exc:
             QMessageBox.critical(self, "授权失败", str(exc))
