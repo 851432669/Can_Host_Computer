@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import math
 import os
+from pathlib import Path
 import unittest
 
 
@@ -11,10 +12,11 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PyQt6.QtCore import Qt  # noqa: E402
 from PyQt6.QtGui import QImage, QPainter  # noqa: E402
-from PyQt6.QtWidgets import QApplication  # noqa: E402
+from PyQt6.QtWidgets import QApplication, QPushButton  # noqa: E402
 
 from app.gui.login_window import (  # noqa: E402
     AnimatedGradientWidget,
+    LoginWindow,
     animation_timing,
     light_layer_centers,
 )
@@ -146,6 +148,18 @@ class LoginAnimationTest(unittest.TestCase):
             widget._light_layers[1].width(),
         )
         widget.deleteLater()
+
+    def test_login_page_only_offers_authorization_file_import(self) -> None:
+        window = LoginWindow(object(), lambda _session: None, Path("missing.ico"))
+        login_page = window.pages.widget(0)
+        button_texts = [
+            button.text() for button in login_page.findChildren(QPushButton)
+        ]
+
+        self.assertNotIn("生成授权登录申请", button_texts)
+        self.assertEqual(button_texts.count("导入授权文件"), 1)
+        window.close()
+        window.deleteLater()
 
 
 if __name__ == "__main__":

@@ -1,5 +1,9 @@
 __pycache__/
 *.pyc
+**/.idea/
+Local/CanPython_Local/.venv-build/
+Local/CanPython_Local/build/
+Local/CanPython_Local/*.canreq.json
+Local/CanPython_Local/*.canauth.json
+~$*.docx
 tmp/
-__pycache__/
-*.pyc

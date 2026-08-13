@@ -1,9 +1,14 @@
 # -*- mode: python ; coding: utf-8 -*-
 from pathlib import Path
 
+from build_support import prune_pyinstaller_entries
+
 datas = [
     ('firmware_key.hex', '.'),
-    ('icons', 'icons'),
+    ('icons/cil-arrow-circle-bottom.png', 'icons'),
+    ('icons/cil-link.png', 'icons'),
+    ('icons/cil-user.png', 'icons'),
+    ('icons/logo_420x420.png', 'icons'),
     ('app/auth/admin_public_key.pem', 'app/auth'),
 ]
 binaries = []
@@ -32,6 +37,8 @@ a = Analysis(
     noarchive=False,
     optimize=0,
 )
+a.binaries = prune_pyinstaller_entries(a.binaries)
+a.datas = prune_pyinstaller_entries(a.datas)
 pyz = PYZ(a.pure)
 
 exe = EXE(
