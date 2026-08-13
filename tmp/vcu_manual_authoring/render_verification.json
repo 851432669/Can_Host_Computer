@@ -1,0 +1,89 @@
+{
+  "passed": true,
+  "pdf": "D:\\Work\\July\\7.22\\Can\\tmp\\vcu_manual_authoring\\rendered\\manual.pdf",
+  "checks": [
+    {
+      "name": "page_count",
+      "ok": true,
+      "detail": 46
+    },
+    {
+      "name": "all_content_inside_page",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "headers_present",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "footers_present",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "header_vertical_alignment",
+      "ok": true,
+      "detail": [
+        [
+          3,
+          42.60839999999996
+        ],
+        [
+          4,
+          42.60839999999996
+        ],
+        [
+          5,
+          42.60839999999996
+        ],
+        [
+          6,
+          42.60839999999996
+        ],
+        [
+          7,
+          42.60839999999996
+        ],
+        [
+          8,
+          42.60839999999996
+        ],
+        [
+          9,
+          42.60839999999996
+        ],
+        [
+          10,
+          42.60839999999996
+        ]
+      ]
+    },
+    {
+      "name": "toc_right_edge",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "screenshot_placeholder_count",
+      "ok": true,
+      "detail": 24
+    },
+    {
+      "name": "callout_not_split",
+      "ok": true,
+      "detail": 36
+    },
+    {
+      "name": "no_empty_body_pages",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "end_marker_present",
+      "ok": true,
+      "detail": 46
+    }
+  ]
+}

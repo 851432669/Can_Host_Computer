@@ -1,0 +1,72 @@
+"""与 CloudServer 一致的 CANLIC01 许可证协议实现。"""
+
+from __future__ import annotations
+
+import base64
+import json
+import os
+import struct
+from datetime import datetime, timezone
+
+from cryptography.exceptions import InvalidSignature, InvalidTag
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
+from cryptography.hazmat.primitives.asymmetric.x25519 import X25519PrivateKey, X25519PublicKey
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+from cryptography.hazmat.primitives.kdf.hkdf import HKDF
+
+
+MAGIC = b"CANLIC01"
+AAD = b"STM32-CAN-CLOUD-LICENSE-V1"
+
+
+def canonical_json(value: object) -> bytes:
+    return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
+
+
+def _key(secret: bytes, salt: bytes) -> bytes:
+    return HKDF(algorithm=hashes.SHA256(), length=32, salt=salt, info=AAD).derive(secret)
+
+
+def issue_encrypted_license(payload: dict, machine_public_key: X25519PublicKey,
+                            signing_private_key: Ed25519PrivateKey) -> bytes:
+    """仅供协议测试使用；正式上位机不持有服务器签名私钥。"""
+    envelope = canonical_json({
+        "payload": payload,
+        "signature": base64.b64encode(signing_private_key.sign(canonical_json(payload))).decode("ascii"),
+    })
+    ephemeral = X25519PrivateKey.generate()
+    public_raw = ephemeral.public_key().public_bytes(serialization.Encoding.Raw, serialization.PublicFormat.Raw)
+    salt, nonce = os.urandom(16), os.urandom(12)
+    ciphertext = AESGCM(_key(ephemeral.exchange(machine_public_key), salt)).encrypt(nonce, envelope, AAD)
+    return MAGIC + public_raw + salt + nonce + struct.pack(">I", len(ciphertext)) + ciphertext
+
+
+def decrypt_license(blob: bytes, private_key: X25519PrivateKey,
+                    signing_public_key: Ed25519PublicKey, machine_id: str) -> dict:
+    try:
+        if blob[:8] != MAGIC:
+            raise ValueError("magic")
+        offset = 8
+        ephemeral = X25519PublicKey.from_public_bytes(blob[offset:offset + 32]); offset += 32
+        salt = blob[offset:offset + 16]; offset += 16
+        nonce = blob[offset:offset + 12]; offset += 12
+        size = struct.unpack(">I", blob[offset:offset + 4])[0]; offset += 4
+        ciphertext = blob[offset:]
+        if size != len(ciphertext):
+            raise ValueError("size")
+        envelope = json.loads(AESGCM(_key(private_key.exchange(ephemeral), salt)).decrypt(nonce, ciphertext, AAD))
+        payload = envelope["payload"]
+        signing_public_key.verify(base64.b64decode(envelope["signature"], validate=True), canonical_json(payload))
+    except (ValueError, KeyError, InvalidTag, InvalidSignature, json.JSONDecodeError) as exc:
+        raise ValueError("许可证解密或签名验证失败") from exc
+    if payload.get("machine_id") != machine_id:
+        raise ValueError("许可证不属于当前电脑")
+    now = datetime.now(timezone.utc)
+    start = datetime.fromisoformat(str(payload["not_before"]).replace("Z", "+00:00"))
+    end = datetime.fromisoformat(str(payload["expires_at"]).replace("Z", "+00:00"))
+    if now < start:
+        raise ValueError("许可证尚未生效")
+    if now > end:
+        raise ValueError("许可证已经过期")
+    return payload

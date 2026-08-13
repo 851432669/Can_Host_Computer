@@ -1,0 +1,32 @@
+{
+  "format": "STM32_CAN_AUTHORIZATION_V1",
+  "payload": {
+    "authorization_id": "afb49e50-296d-4e38-a6ae-5851101ad208",
+    "request": {
+      "format": "STM32_CAN_AUTH_REQUEST_V1",
+      "request_id": "a4b3a8e7-5a48-4949-92c2-1085c0362b2e",
+      "action": "REGISTER",
+      "username": "123",
+      "machine_id": "PC-1178D27D5A7A9F193A9B45BBEAAA3F15",
+      "created_at_utc": "2026-08-10T08:57:46Z",
+      "nonce": "5e88e4a4563ce6989ce3acf272bd91bc",
+      "display_name": "123",
+      "password": {
+        "algorithm": "PBKDF2-HMAC-SHA256",
+        "iterations": 310000,
+        "salt": "qo6x6ucpS6Mn5d5eLidPFQ==",
+        "hash": "B8H3a8Z4L38Aud/gCou8QGfRnVTKp+9zB3hEbqwhbcE="
+      }
+    },
+    "authorized_at_utc": "2026-08-10T08:58:11Z",
+    "authorized_at_bjt": "2026-08-10T16:58:11+08:00",
+    "registered_at_bjt": "2026-08-10T16:58:11+08:00",
+    "role": "ADMIN",
+    "authorization_days": 365,
+    "authorization_start_utc": "2026-08-10T08:58:11Z",
+    "authorization_end_utc": "2027-08-10T08:58:11Z",
+    "authorization_start_bjt": "2026-08-10T16:58:11+08:00",
+    "authorization_end_bjt": "2027-08-10T16:58:11+08:00"
+  },
+  "signature": "y0yzc1xcGbXGvy3AjTsI+4tc4o9LJBah6qIJ9l009d0P6jaXlaaY2d/IiyzWYiXVyVVBc8/dcLk9U888QtzBDQ=="
+}

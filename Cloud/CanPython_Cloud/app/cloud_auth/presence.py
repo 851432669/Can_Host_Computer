@@ -1,0 +1,56 @@
+"""在线会话心跳协调器；不依赖GUI，便于测试和后续更换界面。"""
+
+from __future__ import annotations
+
+import threading
+
+from .models import CloudAuthSession
+from .service import CloudAuthenticationService
+
+
+class CloudPresenceMonitor:
+    """后台周期续报在线状态，并在主动退出时通知服务器。"""
+
+    def __init__(self, service: CloudAuthenticationService, interval_seconds: int = 25):
+        self.service = service
+        self.interval_seconds = interval_seconds
+        self._stop_event = threading.Event()
+        self._thread: threading.Thread | None = None
+        self._session: CloudAuthSession | None = None
+
+    def start(self, session: CloudAuthSession) -> None:
+        self.stop(notify_server=False)
+        self._session = session
+        if session.login_mode != "ONLINE":
+            return
+        self._stop_event.clear()
+        self._thread = threading.Thread(
+            target=self._loop, name="cloud-presence", daemon=True
+        )
+        self._thread.start()
+
+    def _loop(self) -> None:
+        # 登录成功已经创建了在线记录，首个心跳无需立刻占用一次请求。
+        while not self._stop_event.wait(self.interval_seconds):
+            session = self._session
+            if session is None:
+                return
+            try:
+                self.service.heartbeat(session)
+            except Exception:
+                # 短暂断网不影响CAN烧录；服务器会在超时后自动显示OFFLINE。
+                continue
+
+    def stop(self, *, notify_server: bool) -> None:
+        session = self._session
+        self._stop_event.set()
+        if self._thread and self._thread.is_alive():
+            self._thread.join(timeout=0.2)
+        self._thread = None
+        self._session = None
+        if notify_server and session is not None:
+            try:
+                self.service.logout(session)
+            except Exception:
+                # 应用退出不应被网络异常阻塞；服务端仍会按心跳超时离线。
+                pass

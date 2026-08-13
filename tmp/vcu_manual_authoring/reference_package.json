@@ -1,0 +1,492 @@
+[
+  {
+    "path": "[Content_Types].xml",
+    "size": 4308,
+    "sha256": "ab8477e08395f98bea08bcbea4309a2db641d4a7ed6a413cf1aadbae7589cdcf"
+  },
+  {
+    "path": "_rels/",
+    "size": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "path": "_rels/.rels",
+    "size": 737,
+    "sha256": "514e1846381cb6bcfff105a4b0a17d666cf0ed1f0c120bff73b82226ab7ed977"
+  },
+  {
+    "path": "customXml/",
+    "size": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "path": "customXml/_rels/",
+    "size": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "path": "customXml/_rels/item1.xml.rels",
+    "size": 296,
+    "sha256": "80482f86e196171d66001e0e74d1900408a3aaf2463e54005d251b5f2db9a0b0"
+  },
+  {
+    "path": "customXml/_rels/item2.xml.rels",
+    "size": 296,
+    "sha256": "2a6aee4c8a9714223a3568077411a0c82d11b484b1c9ab93a19d50b99c57baa5"
+  },
+  {
+    "path": "customXml/item1.xml",
+    "size": 934,
+    "sha256": "b7d31b67f8a7bf486d5ad2f97a1ce1c09326542ef81c9d86f65cb3f85495c9f5"
+  },
+  {
+    "path": "customXml/item2.xml",
+    "size": 289,
+    "sha256": "b30b8fd758aa47aada70ee7d8d8287349d6a21eb03c79bcb2e8930a1789022cc"
+  },
+  {
+    "path": "customXml/itemProps1.xml",
+    "size": 327,
+    "sha256": "16c9a9ab07e137bbf93dbcfe36c21a778cdccdd1d2b152085354b53a2f17d1c1"
+  },
+  {
+    "path": "customXml/itemProps2.xml",
+    "size": 236,
+    "sha256": "9340595d2c626fa75fe759147918af630d1ae81ec848c2113138ad033716f417"
+  },
+  {
+    "path": "docProps/",
+    "size": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "path": "docProps/app.xml",
+    "size": 637,
+    "sha256": "e7cf32badd70710a68dc7394de523bf1373aea31d9867304fe8ffe0375aee161"
+  },
+  {
+    "path": "docProps/core.xml",
+    "size": 639,
+    "sha256": "a1adf9da590c439b248d129fc779a25a876e29e8005bd3fb2ed947e81249ecc2"
+  },
+  {
+    "path": "docProps/custom.xml",
+    "size": 1296,
+    "sha256": "870284e458750e9bd5623376eb4615f84faece44462459169156cc3a93d36a0b"
+  },
+  {
+    "path": "word/",
+    "size": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "path": "word/_rels/",
+    "size": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "path": "word/_rels/document.xml.rels",
+    "size": 10297,
+    "sha256": "b5cd60a93c06b58b2d37e9e13a67d8c7ec3b986d5c707f7312750e1768c626bc"
+  },
+  {
+    "path": "word/_rels/header10.xml.rels",
+    "size": 290,
+    "sha256": "779c247d1b804331240a88219853bd68ebaf0b63d2ca583ce15a38e8995724b3"
+  },
+  {
+    "path": "word/_rels/header13.xml.rels",
+    "size": 290,
+    "sha256": "779c247d1b804331240a88219853bd68ebaf0b63d2ca583ce15a38e8995724b3"
+  },
+  {
+    "path": "word/document.xml",
+    "size": 393356,
+    "sha256": "944082fe0fbfa89a65a39f8c90168cb68a137907f95ffa2c56745d8a62fb86b5"
+  },
+  {
+    "path": "word/embeddings/",
+    "size": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "path": "word/embeddings/oleObject1.bin",
+    "size": 971776,
+    "sha256": "492efe3c5ae2a7a2e21752837d8f93f54235615e2a913f5fa4f93d4ca3b4daad"
+  },
+  {
+    "path": "word/embeddings/oleObject2.bin",
+    "size": 7927296,
+    "sha256": "0d62266de715c6c0ecc86cfcc7e5a970e558524346f5e15ad44ed07acb69213a"
+  },
+  {
+    "path": "word/embeddings/oleObject3.bin",
+    "size": 1063424,
+    "sha256": "e1d78f89be52a54d2b23c4c129200d10ab8a3d534a9e09033f399bf3c9632e1e"
+  },
+  {
+    "path": "word/embeddings/oleObject4.bin",
+    "size": 145977856,
+    "sha256": "e9d3c36f36421849f08b7504a99fb1aeb5506603babb41c11202d618eb75dbbf"
+  },
+  {
+    "path": "word/fontTable.xml",
+    "size": 3610,
+    "sha256": "95e0674aef8acdcd010f9d4dd812af4a328b2e3276ff2d522464f211ec41ecfa"
+  },
+  {
+    "path": "word/footer1.xml",
+    "size": 7361,
+    "sha256": "e6328ec33b50b5a9f554d2c5f12e373c80ce141cf0b47a0779acc33d221602d7"
+  },
+  {
+    "path": "word/footer2.xml",
+    "size": 7368,
+    "sha256": "4cdd6cdf7b3792b9c6278efe361fcb9d511184d9a496488e42cffb40f565d6de"
+  },
+  {
+    "path": "word/footer3.xml",
+    "size": 7366,
+    "sha256": "5ea1bdabee29ff44891ec239ec448a51b548485c7e674ce8e11292d5066e5ae6"
+  },
+  {
+    "path": "word/header1.xml",
+    "size": 2201,
+    "sha256": "23988fd66baa2469e1dabd4ae3d857f84ba8a8951ab623e8f7f28f01dbaa2378"
+  },
+  {
+    "path": "word/header10.xml",
+    "size": 33948,
+    "sha256": "925e19206b8a5e34c98871ae24a5d60feab92816b9284ee8c56dc284f15cadc9"
+  },
+  {
+    "path": "word/header11.xml",
+    "size": 2220,
+    "sha256": "ffe08d0e4d7802972adb28e40830b990e10dffc401dcb1b6ce447660456b0168"
+  },
+  {
+    "path": "word/header12.xml",
+    "size": 2220,
+    "sha256": "b8b500b60e6a97ac583a6cf10d05d1afcb4b82464c51e8ed99cb5be16233795a"
+  },
+  {
+    "path": "word/header13.xml",
+    "size": 33976,
+    "sha256": "fa9796dfe45674c1a0a840c9db8055ac9cb9a6884c79857c4c4464b01b7e65ee"
+  },
+  {
+    "path": "word/header14.xml",
+    "size": 2220,
+    "sha256": "9bf7b07e9103064bc594d90682587176b639840002df6afd00056c7a1a94bc63"
+  },
+  {
+    "path": "word/header15.xml",
+    "size": 2220,
+    "sha256": "27262ff9fc7ab3bf7caf3cfa059c6c6895ff27f271b916588b1647bf0d7d6c20"
+  },
+  {
+    "path": "word/header2.xml",
+    "size": 2201,
+    "sha256": "28716550e616119c1abc54be979f6fecd1cc9f6579644772e05aee0f879d1565"
+  },
+  {
+    "path": "word/header3.xml",
+    "size": 2384,
+    "sha256": "f7220e303946c931885e6d91d20634dce52372545775e5b6a7354da6281d8662"
+  },
+  {
+    "path": "word/header4.xml",
+    "size": 2220,
+    "sha256": "bbb6be91a19c8d93cd38f43e347323f619509b306f768a23117fa649fbedbc40"
+  },
+  {
+    "path": "word/header5.xml",
+    "size": 2220,
+    "sha256": "be9ea7ab0103be3d30ff515c68e46c1e9355a333397d0e977a6b03a4327e8326"
+  },
+  {
+    "path": "word/header6.xml",
+    "size": 2403,
+    "sha256": "c78da063bdfb1946faf5a5122c8f597d3ef5418399f70e5679c2bd547716cc13"
+  },
+  {
+    "path": "word/header7.xml",
+    "size": 7550,
+    "sha256": "544fca2ec710ac6fcaef6eef9838c33088b7d25723af819db7c05a85aad4d69f"
+  },
+  {
+    "path": "word/header8.xml",
+    "size": 2220,
+    "sha256": "8a9dbe9bc02ef04d4f8472c63eff3e9eab4383f4cb82a2bde1f394751aacc8be"
+  },
+  {
+    "path": "word/header9.xml",
+    "size": 2220,
+    "sha256": "d4e1cd834f56bc98f3da9080637e0aaa11244d6c50e2e3a15b35705c8ccdab91"
+  },
+  {
+    "path": "word/media/",
+    "size": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "path": "word/media/image1.jpeg",
+    "size": 10850,
+    "sha256": "6886bae762ce91fcfa424bf9932acf2780a6401595b3870ff5be8a2eab883c7a"
+  },
+  {
+    "path": "word/media/image10.png",
+    "size": 8336,
+    "sha256": "749e78aea629cf487f8f6d5e8deb123f052e12ae8563bdece5e18fbba5a483ca"
+  },
+  {
+    "path": "word/media/image11.png",
+    "size": 82279,
+    "sha256": "f4e664fb23c0456e0f31ec6d0e04850cb363eb01a11d71cb6def08606f52293f"
+  },
+  {
+    "path": "word/media/image12.png",
+    "size": 22270,
+    "sha256": "4b845162c7dcf47558ee757110b51a07e85406b387c003c2a2dfdd1e35c5348f"
+  },
+  {
+    "path": "word/media/image13.png",
+    "size": 23281,
+    "sha256": "ee965f25cc59e930db0629e686489b27915060e9f545455b6591103c05f13841"
+  },
+  {
+    "path": "word/media/image14.png",
+    "size": 42801,
+    "sha256": "3de5971c0c46dcbaab39a802d85978d5018dd7d18a6b260867f725c45c2d4cb9"
+  },
+  {
+    "path": "word/media/image15.png",
+    "size": 43463,
+    "sha256": "2765cff1a93fd74c946a58a1edcfb33c137649c644be2ddf77f2ace66202c85f"
+  },
+  {
+    "path": "word/media/image16.png",
+    "size": 33267,
+    "sha256": "ca58d32daafcf2e87ea0b2c8351fec2ef8d344bd2b3da1b822797329c1083e89"
+  },
+  {
+    "path": "word/media/image17.png",
+    "size": 35015,
+    "sha256": "a0044778d928219605c5c22a7ef8969b2d1edf0f02c92cbd2af30f44f28910e3"
+  },
+  {
+    "path": "word/media/image18.png",
+    "size": 61922,
+    "sha256": "043e0327f008d4d7eb2303a6504078eb9f677149d528494af9b45a526b781761"
+  },
+  {
+    "path": "word/media/image19.png",
+    "size": 54548,
+    "sha256": "6a6659c237541d1c59f49813b74ff8dd922b38605cc68fa2965b00ad37e92354"
+  },
+  {
+    "path": "word/media/image2.emf",
+    "size": 7448,
+    "sha256": "3ad0b058e4794e576a6a7807102cd462bd695ebc3177aef6a91ac7fcd8fc1776"
+  },
+  {
+    "path": "word/media/image20.png",
+    "size": 62596,
+    "sha256": "a22d21001241f84542da8b075cb9607493db3130165cad3209c5fc993451d8cf"
+  },
+  {
+    "path": "word/media/image21.png",
+    "size": 47570,
+    "sha256": "d23d27c238edc60104d1c89827ea3dfd8ee806355169162ae7bd5772a849009f"
+  },
+  {
+    "path": "word/media/image22.png",
+    "size": 46577,
+    "sha256": "c892cf944bb28ce88766238e4c686d51171068dd5e8d35900f7ea405a62ad706"
+  },
+  {
+    "path": "word/media/image23.png",
+    "size": 41758,
+    "sha256": "0e12ed63ef16ff86b76819d5b2bccf8af3f4535bf483e1c48e585eda9cdc1e60"
+  },
+  {
+    "path": "word/media/image24.png",
+    "size": 54569,
+    "sha256": "04bbf3c5f52a4adad4968b678bd0ae40befff805cdf1dde9db02c44509b9a986"
+  },
+  {
+    "path": "word/media/image25.png",
+    "size": 57225,
+    "sha256": "57c076d8f18b738c3cbb5075515f38c8b55e2108db76d817e328285f5cfd7824"
+  },
+  {
+    "path": "word/media/image26.png",
+    "size": 62042,
+    "sha256": "bd85f66fefc3459f0ee86adafc6b299fb26aa80495d4925fbe7fabdf52b16b85"
+  },
+  {
+    "path": "word/media/image27.png",
+    "size": 56600,
+    "sha256": "fd9db25ab9de70ee52ae1edc70c8e2c1b2f1c7e45b098ab16ca3c4449d2e9402"
+  },
+  {
+    "path": "word/media/image28.png",
+    "size": 32852,
+    "sha256": "ffe81b79884c886b9c471cc59c481b82effd2cda3263897f205d47f345c28ab2"
+  },
+  {
+    "path": "word/media/image29.png",
+    "size": 35381,
+    "sha256": "16ec80c8bbaed1f76607e25b64217863094ea8d3232605ac80b66f525558b650"
+  },
+  {
+    "path": "word/media/image3.emf",
+    "size": 7488,
+    "sha256": "4863eef8a6bf3b0d31de05fa609ddfecb33cda520dd8034e3ebe4bb2170751d4"
+  },
+  {
+    "path": "word/media/image30.png",
+    "size": 54050,
+    "sha256": "05204d20a475b54f8413bd6180067125ec6f20cd5d686ff63b562e2843f5de17"
+  },
+  {
+    "path": "word/media/image31.png",
+    "size": 48668,
+    "sha256": "62df2fb6f2c938eda888b0d28a4b023ff2fd33531f949ad2512214bcd40b6625"
+  },
+  {
+    "path": "word/media/image32.png",
+    "size": 67610,
+    "sha256": "710cd05cd4abe4b2b49498d095cbaafbc2c22ae473881962525110d6bb102cd5"
+  },
+  {
+    "path": "word/media/image33.png",
+    "size": 63729,
+    "sha256": "56a286b82261860774ac97453f0d0f57e1a4d44ffcf3af550d3863417344e3d6"
+  },
+  {
+    "path": "word/media/image34.png",
+    "size": 76072,
+    "sha256": "be62c45ed375572dfc3c90da291e4a9be026b5f858951f73094147fd6b7c574e"
+  },
+  {
+    "path": "word/media/image35.png",
+    "size": 77906,
+    "sha256": "9e5037faacb401adef53c1ddcb4016c52deea80236a66f8268847ec2c7c7da2e"
+  },
+  {
+    "path": "word/media/image36.png",
+    "size": 78850,
+    "sha256": "53b26b9130b4285c1d2b4dfd8352080540b844dfef223b340598e284d4f7e63d"
+  },
+  {
+    "path": "word/media/image37.png",
+    "size": 74479,
+    "sha256": "5018408448d38bde6c4cff7b893ed64159fbdb2d2e0743f772106e1a1caf8886"
+  },
+  {
+    "path": "word/media/image38.png",
+    "size": 87922,
+    "sha256": "e1d342546382380c568db6e5183b64c45e24bf6771c5ab2aa0d95cd742b6b8a0"
+  },
+  {
+    "path": "word/media/image39.png",
+    "size": 85093,
+    "sha256": "273221a23e5b7c68e8a459af28e20a751598785de0ec8333832e57f1a53f16ed"
+  },
+  {
+    "path": "word/media/image4.emf",
+    "size": 7484,
+    "sha256": "c38bb281bf555b56fc068d31e97c5a9676fee063d45e17b71098e3315d756193"
+  },
+  {
+    "path": "word/media/image40.png",
+    "size": 63009,
+    "sha256": "d8e13936e0f253894d3d36be63590cc0026d51994d3bd1f8e31ad6847454a1fa"
+  },
+  {
+    "path": "word/media/image41.png",
+    "size": 65191,
+    "sha256": "137ae92be704386b1dbd58c98c26ef43ae31faae53fc4458527a29544060cd5a"
+  },
+  {
+    "path": "word/media/image42.png",
+    "size": 32123,
+    "sha256": "af7d5179badcc96c25b67d1b3519420d946f595b973a607772a43b1499c412a3"
+  },
+  {
+    "path": "word/media/image43.png",
+    "size": 36728,
+    "sha256": "a842d9711d1bc959f32cf387b309182e72f2761442a9656b2ac6e5e96d5929c4"
+  },
+  {
+    "path": "word/media/image44.png",
+    "size": 58859,
+    "sha256": "dcebe8465cd9354148ebb6e1650fcb515d81d241b189c275f9220210d84d98a5"
+  },
+  {
+    "path": "word/media/image45.png",
+    "size": 65425,
+    "sha256": "3c80074c31deb3b9ced9673ac9c60ea97c50d9db50fa75c7fb8ac117d0411e89"
+  },
+  {
+    "path": "word/media/image46.png",
+    "size": 39227,
+    "sha256": "58207a907fd77ed1eca569077886b66a5a173d69719eaf2283c69d3b88203583"
+  },
+  {
+    "path": "word/media/image47.png",
+    "size": 47951,
+    "sha256": "d3e0f5933fdcb37703b2d11eb8690e66c3a49b7b062328e3cbc85ac708c59b1a"
+  },
+  {
+    "path": "word/media/image5.emf",
+    "size": 7404,
+    "sha256": "96e5ea47aa685da7baba68e879541d270d464b6e74491b331269d10b023e1c15"
+  },
+  {
+    "path": "word/media/image6.png",
+    "size": 84283,
+    "sha256": "72ee0cd69d5c35fb023dcf3d95082d806d5d96a298f0cd32fbb09153d77b8443"
+  },
+  {
+    "path": "word/media/image7.png",
+    "size": 12743,
+    "sha256": "58e544702934c6ec4cbc6a9d99d1be2210e0c6d4b54afb44fbab10e60ef41a56"
+  },
+  {
+    "path": "word/media/image8.png",
+    "size": 12536,
+    "sha256": "a5bf1995bdf00ceb90201155354b8b0f478fecf3a1749541dd53d9a592089cfe"
+  },
+  {
+    "path": "word/media/image9.png",
+    "size": 8529,
+    "sha256": "76ace9353989359b4f6a1db09314345d380060e54ea7af5f6ca92d317e18daa7"
+  },
+  {
+    "path": "word/numbering.xml",
+    "size": 25144,
+    "sha256": "17e158ece143b7951790aa8c1c86db2bc60ae1a7cd3048d00ce3a5ce94a5b099"
+  },
+  {
+    "path": "word/settings.xml",
+    "size": 7991,
+    "sha256": "3a1cdc147a735d70eb86b96f5fcfd87e81f7be0c2076a13c161f1c5d05cec6a9"
+  },
+  {
+    "path": "word/styles.xml",
+    "size": 28991,
+    "sha256": "9f7c12f3dbc2aaaa318382ff81325f73e943f46c3eb718af26b4424e203bb4c0"
+  },
+  {
+    "path": "word/theme/",
+    "size": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "path": "word/theme/theme1.xml",
+    "size": 6970,
+    "sha256": "52aa3b0000fe70dfbea17517a863b08eaf456db52577a2408b3670c65ea7aa9d"
+  }
+]

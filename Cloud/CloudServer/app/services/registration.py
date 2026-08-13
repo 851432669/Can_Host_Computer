@@ -1,0 +1,147 @@
+"""在线注册申请、状态查询和一次性许可证领取。"""
+
+from __future__ import annotations
+
+import base64
+import hashlib
+
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric.x25519 import X25519PublicKey
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from app.core.security import hash_password, normalize_username
+from app.core.time import ensure_utc, utc_now
+from app.db.models.license import RegistrationApplication
+from app.db.models.organization import Organization
+from app.db.models.user import User
+from app.repositories.audit import AuditRepository
+from app.repositories.registrations import RegistrationRepository
+from app.repositories.users import UserRepository
+from app.schemas.registration import (
+    LicenseClaim,
+    LicenseDownload,
+    RegistrationAccepted,
+    RegistrationApply,
+    RegistrationStatus,
+    RegistrationStatusRequest,
+)
+from app.services.errors import BusinessError
+from app.services.registration_tokens import create_claim_token, verify_claim_token
+
+
+class RegistrationService:
+    def __init__(self, db: Session):
+        self.db = db
+        self.users = UserRepository(db)
+        self.registrations = RegistrationRepository(db)
+        self.audit = AuditRepository(db)
+
+    @staticmethod
+    def validate_machine_key(pem: str) -> None:
+        try:
+            key = serialization.load_pem_public_key(pem.encode("ascii"))
+        except (ValueError, UnicodeError) as exc:
+            raise BusinessError("电脑公钥格式无效", code="INVALID_MACHINE_KEY") from exc
+        if not isinstance(key, X25519PublicKey):
+            raise BusinessError("电脑公钥必须为 X25519", code="INVALID_MACHINE_KEY")
+
+    def apply(self, payload: RegistrationApply) -> RegistrationAccepted:
+        normalized = normalize_username(payload.username)
+        if self.users.by_normalized_username(normalized):
+            raise BusinessError("账号已存在或正在审核", code="USERNAME_EXISTS", status_code=409)
+        self.validate_machine_key(payload.machine_public_key_pem)
+        organization = self.db.query(Organization).filter_by(name="Default").one()
+        raw_token, token_digest = create_claim_token()
+        user = User(
+            organization_id=organization.id,
+            username=payload.username.strip(),
+            username_normalized=normalized,
+            display_name=payload.display_name.strip(),
+            password_hash=hash_password(payload.password),
+            role="OPERATOR",
+            status="PENDING_REVIEW",
+        )
+        try:
+            self.users.add(user)
+            application = self.registrations.add_application(
+                RegistrationApplication(
+                    user_id=user.id,
+                    machine_id=payload.machine_id,
+                    machine_name=payload.machine_name,
+                    machine_public_key_pem=payload.machine_public_key_pem,
+                    claim_token_digest=token_digest,
+                )
+            )
+            self.audit.add(
+                action="REGISTRATION_APPLIED",
+                actor_user_id=user.id,
+                object_type="REGISTRATION_APPLICATION",
+                object_id=application.public_id,
+                detail={"machine_id": payload.machine_id},
+            )
+            self.db.commit()
+        except IntegrityError as exc:
+            self.db.rollback()
+            raise BusinessError("账号已存在或正在审核", code="USERNAME_EXISTS", status_code=409) from exc
+        return RegistrationAccepted(
+            application_id=application.public_id,
+            claim_token=raw_token,
+            status=application.status,
+        )
+
+    def _authenticate_application(
+        self, public_id: str, payload: RegistrationStatusRequest
+    ) -> RegistrationApplication:
+        application = self.registrations.by_public_id(public_id)
+        if (
+            not application
+            or application.machine_id != payload.machine_id
+            or not verify_claim_token(payload.claim_token, application.claim_token_digest)
+        ):
+            raise BusinessError("申请编号或领取凭证无效", code="INVALID_CLAIM", status_code=403)
+        return application
+
+    def status(
+        self, public_id: str, payload: RegistrationStatusRequest
+    ) -> RegistrationStatus:
+        application = self._authenticate_application(public_id, payload)
+        user = self.db.get(User, application.user_id)
+        license_record = self.registrations.active_license(user.id, application.machine_id)
+        return RegistrationStatus(
+            application_id=application.public_id,
+            status=application.status,
+            rejection_reason=application.rejection_reason,
+            authorization_expires_at=user.authorization_expires_at,
+            license_ready=license_record is not None and application.claimed_at is None,
+        )
+
+    def claim(self, public_id: str, payload: LicenseClaim) -> LicenseDownload:
+        application = self._authenticate_application(public_id, payload)
+        if application.claimed_at is not None:
+            raise BusinessError("许可证已经领取", code="LICENSE_ALREADY_CLAIMED", status_code=409)
+        if application.status != "APPROVED":
+            raise BusinessError("申请尚未批准", code="LICENSE_NOT_READY", status_code=409)
+        license_record = self.registrations.active_license(
+            application.user_id, application.machine_id
+        )
+        if not license_record:
+            raise BusinessError("许可证尚未生成", code="LICENSE_NOT_READY", status_code=409)
+        application.claimed_at = utc_now()
+        application.status = "CLAIMED"
+        user = self.db.get(User, application.user_id)
+        if user and user.status == "PENDING_LICENSE_CLAIM":
+            user.status = "ACTIVE"
+        self.audit.add(
+            action="OFFLINE_LICENSE_CLAIMED",
+            actor_user_id=application.user_id,
+            object_type="OFFLINE_LICENSE",
+            object_id=license_record.public_id,
+            detail={"machine_id": application.machine_id},
+        )
+        self.db.commit()
+        return LicenseDownload(
+            file_name=f"{license_record.public_id}.canlic",
+            license_base64=base64.b64encode(license_record.encrypted_blob).decode("ascii"),
+            expires_at=ensure_utc(license_record.expires_at),
+        )

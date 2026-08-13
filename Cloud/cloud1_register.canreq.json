@@ -1,0 +1,16 @@
+{
+  "format": "STM32_CAN_AUTH_REQUEST_V1",
+  "request_id": "97189ffd-7b66-472d-9b0b-9a541b7b8200",
+  "action": "REGISTER",
+  "username": "cloud1",
+  "machine_id": "PC-1178D27D5A7A9F193A9B45BBEAAA3F15",
+  "created_at_utc": "2026-08-11T09:52:23Z",
+  "nonce": "37d427418b3981c56a66d7d848b0a714",
+  "display_name": "cloud1",
+  "password": {
+    "algorithm": "PBKDF2-HMAC-SHA256",
+    "iterations": 310000,
+    "salt": "nDVv445tsiokXvZGVAmBxw==",
+    "hash": "A1MUjHAtCQvVIV6311yTO6xDW+2Nl18KXXt+149FzCk="
+  }
+}

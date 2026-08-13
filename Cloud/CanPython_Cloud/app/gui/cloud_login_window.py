@@ -1,0 +1,337 @@
+"""服务器版登录窗口：在线/离线登录、注册、找回密码和许可证管理。"""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Callable
+
+from PyQt6.QtCore import Qt
+from PyQt6.QtGui import QIcon, QPixmap
+from PyQt6.QtWidgets import (
+    QFileDialog, QFormLayout, QFrame, QHBoxLayout, QLabel, QLineEdit,
+    QMainWindow, QPushButton, QStackedWidget, QVBoxLayout, QWidget,
+)
+
+from ..cloud_auth.display import beijing_text
+from ..cloud_auth.models import CloudAuthSession
+from ..cloud_auth.paths import runtime_root
+from ..cloud_auth.service import CloudAuthenticationService
+from .dialogs import show_notice
+
+
+class CloudLoginWindow(QMainWindow):
+    """仅负责输入与呈现，认证、验签和文件存储均由服务层完成。"""
+
+    def __init__(
+        self,
+        service: CloudAuthenticationService,
+        authenticated: Callable[[CloudAuthSession], None],
+        icon_path: Path,
+    ) -> None:
+        super().__init__()
+        self.service = service
+        self.authenticated = authenticated
+        self.setWindowTitle("STM32 CAN升级工具 - Cloud")
+        self.setWindowIcon(QIcon(str(icon_path)))
+        self.setFixedSize(500, 500)
+        self.pages = QStackedWidget()
+        self.setCentralWidget(self._shell(icon_path))
+        self._style()
+
+    def _shell(self, icon_path: Path) -> QWidget:
+        root = QWidget()
+        layout = QVBoxLayout(root)
+        layout.setContentsMargins(42, 22, 42, 26)
+        layout.setSpacing(4)
+        logo = QLabel()
+        logo.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        pixmap = QPixmap(str(icon_path))
+        if not pixmap.isNull():
+            logo.setPixmap(pixmap.scaled(
+                58, 58, Qt.AspectRatioMode.KeepAspectRatio,
+                Qt.TransformationMode.SmoothTransformation,
+            ))
+        title = QLabel("STM32 CAN 云端升级工具")
+        title.setObjectName("title")
+        title.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        layout.addWidget(logo)
+        layout.addWidget(title)
+        self.pages.addWidget(self._login_page())
+        self.pages.addWidget(self._register_page())
+        self.pages.addWidget(self._password_reset_page())
+        layout.addWidget(self.pages, 1)
+        return root
+
+    @staticmethod
+    def _edit(placeholder: str, password: bool = False) -> QLineEdit:
+        edit = QLineEdit()
+        edit.setPlaceholderText(placeholder)
+        if password:
+            edit.setEchoMode(QLineEdit.EchoMode.Password)
+        return edit
+
+    @staticmethod
+    def _heading(text: str) -> QLabel:
+        label = QLabel(text)
+        label.setObjectName("heading")
+        label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        return label
+
+    def _login_page(self) -> QWidget:
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        layout.setContentsMargins(8, 4, 8, 0)
+        layout.setSpacing(10)
+        self.username = self._edit("账号")
+        self.password = self._edit("密码", True)
+        self.password.returnPressed.connect(self.online_login)
+
+        online = QPushButton("在线登录")
+        online.setObjectName("primary")
+        online.clicked.connect(self.online_login)
+        offline = QPushButton("离线登录")
+        offline.setObjectName("secondary")
+        offline.clicked.connect(self.offline_login)
+
+        login_buttons = QHBoxLayout()
+        login_buttons.setSpacing(10)
+        login_buttons.addWidget(online, 2)
+        login_buttons.addWidget(offline, 1)
+
+        self.registration_status = QLabel(
+            "在线登录由服务器校验；离线登录需校验账号、密码和本机许可证。"
+        )
+        self.registration_status.setObjectName("statusText")
+        self.registration_status.setWordWrap(True)
+
+        register = self._action_button("注册账号", lambda: self.pages.setCurrentIndex(1))
+        forgot = self._action_button("忘记密码", lambda: self.pages.setCurrentIndex(2))
+        claim = self._action_button("下载许可证", self.check_and_claim)
+        import_license = self._action_button("导入许可证", self.import_license)
+        actions = QHBoxLayout()
+        actions.setSpacing(6)
+        for button in (register, forgot, claim, import_license):
+            actions.addWidget(button)
+
+        layout.addWidget(self.username)
+        layout.addWidget(self.password)
+        layout.addLayout(login_buttons)
+        layout.addWidget(self.registration_status)
+        layout.addLayout(actions)
+        layout.addStretch(1)
+        return page
+
+    def _action_button(self, title: str, callback) -> QPushButton:
+        button = QPushButton(title)
+        button.setObjectName("action")
+        button.clicked.connect(callback)
+        return button
+
+    def _register_page(self) -> QWidget:
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        layout.setContentsMargins(8, 0, 8, 0)
+        layout.setSpacing(10)
+        layout.addWidget(self._heading("在线注册账号"))
+        form = QFormLayout()
+        form.setSpacing(9)
+        self.register_username = self._edit("账号")
+        self.register_name = self._edit("姓名")
+        self.register_password = self._edit("密码", True)
+        self.register_confirm = self._edit("再次输入密码", True)
+        form.addRow("账号", self.register_username)
+        form.addRow("姓名", self.register_name)
+        form.addRow("密码", self.register_password)
+        form.addRow("确认", self.register_confirm)
+        layout.addLayout(form)
+        submit = QPushButton("提交服务器审核")
+        submit.setObjectName("primary")
+        submit.clicked.connect(self.register)
+        layout.addWidget(submit)
+        layout.addWidget(self._action_button("返回登录", lambda: self.pages.setCurrentIndex(0)))
+        layout.addStretch(1)
+        return page
+
+    def _password_reset_page(self) -> QWidget:
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        layout.setContentsMargins(8, 0, 8, 0)
+        layout.setSpacing(8)
+        layout.addWidget(self._heading("忘记密码"))
+
+        self.reset_username = self._edit("账号")
+        apply_button = QPushButton("提交网页审核")
+        apply_button.setObjectName("primary")
+        apply_button.clicked.connect(self.apply_password_reset)
+        request_row = QHBoxLayout()
+        request_row.addWidget(self.reset_username, 2)
+        request_row.addWidget(apply_button, 1)
+        layout.addLayout(request_row)
+
+        self.reset_status = QLabel("提交申请后由网页管理员审核。")
+        self.reset_status.setObjectName("statusText")
+        self.reset_status.setWordWrap(True)
+        layout.addWidget(self.reset_status)
+        query = QPushButton("查询审核状态")
+        query.setObjectName("secondary")
+        query.clicked.connect(self.query_password_reset)
+        layout.addWidget(query)
+
+        separator = QFrame()
+        separator.setFrameShape(QFrame.Shape.HLine)
+        separator.setObjectName("separator")
+        layout.addWidget(separator)
+        self.reset_password = self._edit("新密码", True)
+        self.reset_confirm = self._edit("确认新密码", True)
+        layout.addWidget(self.reset_password)
+        layout.addWidget(self.reset_confirm)
+        complete = QPushButton("确认修改密码")
+        complete.setObjectName("primary")
+        complete.clicked.connect(self.complete_password_reset)
+        layout.addWidget(complete)
+        layout.addWidget(self._action_button("返回登录", lambda: self.pages.setCurrentIndex(0)))
+        layout.addStretch(1)
+        return page
+
+    def _credentials(self) -> tuple[str, str]:
+        username = self.username.text().strip()
+        password = self.password.text()
+        if not username or not password:
+            raise ValueError("请检查账号和密码是否输入正确")
+        return username, password
+
+    def apply_password_reset(self) -> None:
+        try:
+            username = self.reset_username.text().strip()
+            if not username:
+                raise ValueError("请输入需要找回密码的账号")
+            pending = self.service.apply_password_reset(username)
+            self.reset_status.setText(
+                f"申请已提交：{pending.application_id}\n等待网页管理员审核。"
+            )
+            show_notice(self, "等待审核", "密码重置申请已提交，请等待网页管理员审核。")
+        except Exception as exc:
+            show_notice(self, "忘记密码", str(exc), level="warning")
+
+    def query_password_reset(self) -> None:
+        try:
+            result = self.service.password_reset_status()
+            message = f"当前审核状态：{result['status']}"
+            if result.get("rejection_reason"):
+                message += f"\n原因：{result['rejection_reason']}"
+            self.reset_status.setText(message)
+        except Exception as exc:
+            show_notice(self, "查询审核", str(exc), level="warning")
+
+    def complete_password_reset(self) -> None:
+        if not self.reset_password.text():
+            show_notice(self, "修改密码", "请输入新密码", level="warning")
+            return
+        if self.reset_password.text() != self.reset_confirm.text():
+            show_notice(self, "修改密码", "两次输入的新密码不一致", level="warning")
+            return
+        try:
+            result = self.service.complete_password_reset(self.reset_password.text())
+            self.pages.setCurrentIndex(0)
+            installed = self.service.licenses.store.license_path
+            message = "密码已更新，请使用新密码登录。"
+            if result.get("license_base64"):
+                message += f"\n新许可证已保存至：\n{installed}"
+            show_notice(self, "修改成功", message, file_path=installed if installed.exists() else None)
+        except Exception as exc:
+            show_notice(self, "修改密码", str(exc), level="warning")
+
+    def register(self) -> None:
+        if self.register_password.text() != self.register_confirm.text():
+            show_notice(self, "注册信息", "两次输入的密码不一致", level="warning")
+            return
+        try:
+            pending = self.service.apply_registration(
+                self.register_username.text(), self.register_name.text(),
+                self.register_password.text(),
+            )
+            self.pages.setCurrentIndex(0)
+            self.registration_status.setText(
+                f"申请已提交：{pending.application_id}\n等待网页管理员审核。"
+            )
+            show_notice(
+                self, "等待审核",
+                "注册信息已发送服务器。管理员批准后，请在登录前点击“下载许可证”。",
+            )
+        except Exception as exc:
+            show_notice(self, "注册失败", str(exc), level="error")
+
+    def check_and_claim(self) -> None:
+        try:
+            result = self.service.check_and_claim()
+            if result.get("installed"):
+                end = beijing_text(str(result.get("expires_at") or ""))
+                installed = Path(result["installed_path"])
+                self.registration_status.setText(f"许可证已安装，授权截止：{end}")
+                show_notice(
+                    self, "授权成功",
+                    f"许可证已保存至：\n{installed}\n授权截止：{end}",
+                    file_path=installed,
+                )
+            else:
+                self.registration_status.setText(f"当前审核状态：{result['status']}")
+        except Exception as exc:
+            show_notice(self, "许可证领取", str(exc), level="warning")
+
+    def online_login(self) -> None:
+        try:
+            username, password = self._credentials()
+            self.authenticated(self.service.online_login(username, password))
+        except Exception as exc:
+            show_notice(self, "在线登录失败", str(exc), level="warning")
+
+    def offline_login(self) -> None:
+        try:
+            username, password = self._credentials()
+            self.authenticated(self.service.offline_login(username, password))
+        except Exception as exc:
+            show_notice(self, "离线登录失败", str(exc), level="warning")
+
+    def import_license(self) -> None:
+        path, _ = QFileDialog.getOpenFileName(
+            self, "选择离线许可证", str(runtime_root()), "CAN许可证 (*.canlic)"
+        )
+        if not path:
+            return
+        try:
+            username, password = self._credentials()
+            source = Path(path)
+            # 先完成解密、验签和账号密码校验，再复制到程序固定目录。
+            session = self.service.offline_login(username, password, source)
+            installed = self.service.licenses.install(source.read_bytes())
+            show_notice(
+                self, "许可证已导入", f"许可证已保存至：\n{installed}",
+                file_path=installed,
+            )
+            self.authenticated(session)
+        except Exception as exc:
+            show_notice(self, "许可证无效", str(exc), level="warning")
+
+    def _style(self) -> None:
+        self.setStyleSheet("""
+            QMainWindow { background: #eef5fc; }
+            QLabel { color: #40516a; font-size: 13px; }
+            QLabel#title { color: #243d61; font-size: 21px; font-weight: 600;
+                           margin: 3px 0 13px; }
+            QLabel#heading { font-size: 17px; font-weight: 600; margin-bottom: 5px; }
+            QLabel#statusText { padding: 5px 2px; color: #566b84; }
+            QLineEdit { min-height: 40px; padding: 0 12px; border: 1px solid #cad8e8;
+                        border-radius: 8px; background: white; font-size: 14px; }
+            QLineEdit:focus { border-color: #2584df; }
+            QPushButton { min-height: 38px; border-radius: 8px; font-size: 13px; }
+            QPushButton#primary { color: white; background: #2584df; border: none; }
+            QPushButton#primary:hover { background: #1374ce; }
+            QPushButton#secondary { color: #236ca8; background: white;
+                                    border: 1px solid #75aee0; }
+            QPushButton#secondary:hover { background: #e9f4fd; }
+            QPushButton#action { min-height: 32px; padding: 0 6px; color: #217ac0;
+                                 background: white; border: 1px solid #b8d3ec;
+                                 border-radius: 7px; font-size: 12px; }
+            QPushButton#action:hover { background: #e1effc; }
+            QFrame#separator { color: #d4e0ec; margin: 2px 0; }
+        """)

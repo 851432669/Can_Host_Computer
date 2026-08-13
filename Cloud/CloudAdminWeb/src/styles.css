@@ -1,0 +1,60 @@
+:root { color-scheme: light; font-family: "Microsoft YaHei UI", system-ui, sans-serif; color: #182235; background: #f3f6fa; }
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; }
+button, input, select { font: inherit; }
+button { cursor: pointer; border: 0; }
+.hidden { display: none !important; }
+.muted { color: #738097; }
+.error { min-height: 22px; color: #dc3545; }
+.login-shell { min-height: 100vh; display: grid; place-items: center; background: radial-gradient(circle at 20% 10%, #d9efff 0, transparent 35%), linear-gradient(145deg, #f5f9ff, #e8eef7); }
+.login-card { width: min(410px, calc(100vw - 32px)); padding: 42px; border-radius: 18px; background: #fff; box-shadow: 0 18px 60px #24426924; }
+.login-card h1 { margin: 18px 0 4px; }
+.brand-mark { width: 60px; height: 60px; display: grid; place-items: center; color: #fff; font-weight: 800; border-radius: 15px; background: linear-gradient(135deg, #216fe5, #14a5c7); }
+label { display: grid; gap: 8px; margin-top: 20px; font-size: 14px; color: #4d5a70; }
+input, select { min-height: 40px; padding: 8px 12px; border: 1px solid #d8dfeb; border-radius: 8px; outline: none; background: #fff; }
+input:focus, select:focus { border-color: #4386eb; box-shadow: 0 0 0 3px #4386eb1d; }
+.login-card button { width: 100%; margin-top: 26px; padding: 12px; color: white; border-radius: 8px; background: #216fe5; }
+.dashboard { min-height: 100vh; display: grid; grid-template-columns: 230px 1fr; }
+aside { display: flex; flex-direction: column; gap: 6px; padding: 24px 14px; color: #cbd6e8; background: #15253c; }
+.side-brand { padding: 8px 14px 25px; color: #fff; font-size: 21px; font-weight: 700; }
+.nav-item { padding: 12px 14px; text-align: left; color: inherit; border-radius: 8px; background: transparent; }
+.nav-item:hover, .nav-item.active { color: #fff; background: #ffffff18; }
+.side-spacer { flex: 1; }
+.nav-item.danger { color: #ffb5b5; }
+.content { min-width: 0; padding: 28px; }
+header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 24px; }
+header h2 { margin: 0 0 5px; }
+.badge { padding: 7px 12px; border-radius: 999px; color: #177245; background: #dff7e9; }
+.cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+.cards article, .panel { padding: 22px; border: 1px solid #e1e7f0; border-radius: 12px; background: #fff; box-shadow: 0 5px 20px #243b5910; }
+.cards span { display: block; margin-bottom: 12px; color: #738097; }
+.cards strong { font-size: 20px; }
+.panel { margin-top: 18px; }
+.panel-head { display: flex; align-items: center; justify-content: space-between; gap: 18px; }
+.panel h3 { margin: 0 0 18px; }
+.secondary { padding: 9px 16px; color: #216fe5; border: 1px solid #a9c7f1; border-radius: 7px; background: #f7fbff; }
+.filters { display: flex; gap: 8px; }
+.inline-select, .inline-date { min-width: 125px; min-height: 34px; padding: 4px 7px; }
+.account-role, .account-end, .account-days { min-height: 34px; padding: 4px 7px; }
+.account-role { min-width: 112px; }
+.account-end { min-width: 176px; }
+.account-days { width: 94px; }
+.account-actions { display: flex; gap: 7px; }
+.save-account, .revoke-account { padding: 8px 13px; color: #fff; border-radius: 7px; }
+.save-account { background: #20a464; }
+.save-account:hover { background: #178451; }
+.revoke-account { background: #df4a56; }
+.revoke-account:hover { background: #bd3440; }
+.authorization-revoked td { background: #fff1f2; }
+.authorization-revoked .revoke-account { opacity: .55; }
+button:disabled, input:disabled, select:disabled { cursor: not-allowed; opacity: .58; }
+.status-pill { display: inline-block; padding: 4px 8px; border-radius: 999px; font-size: 12px; }
+.status-pill.active { color: #147247; background: #e1f6eb; }
+.status-pill.disabled { color: #a82836; background: #ffdfe3; }
+.status-pill.online { color: #147247; background: #dff7e9; }
+.status-pill.offline { color: #66738a; background: #edf1f5; }
+.table-wrap { overflow: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th, td { padding: 13px 10px; text-align: left; white-space: nowrap; border-bottom: 1px solid #edf0f5; }
+th { color: #66738a; background: #f8fafc; }
+@media (max-width: 800px) { .dashboard { grid-template-columns: 72px 1fr; } .side-brand { font-size: 0; } .side-brand::after { content: "CAN"; font-size: 16px; } .nav-item { font-size: 0; } .nav-item::first-letter { font-size: 15px; } .cards { grid-template-columns: 1fr; } .content { padding: 18px; } }

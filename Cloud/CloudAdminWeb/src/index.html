@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CAN 升级云端管理</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <main id="login-view" class="login-shell">
+    <form id="login-form" class="login-card">
+      <div class="brand-mark">CAN</div>
+      <h1>云端管理平台</h1>
+      <p class="muted">账号授权、设备与烧录记录管理</p>
+      <label>管理员账号<input id="username" autocomplete="username" required></label>
+      <label>密码<input id="password" type="password" autocomplete="current-password" required></label>
+      <button type="submit">登录</button>
+      <p id="login-error" class="error"></p>
+    </form>
+  </main>
+
+  <main id="dashboard-view" class="dashboard hidden">
+    <aside>
+      <div class="side-brand">CAN Cloud</div>
+      <button class="nav-item active" data-page="overview">系统总览</button>
+      <button class="nav-item" data-page="users">账号管理</button>
+      <button class="nav-item" data-page="registrations">注册审核</button>
+      <button class="nav-item" data-page="password-resets">密码重置审核</button>
+      <button class="nav-item" data-page="records">烧录记录</button>
+      <div class="side-spacer"></div>
+      <button id="logout" class="nav-item danger">退出登录</button>
+    </aside>
+    <section class="content">
+      <header><div><h2 id="page-title">系统总览</h2><p id="current-user" class="muted"></p></div><span id="health" class="badge">检查中</span></header>
+      <section id="overview-page" class="page">
+        <div class="cards">
+          <article><span>服务状态</span><strong id="service-status">--</strong></article>
+          <article><span>当前账号</span><strong id="admin-name">--</strong></article>
+          <article><span>系统阶段</span><strong>本地 Docker 验证</strong></article>
+        </div>
+        <article class="panel"><h3>当前已接通</h3><p>账号全局唯一、JWT 登录、烧录记录幂等上传和管理员查询。</p></article>
+      </section>
+      <section id="users-page" class="page hidden">
+        <article class="panel"><div class="panel-head"><h3>账号列表</h3><button id="refresh-users" class="secondary">刷新</button></div><div class="table-wrap"><table><thead><tr><th>账号</th><th>姓名</th><th>角色</th><th>授权状态</th><th>在线状态</th><th>授权开始</th><th>授权截止</th><th>授权时长（天）</th><th>注册时间</th><th>最近登录</th><th>管理</th></tr></thead><tbody id="users-body"></tbody></table></div><p class="muted">这里只显示上位机提交的注册账号。修改角色或期限并保存后，账号下次在线登录会更新本机许可证。</p></article>
+      </section>
+      <section id="registrations-page" class="page hidden">
+        <article class="panel"><div class="panel-head"><h3>等待审核的注册申请</h3><button id="refresh-registrations" class="secondary">刷新</button></div><div class="table-wrap"><table><thead><tr><th>申请时间</th><th>账号</th><th>姓名</th><th>电脑</th><th>机器ID</th><th>角色</th><th>授权开始</th><th>授权截止</th><th>操作</th></tr></thead><tbody id="registrations-body"></tbody></table></div><p class="muted">批准后服务器自动生成绑定当前电脑的加密许可证；密码不会在网页显示。</p></article>
+      </section>
+      <section id="password-resets-page" class="page hidden">
+        <article class="panel"><div class="panel-head"><h3>等待审核的密码重置申请</h3><button id="refresh-password-resets" class="secondary">刷新</button></div><div class="table-wrap"><table><thead><tr><th>申请时间</th><th>账号</th><th>绑定电脑ID</th><th>状态</th><th>操作</th></tr></thead><tbody id="password-resets-body"></tbody></table></div><p class="muted">管理员只批准或拒绝申请；新密码由用户在原绑定电脑提交，网页不会读取密码。</p></article>
+      </section>
+      <section id="records-page" class="page hidden">
+        <article class="panel"><div class="panel-head"><h3>烧录记录</h3><div class="filters"><input id="device-uid" placeholder="STM32 96位UID"><select id="record-status"><option value="">全部状态</option><option value="SUCCEEDED">成功</option><option value="FAILED">失败</option><option value="INTERRUPTED">中断</option></select><button id="search-records" class="secondary">查询</button></div></div><div class="table-wrap"><table><thead><tr><th>时间</th><th>操作人</th><th>STM32 UID</th><th>CAN适配器</th><th>固件</th><th>结果</th><th>耗时(s)</th></tr></thead><tbody id="records-body"></tbody></table></div></article>
+      </section>
+    </section>
+  </main>
+  <script type="module" src="/js/main.js"></script>
+</body>
+</html>

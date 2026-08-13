@@ -1,0 +1,163 @@
+"""账号注册、登录与令牌刷新用例。"""
+
+import base64
+from datetime import timedelta
+
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from app.core.config import get_settings
+from app.core.security import (
+    create_access_token,
+    create_refresh_token,
+    hash_password,
+    hash_refresh_token,
+    normalize_username,
+    verify_password,
+)
+from app.core.time import ensure_utc, utc_now
+from app.db.models.organization import Organization
+from app.db.models.license import RegistrationApplication
+from app.db.models.authorization import AuthorizationRequest
+from app.db.models.session import LoginSession
+from app.db.models.user import User
+from app.repositories.audit import AuditRepository
+from app.repositories.authorizations import AuthorizationRepository
+from app.repositories.sessions import SessionRepository
+from app.repositories.users import UserRepository
+from app.repositories.registrations import RegistrationRepository
+from app.schemas.auth import LoginRequest, RegisterRequest, TokenResponse
+from app.schemas.users import UserView
+from app.services.errors import BusinessError
+
+
+class AuthService:
+    def __init__(self, db: Session):
+        self.db = db
+        self.users = UserRepository(db)
+        self.sessions = SessionRepository(db)
+        self.audit = AuditRepository(db)
+        self.authorizations = AuthorizationRepository(db)
+        self.registrations = RegistrationRepository(db)
+
+    def register(self, payload: RegisterRequest, ip_address: str | None) -> User:
+        normalized = normalize_username(payload.username)
+        if self.users.by_normalized_username(normalized):
+            raise BusinessError("账号已存在", code="USERNAME_EXISTS", status_code=409)
+
+        organization = self.db.query(Organization).filter_by(name="Default").one()
+        user = User(
+            organization_id=organization.id,
+            username=payload.username.strip(),
+            username_normalized=normalized,
+            display_name=payload.display_name.strip(),
+            password_hash=hash_password(payload.password),
+            role="OPERATOR",
+            status="PENDING_REVIEW",
+        )
+        try:
+            self.users.add(user)
+            authorization = self.authorizations.add(
+                AuthorizationRequest(
+                    request_type="REGISTER",
+                    user_id=user.id,
+                    requested_expires_at=utc_now()
+                    + timedelta(days=payload.authorization_days),
+                )
+            )
+            self.audit.add(
+                action="USER_REGISTERED",
+                actor_user_id=user.id,
+                object_type="USER",
+                object_id=user.public_id,
+                ip_address=ip_address,
+                detail={"authorization_request_id": authorization.public_id},
+            )
+            self.db.commit()
+        except IntegrityError as exc:
+            self.db.rollback()
+            raise BusinessError(
+                "账号已被其他请求注册", code="USERNAME_EXISTS", status_code=409
+            ) from exc
+        return user
+
+    def login(self, payload: LoginRequest, ip_address: str | None) -> TokenResponse:
+        user = self.users.by_normalized_username(normalize_username(payload.username))
+        if not user or not verify_password(payload.password, user.password_hash):
+            self.audit.add(
+                action="LOGIN_FAILED", result="FAILED", ip_address=ip_address
+            )
+            self.db.commit()
+            raise BusinessError("账号或密码错误", code="INVALID_CREDENTIALS", status_code=401)
+        if user.status != "ACTIVE":
+            raise BusinessError("账号当前不可登录", code="USER_NOT_ACTIVE", status_code=403)
+        now = utc_now()
+        if (
+            user.authorization_starts_at
+            and ensure_utc(user.authorization_starts_at) > now
+        ):
+            raise BusinessError("账号授权尚未生效", code="AUTHORIZATION_NOT_STARTED", status_code=403)
+        if (
+            user.authorization_expires_at
+            and ensure_utc(user.authorization_expires_at) <= now
+        ):
+            raise BusinessError("账号授权已到期", code="AUTHORIZATION_EXPIRED", status_code=403)
+
+        raw_refresh, refresh_hash = create_refresh_token()
+        login_session = LoginSession(
+            user_id=user.id,
+            refresh_token_hash=refresh_hash,
+            machine_public_id=payload.machine_public_id,
+            expires_at=now + timedelta(days=get_settings().refresh_token_days),
+            last_seen_at=now,
+        )
+        self.sessions.add(login_session)
+        access_token, access_expires = create_access_token(user.public_id, login_session.id)
+        user.last_login_at = now
+        self.audit.add(
+            action="LOGIN_SUCCEEDED",
+            actor_user_id=user.id,
+            object_type="SESSION",
+            object_id=login_session.id,
+            ip_address=ip_address,
+        )
+        self.db.commit()
+        license_blob = None
+        if payload.machine_public_id:
+            license_record = self.registrations.active_license(
+                user.id, payload.machine_public_id
+            )
+            if license_record:
+                license_blob = base64.b64encode(license_record.encrypted_blob).decode("ascii")
+        return TokenResponse(
+            access_token=access_token,
+            refresh_token=raw_refresh,
+            expires_at=access_expires,
+            user=UserView.model_validate(user),
+            license_base64=license_blob,
+        )
+
+    def refresh(self, raw_refresh: str) -> TokenResponse:
+        login_session = self.sessions.by_refresh_hash(hash_refresh_token(raw_refresh))
+        now = utc_now()
+        if (
+            not login_session
+            or login_session.revoked_at is not None
+            or ensure_utc(login_session.expires_at) <= now
+        ):
+            raise BusinessError("刷新令牌无效或已过期", code="INVALID_REFRESH", status_code=401)
+        user = self.db.get(User, login_session.user_id)
+        if not user or user.status != "ACTIVE":
+            raise BusinessError("账号当前不可登录", code="USER_NOT_ACTIVE", status_code=403)
+
+        # 刷新令牌轮换：旧令牌立即失效，降低泄漏后的重放风险。
+        new_raw, new_hash = create_refresh_token()
+        login_session.refresh_token_hash = new_hash
+        access_token, access_expires = create_access_token(user.public_id, login_session.id)
+        self.db.commit()
+        return TokenResponse(
+            access_token=access_token,
+            refresh_token=new_raw,
+            expires_at=access_expires,
+            user=UserView.model_validate(user),
+        )

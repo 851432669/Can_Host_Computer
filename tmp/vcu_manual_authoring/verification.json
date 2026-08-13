@@ -1,0 +1,136 @@
+{
+  "passed": true,
+  "output": "D:\\Work\\July\\7.22\\Can\\STM32_CAN升级上位机_Local离线版_中英双语使用说明书.docx",
+  "output_sha256": "1EA8EE90F563D01AA0B2A9308BA7CD51A6C3FD818F8D2C13CDA5B40F3B7753EC",
+  "counts": {
+    "heading1": 22,
+    "heading2": 69,
+    "paragraphs": 488,
+    "tables": 58,
+    "placeholders": 24,
+    "numbered_paragraphs": 154,
+    "page_breaks": 21
+  },
+  "checks": [
+    {
+      "name": "output_exists",
+      "ok": true,
+      "detail": "D:\\Work\\July\\7.22\\Can\\STM32_CAN升级上位机_Local离线版_中英双语使用说明书.docx"
+    },
+    {
+      "name": "zip_integrity",
+      "ok": true,
+      "detail": "None"
+    },
+    {
+      "name": "no_legacy_embeddings",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "only_brand_media",
+      "ok": true,
+      "detail": "['word/media/image1.jpeg']"
+    },
+    {
+      "name": "no_floating_anchors",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "toc_field_present",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "page_field_present",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "toc_updated_or_auto_update_enabled",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "no_external_relationships",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "reference_unchanged",
+      "ok": true,
+      "detail": "27626662E63B7C4ACA234BD66530D32F515361519B3811B30B81D929EEC981A5"
+    },
+    {
+      "name": "chapter_count",
+      "ok": true,
+      "detail": "22"
+    },
+    {
+      "name": "section_count",
+      "ok": true,
+      "detail": "69"
+    },
+    {
+      "name": "required_chapter_titles",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "required_terms",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "forbidden_legacy_terms",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "screenshot_placeholder_count",
+      "ok": true,
+      "detail": "24"
+    },
+    {
+      "name": "real_numbered_lists",
+      "ok": true,
+      "detail": "154"
+    },
+    {
+      "name": "page_break_structure",
+      "ok": true,
+      "detail": "21"
+    },
+    {
+      "name": "table_count",
+      "ok": true,
+      "detail": "58"
+    },
+    {
+      "name": "bilingual_chinese_present",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "bilingual_english_present",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "no_pem_private_key",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "no_96_hex_secret",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "reasonable_file_size",
+      "ok": true,
+      "detail": "121954"
+    }
+  ]
+}

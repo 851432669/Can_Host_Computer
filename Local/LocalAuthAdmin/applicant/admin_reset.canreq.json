@@ -1,0 +1,15 @@
+{
+  "format": "STM32_CAN_AUTH_REQUEST_V1",
+  "request_id": "edb03d94-8dd1-465e-9684-c5aa0f6e819c",
+  "action": "RESET_PASSWORD",
+  "username": "admin",
+  "machine_id": "PC-1178D27D5A7A9F193A9B45BBEAAA3F15",
+  "created_at_utc": "2026-08-10T07:06:55Z",
+  "nonce": "b647e1d88a493ae7655f0610b8de6a2a",
+  "password": {
+    "algorithm": "PBKDF2-HMAC-SHA256",
+    "iterations": 310000,
+    "salt": "HsX/KJZwvE8fQi8EnCrWUQ==",
+    "hash": "T1cXs1sur1MOm9JpfRtLy2vZ1/MvtGUUVmfDIx4hTI8="
+  }
+}

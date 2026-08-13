@@ -1,0 +1,8 @@
+.env
+mysql-data/
+backups/
+secrets/
+**/__pycache__/
+**/*.py[cod]
+**/.pytest_cache/
+**/.venv/

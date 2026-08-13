@@ -1,0 +1,165 @@
+[
+  {
+    "index": 0,
+    "style": "Table Normal",
+    "rows": 10,
+    "columns": 5,
+    "cells": [
+      [
+        "日期",
+        "版本",
+        "修订者",
+        "修改内容",
+        "页数"
+      ],
+      [
+        "20250731",
+        "1.0",
+        "徐震昊",
+        "编写说明文档",
+        "9"
+      ],
+      [
+        "20250904",
+        "1.1",
+        "徐震昊",
+        "新增修改头像功能",
+        "10"
+      ],
+      [
+        "20260105",
+        "2.0",
+        "徐震昊",
+        "刷写禁用500Kbps;\n兼容PCAN",
+        "10"
+      ],
+      [
+        "20260122",
+        "2.1",
+        "徐震昊",
+        "增加PCAN驱动附件；\n更新图片符合现版本",
+        "11"
+      ],
+      [
+        "20260427",
+        "2.2",
+        "徐震昊",
+        "完善授权流程说明；\n完善刷写过程上下电流程说明；\n增加软件版本号显示区域；\n增加用户信息说明界面。",
+        "14"
+      ],
+      [
+        "20260428",
+        "2.3",
+        "徐震昊",
+        "增加刷写过程的下电时间",
+        "14"
+      ],
+      [
+        "20260623",
+        "2.4",
+        "徐震昊",
+        "增加中英文切换功能",
+        "15"
+      ],
+      [
+        "20260706",
+        "3.0",
+        "曾炜博",
+        "增加VCU1.0程序烧录说明\n增加英文版使用说明\n完善附图",
+        "28"
+      ],
+      [
+        "",
+        "",
+        "",
+        "",
+        ""
+      ]
+    ]
+  },
+  {
+    "index": 1,
+    "style": "Normal Table",
+    "rows": 11,
+    "columns": 5,
+    "cells": [
+      [
+        "Date",
+        "Version",
+        "Reviser",
+        "Revision Content",
+        "Pages"
+      ],
+      [
+        "20250731",
+        "1.0",
+        "Xu Zhenhao",
+        "Compiled user manual",
+        " 9"
+      ],
+      [
+        "20250904",
+        "1.1",
+        "Xu Zhenhao",
+        "Added avatar modification function",
+        "10"
+      ],
+      [
+        "20260105",
+        "2.0",
+        "Xu Zhenhao",
+        "Disabled flashing at 500Kbps baud rate;\nAdded PCAN compatibility support",
+        "10"
+      ],
+      [
+        "20260122",
+        "2.1",
+        "Xu Zhenhao",
+        "Attached PCAN driver files;\nUpdated images to match current software version",
+        "11"
+      ],
+      [
+        "20260427",
+        "2.2",
+        "Xu Zhenhao",
+        "Refined authorization process instructions;\nOptimized power cycle sequence during flashing;\nAdded software version display area;\nAdded user information interface",
+        " 14"
+      ],
+      [
+        "20260428",
+        "2.3",
+        "Xu Zhenhao",
+        "Configurable power-off duration for flashing operations",
+        " 14"
+      ],
+      [
+        "20260623",
+        "2.4",
+        "Xu Zhenhao",
+        "Added Chinese/English language switching function",
+        " 15"
+      ],
+      [
+        "20260706",
+        "3.0",
+        "Zeng\nWeibo",
+        "Added VCU1.0 program flashing instructions\nAdded English version of the user manual\nOptimize the attached figures",
+        "28"
+      ],
+      [
+        "",
+        "",
+        "",
+        "",
+        ""
+      ],
+      [
+        "",
+        "",
+        "",
+        "",
+        ""
+      ]
+    ]
+  }
+]

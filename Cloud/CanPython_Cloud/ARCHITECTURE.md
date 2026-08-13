@@ -1,0 +1,49 @@
+# CAN升级上位机代码架构
+
+上位机采用“入口/界面/业务/基础设施/领域定义”分层。上层可以调用下层，底层
+模块不能反向依赖GUI，避免新增功能继续集中到一个大文件。
+
+```text
+main.py                         程序入口与命令行参数
+app/
+  domain/protocol.py            CAN ID、命令、地址、状态码和公共异常
+  canbus/hardware.py            不同CAN硬件的总线创建
+  canbus/zlg_zcan.py            ZLG 64位ZCAN SDK适配器
+  canbus/transport.py           CAN帧收发、队列、超时、重试和请求应答
+  firmware_tools/codec.py       BIN/HEX、AES-CTR、HMAC、CRC和固件元数据
+  services/bootloader.py        Boot/App状态、A/B切换、断点续传和烧写流程
+  network/upgrade_server.py     登录、注册、目录和烧录记录HTTP接口
+  auth/permissions.py           普通用户/管理员的功能权限策略
+  auth/service.py               离线账号、申请文件和授权业务
+  auth/store.py                 本地账号SQLite存储
+  storage/audit.py              CAN会话、烧录耗时和历史审计SQLite存储
+  cloud_auth/                   云注册、许可证领取、在线/离线登录
+  sync/outbox.py                本地优先的幂等待上传事件
+  sync/worker.py                与GUI无关的单轮同步业务
+  sync/qt_worker.py             不阻塞界面的Qt补传线程
+  gui/config.py                 GUI的硬件、通道、波特率配置
+  gui/workers.py                Qt后台CAN任务
+  gui/main_window.py            三页外壳与CAN操作调度
+  gui/pages/                    连接、固件烧录和用户中心页面
+  gui/widgets/                  日期弹层、历史筛选和20条分页等复用控件
+```
+
+根目录下的 `app/can_host.py`、`app/firmware.py`、`app/protocol.py`、
+`app/server_client.py` 和 `app/gui_pyqt.py` 是稳定的兼容入口。旧脚本可以继续
+使用原导入路径；新功能应直接放到对应分层目录。
+
+`app/legacy_core.py` 只保留旧版名称的转发，禁止在其中继续增加实现代码。
+
+管理员工具的GUI位于`../LocalAuthAdmin/main.py`，签发历史、旧数据迁移和账号唯一性
+约束独立位于`../LocalAuthAdmin/issuance_store.py`，避免SQLite规则堆入窗口代码。
+
+## 新功能放置规则
+
+- 新增CAN厂商适配：放入 `canbus/`，并由 `hardware.py` 统一创建。
+- 新增报文或协议命令：先改 `domain/protocol.py`，业务处理放入 `services/`。
+- 新增固件格式或安全算法：放入 `firmware_tools/`。
+- 新增窗口或对话框：放入 `gui/`，耗时任务放入独立Worker。
+- 新增账号角色权限：集中放入 `auth/permissions.py`，页面只读取权限结果。
+- 新增历史查询条件：存储查询写入`storage/`，筛选控件写入`gui/widgets/`。
+- 云端账号与License协议：放入 `cloud_auth/`，不得让GUI直接拼装HTTP或密码数据。
+- 新增云端补传类型：放入 `sync/`，业务必须先在本地提交，再创建Outbox事件。

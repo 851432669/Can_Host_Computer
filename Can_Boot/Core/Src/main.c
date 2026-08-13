@@ -8,7 +8,7 @@
  * CAN Bootloader 执行流程概述：
  *   1. 读取带备份的活动槽位记录和升级请求标志。
  *   2. 有升级请求时进入升级模式；35 秒没有升级报文且活动 App 有效时，
- *      清除请求标志并返回活动 App。普通复位仍保留 8 秒恢复窗口。
+ *      清除请求标志并返回活动 App。普通复位保留 500 ms CAN 恢复窗口。
  *   3. 接收每包 4 字节的密文，用 AES-CTR 解密后写入非活动 App 槽位。
  *   4. 依次校验 HMAC-SHA256、CRC32 和 Cortex-M3 向量表，全部通过后
  *      才切换活动槽位记录。
@@ -33,7 +33,7 @@ CAN_HandleTypeDef hcan;
 /* 44 KiB / 每包 4 字节 = 11264 包。1 KiB 状态页可保存 126 条进度记录，
    因此每 128 包保存一次断点即可覆盖完整槽位。 */
 #define RESUME_INTERVAL    128U
-#define BOOT_RECOVERY_WINDOW_MS 8000U
+#define BOOT_RECOVERY_WINDOW_MS 500U
 #define BOOT_UPDATE_IDLE_TIMEOUT_MS 35000U
 #define BOOT_LED_PERIOD_MS      500U
 #define BOOT_LED_ON_TIME_MS     100U
@@ -1030,8 +1030,8 @@ int main(void)
   }
   else if (AppSlotIsBootable(active_slot))
   {
-    /* 保留一个短 CAN 恢复窗口，既可安装首个支持升级标志的 App，也能在旧 App
-       仍存在时返回 Boot；存在待处理升级标志时不会启动此超时。 */
+    /* 普通上电/复位后保留 500 ms CAN 恢复窗口，既可安装首个支持升级标志的
+       App，也能在旧 App 仍存在时返回 Boot；存在待处理升级标志时不会启动此超时。 */
     app_jump_at = HAL_GetTick() + BOOT_RECOVERY_WINDOW_MS;
   }
 

@@ -1,0 +1,21 @@
+{
+  "paragraph_records": 451,
+  "non_empty_text_records": 289,
+  "tables": 2,
+  "sections": 8,
+  "styles": 26,
+  "media_files": 48,
+  "style_counts": {
+    "Body Text": 106,
+    "Heading 1": 3,
+    "Normal": 152,
+    "Heading 2": 2,
+    "toc 1": 23,
+    "toc 2": 7,
+    "toc 3": 6,
+    "List Paragraph": 14,
+    "Heading 3": 3,
+    "Table Paragraph": 117,
+    "Header": 18
+  }
+}

@@ -1,0 +1,48 @@
+"""本地审计记录转换为云端幂等烧录快照的测试。"""
+
+import tempfile
+import unittest
+from pathlib import Path
+
+from app.storage.audit import LocalAuditStore
+
+
+class CloudFlashSnapshotTests(unittest.TestCase):
+    def test_finished_record_builds_server_payload(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            store = LocalAuditStore(Path(folder) / "history.db")
+            session_id = store.start_session(
+                "PEAK PCAN", "pcan", "PCAN_USBBUS1", 125000,
+                "App 模式，当前运行 App A",
+                {
+                    "uid": "00112233445566778899AABB", "flash_kb": 128,
+                    "app_version_code": 1_002_003,
+                    "boot_version_code": 2_000_001,
+                },
+                "tester",
+            )
+            upgrade_id = store.start_upgrade(session_id, {
+                "firmware_path": "D:/CAN_App_B.bin",
+                "firmware_file_name": "CAN_App_B.bin",
+                "firmware_file_format": "BIN",
+                "firmware_file_size": 4096,
+                "firmware_sha256": "a" * 64,
+                "firmware_crc32": 1,
+                "firmware_app_version_code": 1_003_000,
+                "key_id": "KEY-01",
+            }, "tester")
+            store.finish_upgrade(upgrade_id, True, elapsed_seconds=2.5)
+            payload = store.cloud_flash_snapshot(upgrade_id, "PC-001")
+            self.assertIsNotNone(payload)
+            self.assertEqual(payload["event_id"], upgrade_id)
+            self.assertEqual(payload["source_slot"], "A")
+            self.assertEqual(payload["target_slot"], "B")
+            self.assertEqual(payload["app_version_before"], "1.2.3")
+            self.assertEqual(payload["app_version_after"], "1.3.0")
+            self.assertEqual(payload["status"], "SUCCEEDED")
+            self.assertEqual(payload["duration_seconds"], 2.5)
+            store.close()
+
+
+if __name__ == "__main__":
+    unittest.main()

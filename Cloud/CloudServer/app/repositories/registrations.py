@@ -1,0 +1,54 @@
+"""注册申请和离线许可证的数据访问。"""
+
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from app.db.models.license import OfflineLicense, RegistrationApplication
+
+
+class RegistrationRepository:
+    def __init__(self, db: Session):
+        self.db = db
+
+    def add_application(self, application: RegistrationApplication):
+        self.db.add(application)
+        self.db.flush()
+        return application
+
+    def by_public_id(self, public_id: str):
+        return self.db.scalar(
+            select(RegistrationApplication).where(
+                RegistrationApplication.public_id == public_id
+            )
+        )
+
+    def list_applications(
+        self, status: str | None, offset: int, limit: int
+    ) -> tuple[list[RegistrationApplication], int]:
+        filters = [RegistrationApplication.status == status] if status else []
+        statement = (
+            select(RegistrationApplication)
+            .where(*filters)
+            .order_by(RegistrationApplication.requested_at.desc())
+            .offset(offset)
+            .limit(limit)
+        )
+        count = select(func.count(RegistrationApplication.id)).where(*filters)
+        return list(self.db.scalars(statement)), int(self.db.scalar(count) or 0)
+
+    def active_license(self, user_id: int, machine_id: str):
+        return self.db.scalar(
+            select(OfflineLicense)
+            .where(
+                OfflineLicense.user_id == user_id,
+                OfflineLicense.machine_id == machine_id,
+                OfflineLicense.status == "ACTIVE",
+            )
+            .order_by(OfflineLicense.license_version.desc())
+        )
+
+    def add_license(self, license_record: OfflineLicense):
+        self.db.add(license_record)
+        self.db.flush()
+        return license_record
+

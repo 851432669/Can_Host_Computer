@@ -1,0 +1,32 @@
+{
+  "format": "STM32_CAN_AUTHORIZATION_V1",
+  "payload": {
+    "authorization_id": "6ec05d0d-1258-4eb5-bc5e-06931f75ba4b",
+    "request": {
+      "format": "STM32_CAN_AUTH_REQUEST_V1",
+      "request_id": "edb03d94-8dd1-465e-9684-c5aa0f6e819c",
+      "action": "RESET_PASSWORD",
+      "username": "admin",
+      "machine_id": "PC-1178D27D5A7A9F193A9B45BBEAAA3F15",
+      "created_at_utc": "2026-08-10T07:06:55Z",
+      "nonce": "b647e1d88a493ae7655f0610b8de6a2a",
+      "password": {
+        "algorithm": "PBKDF2-HMAC-SHA256",
+        "iterations": 310000,
+        "salt": "HsX/KJZwvE8fQi8EnCrWUQ==",
+        "hash": "T1cXs1sur1MOm9JpfRtLy2vZ1/MvtGUUVmfDIx4hTI8="
+      }
+    },
+    "authorized_at_utc": "2026-08-10T07:07:25Z",
+    "authorized_at_bjt": "2026-08-10T15:07:25+08:00",
+    "registered_at_bjt": "2026-08-10T15:07:25+08:00",
+    "role": "USER",
+    "authorization_days": 10,
+    "authorization_start_utc": "2026-08-10T07:07:25Z",
+    "authorization_end_utc": "2026-08-20T07:07:25Z",
+    "authorization_start_bjt": "2026-08-10T15:07:25+08:00",
+    "authorization_end_bjt": "2026-08-20T15:07:25+08:00",
+    "expires_at_utc": "2026-08-20T07:07:25Z"
+  },
+  "signature": "R70zkfkLNxp4W2DnX4FaBcQ3J1luyN0YbaHS4rxX2eKecxP7UrwXu1gp/Fp0QwMjproFda1VZbCo0fB/HimkCg=="
+}
