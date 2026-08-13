@@ -6,8 +6,16 @@ import math
 from pathlib import Path
 from typing import Callable
 
-from PyQt6.QtCore import QPoint, QTimer, Qt
-from PyQt6.QtGui import QColor, QIcon, QLinearGradient, QPainter, QPixmap
+from PyQt6.QtCore import QElapsedTimer, QEvent, QPoint, QTimer, Qt
+from PyQt6.QtGui import (
+    QColor,
+    QGuiApplication,
+    QIcon,
+    QImage,
+    QPainter,
+    QPixmap,
+    QRadialGradient,
+)
 from PyQt6.QtWidgets import (
     QFileDialog,
     QFrame,
@@ -26,34 +34,183 @@ from PyQt6.QtWidgets import (
 from ..auth import AuthSession, LocalAuthorizationService
 
 
+def animation_timing(refresh_rate: float) -> tuple[int, int]:
+    """把屏幕刷新率转换为 60–144 FPS 范围内的定时参数。"""
+    if not math.isfinite(refresh_rate) or refresh_rate <= 0:
+        refresh_rate = 60.0
+    target_fps = min(144, max(60, round(refresh_rate)))
+    return target_fps, max(1, round(1000 / target_fps))
+
+
 class AnimatedGradientWidget(QWidget):
-    """使用轻量QPainter渐变动画，不依赖网络图片或额外素材。"""
+    """使用预渲染柔光图层绘制微粉动态背景。"""
 
     def __init__(self) -> None:
         super().__init__()
-        self.phase = 0.0
+        self._elapsed = QElapsedTimer()
+        self._elapsed.start()
+        self._light_layers: list[QImage] = []
+        self._layer_signature: tuple[int, int, float] | None = None
+        self._application_active = (
+            QGuiApplication.applicationState()
+            == Qt.ApplicationState.ApplicationActive
+        )
+        self._screen_signal_connected = False
         self.timer = QTimer(self)
-        self.timer.setInterval(45)
+        self.timer.setTimerType(Qt.TimerType.PreciseTimer)
         self.timer.timeout.connect(self._advance)
-        self.timer.start()
+        application = QGuiApplication.instance()
+        if application is not None:
+            application.applicationStateChanged.connect(
+                self._on_application_state_changed
+            )
 
     def _advance(self) -> None:
-        self.phase = (self.phase + 0.012) % (math.pi * 2)
         self.update()
+
+    @staticmethod
+    def _soft_light_image(
+        diameter: int, device_pixel_ratio: float, color: QColor,
+    ) -> QImage:
+        pixel_diameter = max(1, round(diameter * device_pixel_ratio))
+        image = QImage(
+            pixel_diameter,
+            pixel_diameter,
+            QImage.Format.Format_ARGB32_Premultiplied,
+        )
+        image.fill(Qt.GlobalColor.transparent)
+        image.setDevicePixelRatio(device_pixel_ratio)
+
+        painter = QPainter(image)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        radius = diameter / 2.0
+        gradient = QRadialGradient(radius, radius, radius)
+        gradient.setColorAt(0.0, color)
+        middle = QColor(color)
+        middle.setAlpha(round(color.alpha() * 0.58))
+        gradient.setColorAt(0.48, middle)
+        edge = QColor(color)
+        edge.setAlpha(0)
+        gradient.setColorAt(1.0, edge)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(gradient)
+        painter.drawEllipse(0, 0, diameter, diameter)
+        painter.end()
+        return image
+
+    def _ensure_light_layers(self) -> None:
+        if self.width() <= 0 or self.height() <= 0:
+            return
+        device_pixel_ratio = max(1.0, float(self.devicePixelRatioF()))
+        signature = (self.width(), self.height(), device_pixel_ratio)
+        if signature == self._layer_signature:
+            return
+        diameter = math.ceil(max(self.width(), self.height()) * 1.75)
+        colors = (
+            QColor(247, 195, 218, 70),
+            QColor(252, 218, 232, 62),
+            QColor(222, 215, 245, 46),
+            QColor(211, 235, 247, 50),
+        )
+        self._light_layers = [
+            self._soft_light_image(diameter, device_pixel_ratio, color)
+            for color in colors
+        ]
+        self._layer_signature = signature
+
+    def _configure_timer_for_screen(self, screen=None) -> None:
+        screen = screen or self.screen()
+        refresh_rate = screen.refreshRate() if screen is not None else 60.0
+        _, interval_ms = animation_timing(refresh_rate)
+        self.timer.setInterval(interval_ms)
+
+    def _sync_animation_state(self) -> None:
+        should_run = (
+            self.isVisible()
+            and not self.window().isMinimized()
+            and self._application_active
+        )
+        if should_run and not self.timer.isActive():
+            self.timer.start()
+        elif not should_run and self.timer.isActive():
+            self.timer.stop()
+
+    def _on_application_state_changed(self, state) -> None:
+        self._application_active = (
+            state == Qt.ApplicationState.ApplicationActive
+        )
+        self._sync_animation_state()
+
+    def _on_screen_changed(self, screen) -> None:
+        self._configure_timer_for_screen(screen)
+
+    def showEvent(self, event) -> None:
+        super().showEvent(event)
+        self._ensure_light_layers()
+        self._configure_timer_for_screen()
+        window_handle = self.window().windowHandle()
+        if window_handle is not None and not self._screen_signal_connected:
+            window_handle.screenChanged.connect(self._on_screen_changed)
+            self._screen_signal_connected = True
+        self._sync_animation_state()
+
+    def hideEvent(self, event) -> None:
+        self.timer.stop()
+        super().hideEvent(event)
+
+    def changeEvent(self, event) -> None:
+        super().changeEvent(event)
+        if event.type() == QEvent.Type.WindowStateChange:
+            self._sync_animation_state()
+
+    def resizeEvent(self, event) -> None:
+        self._ensure_light_layers()
+        super().resizeEvent(event)
 
     def paintEvent(self, event) -> None:
         del event
+        self._ensure_light_layers()
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        offset = (math.sin(self.phase) + 1.0) * 0.5
-        gradient = QLinearGradient(
-            self.width() * offset, 0,
-            self.width() * (1.0 - offset), self.height(),
+        painter.fillRect(self.rect(), QColor(250, 246, 249))
+
+        elapsed_seconds = self._elapsed.elapsed() / 1000.0
+        centers = (
+            (
+                self.width() * (0.24 + 0.22 * math.sin(elapsed_seconds * 0.20)),
+                self.height() * (0.28 + 0.20 * math.cos(elapsed_seconds * 0.16)),
+            ),
+            (
+                self.width() * (
+                    0.76 + 0.18 * math.cos(elapsed_seconds * 0.17 + 1.1)
+                ),
+                self.height() * (
+                    0.64 + 0.20 * math.sin(elapsed_seconds * 0.14 + 0.7)
+                ),
+            ),
+            (
+                self.width() * (
+                    0.40 + 0.24 * math.sin(elapsed_seconds * 0.12 + 2.2)
+                ),
+                self.height() * (0.86 + 0.12 * math.cos(elapsed_seconds * 0.18)),
+            ),
+            (
+                self.width() * (
+                    0.58 + 0.30 * math.cos(elapsed_seconds * 0.10 + 2.8)
+                ),
+                self.height() * (
+                    0.08 + 0.15 * math.sin(elapsed_seconds * 0.13 + 1.5)
+                ),
+            ),
         )
-        gradient.setColorAt(0.0, QColor(218, 237, 255))
-        gradient.setColorAt(0.48, QColor(232, 224, 255))
-        gradient.setColorAt(1.0, QColor(202, 238, 251))
-        painter.fillRect(self.rect(), gradient)
+        for layer, (center_x, center_y) in zip(self._light_layers, centers):
+            logical_width = layer.width() / layer.devicePixelRatio()
+            logical_height = layer.height() / layer.devicePixelRatio()
+            painter.drawImage(
+                round(center_x - logical_width / 2.0),
+                round(center_y - logical_height / 2.0),
+                layer,
+            )
 
 
 class LoginWindow(QMainWindow):
