@@ -16,6 +16,7 @@ from PyQt6.QtWidgets import QApplication  # noqa: E402
 from app.gui.login_window import (  # noqa: E402
     AnimatedGradientWidget,
     animation_timing,
+    light_layer_centers,
 )
 
 
@@ -121,6 +122,28 @@ class LoginAnimationTest(unittest.TestCase):
         self.assertGreaterEqual(max(red_minus_blue), -5)
         self.assertGreaterEqual(
             max(red_minus_blue) - min(red_minus_blue), 20,
+        )
+        widget.deleteLater()
+
+    def test_primary_pink_region_moves_visibly_within_one_second(self) -> None:
+        start = light_layer_centers(410, 590, 0.0)[0]
+        after_one_second = light_layer_centers(410, 590, 1.0)[0]
+        displacement = math.hypot(
+            after_one_second[0] - start[0],
+            after_one_second[1] - start[1],
+        )
+        self.assertGreaterEqual(displacement, 80.0)
+
+    def test_pink_halo_is_larger_and_tracks_the_pink_core(self) -> None:
+        widget = AnimatedGradientWidget()
+        widget.resize(410, 590)
+        widget.render(QImage(410, 590, QImage.Format.Format_ARGB32_Premultiplied))
+
+        centers = light_layer_centers(410, 590, 2.0)
+        self.assertEqual(centers[0], centers[1])
+        self.assertGreater(
+            widget._light_layers[0].width(),
+            widget._light_layers[1].width(),
         )
         widget.deleteLater()
 

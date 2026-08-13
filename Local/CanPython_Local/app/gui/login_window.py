@@ -42,6 +42,38 @@ def animation_timing(refresh_rate: float) -> tuple[int, int]:
     return target_fps, max(1, round(1000 / target_fps))
 
 
+def light_layer_centers(
+    width: int, height: int, elapsed_seconds: float,
+) -> tuple[tuple[float, float], ...]:
+    """计算粉色光晕/核心、淡紫和冰蓝图层的连续运动中心。"""
+    pink_center = (
+        width * (0.50 + 0.40 * math.sin(elapsed_seconds * 0.62)),
+        height * (
+            0.50 + 0.36 * math.cos(elapsed_seconds * 0.50 + 0.35)
+        ),
+    )
+    return (
+        pink_center,
+        pink_center,
+        (
+            width * (
+                0.50 + 0.45 * math.cos(elapsed_seconds * 0.48 + 1.40)
+            ),
+            height * (
+                0.50 + 0.35 * math.sin(elapsed_seconds * 0.56 + 2.00)
+            ),
+        ),
+        (
+            width * (
+                0.50 + 0.42 * math.sin(elapsed_seconds * 0.52 + 2.60)
+            ),
+            height * (
+                0.50 + 0.40 * math.cos(elapsed_seconds * 0.44 + 0.80)
+            ),
+        ),
+    )
+
+
 class AnimatedGradientWidget(QWidget):
     """使用预渲染柔光图层绘制微粉动态背景。"""
 
@@ -105,16 +137,20 @@ class AnimatedGradientWidget(QWidget):
         signature = (self.width(), self.height(), device_pixel_ratio)
         if signature == self._layer_signature:
             return
-        diameter = math.ceil(max(self.width(), self.height()) * 1.35)
-        colors = (
-            QColor(255, 218, 238, 210),
-            QColor(255, 230, 242, 170),
-            QColor(235, 224, 255, 55),
-            QColor(195, 235, 255, 30),
+        base_size = max(self.width(), self.height())
+        layer_specs = (
+            (1.65, QColor(255, 226, 243, 105)),
+            (0.95, QColor(255, 207, 234, 180)),
+            (1.35, QColor(235, 224, 255, 55)),
+            (1.35, QColor(195, 235, 255, 30)),
         )
         self._light_layers = [
-            self._soft_light_image(diameter, device_pixel_ratio, color)
-            for color in colors
+            self._soft_light_image(
+                math.ceil(base_size * diameter_ratio),
+                device_pixel_ratio,
+                color,
+            )
+            for diameter_ratio, color in layer_specs
         ]
         self._layer_signature = signature
 
@@ -175,33 +211,8 @@ class AnimatedGradientWidget(QWidget):
         painter.fillRect(self.rect(), QColor(218, 241, 255))
 
         elapsed_seconds = self._elapsed.elapsed() / 1000.0
-        centers = (
-            (
-                self.width() * (0.24 + 0.22 * math.sin(elapsed_seconds * 0.20)),
-                self.height() * (0.28 + 0.20 * math.cos(elapsed_seconds * 0.16)),
-            ),
-            (
-                self.width() * (
-                    0.76 + 0.18 * math.cos(elapsed_seconds * 0.17 + 1.1)
-                ),
-                self.height() * (
-                    0.64 + 0.20 * math.sin(elapsed_seconds * 0.14 + 0.7)
-                ),
-            ),
-            (
-                self.width() * (
-                    0.40 + 0.24 * math.sin(elapsed_seconds * 0.12 + 2.2)
-                ),
-                self.height() * (0.86 + 0.12 * math.cos(elapsed_seconds * 0.18)),
-            ),
-            (
-                self.width() * (
-                    0.58 + 0.30 * math.cos(elapsed_seconds * 0.10 + 2.8)
-                ),
-                self.height() * (
-                    0.08 + 0.15 * math.sin(elapsed_seconds * 0.13 + 1.5)
-                ),
-            ),
+        centers = light_layer_centers(
+            self.width(), self.height(), elapsed_seconds,
         )
         for layer, (center_x, center_y) in zip(self._light_layers, centers):
             logical_width = layer.width() / layer.devicePixelRatio()

@@ -14,6 +14,8 @@
 - Use an ice-blue base with visible but soft pink contrast and a small lavender transition.
 - Do not add particles, polygon meshes, visible waves, WebEngine, GIF, network assets, or third-party runtime dependencies.
 - Adapt to the current screen refresh rate and clamp the target to 60–144 FPS.
+- Move the primary pink region on an approximately 8–16 second cycle so its position changes visibly within one second.
+- Render the pink region as a smaller core plus a larger low-opacity halo sharing the exact same path.
 - Pause animation while hidden, minimized, or application-inactive.
 - Do not modify the bilingual manual.
 
@@ -91,14 +93,18 @@
 
   Render the real background widget at `410 x 590`, sample a two-dimensional grid covering the full surface, and assert the same frame contains an ice-blue region with `R-B <= -25`, a soft-pink region with `R-B >= -5`, and a total `R-B` span of at least `20`.
 
-- [ ] **Step 6: Run Local regression tests and syntax checks**
+- [ ] **Step 6: Verify motion speed and synchronized pink halo**
+
+  Assert the primary pink center moves at least `80 px` between `t=0` and `t=1 s`, the halo and core centers are identical, and the cached halo image is larger than the cached core image.
+
+- [ ] **Step 7: Run Local regression tests and syntax checks**
 
   Run `python -m unittest tests.test_login_animation tests.test_gui_history tests.test_local_auth tests.test_permissions -v`, then `python -m py_compile app/gui/login_window.py tests/test_login_animation.py`. Use the existing `.venv-build` interpreter with the repository's existing cryptography site-packages on `PYTHONPATH`.
 
-- [ ] **Step 7: Inspect the real login window offscreen**
+- [ ] **Step 8: Inspect the real login window offscreen**
 
   Render `LoginWindow` at `410 x 590` in the Qt offscreen platform, save a temporary PNG outside the repository, and visually confirm the background is subtly pink with no visible layer edge and the existing controls remain readable.
 
-- [ ] **Step 8: Review diff and commit only scoped files**
+- [ ] **Step 9: Review diff and commit only scoped files**
 
   Run `git diff --check` and inspect the diff for `login_window.py`, `test_login_animation.py`, and this plan. Stage only those paths and commit with `feat: animate local login soft gradient`.
