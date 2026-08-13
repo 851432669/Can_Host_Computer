@@ -105,12 +105,12 @@ class AnimatedGradientWidget(QWidget):
         signature = (self.width(), self.height(), device_pixel_ratio)
         if signature == self._layer_signature:
             return
-        diameter = math.ceil(max(self.width(), self.height()) * 1.75)
+        diameter = math.ceil(max(self.width(), self.height()) * 1.35)
         colors = (
-            QColor(247, 195, 218, 70),
-            QColor(252, 218, 232, 62),
-            QColor(222, 215, 245, 46),
-            QColor(211, 235, 247, 50),
+            QColor(255, 218, 238, 210),
+            QColor(255, 230, 242, 170),
+            QColor(235, 224, 255, 55),
+            QColor(195, 235, 255, 30),
         )
         self._light_layers = [
             self._soft_light_image(diameter, device_pixel_ratio, color)
@@ -172,7 +172,7 @@ class AnimatedGradientWidget(QWidget):
         self._ensure_light_layers()
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        painter.fillRect(self.rect(), QColor(250, 246, 249))
+        painter.fillRect(self.rect(), QColor(218, 241, 255))
 
         elapsed_seconds = self._elapsed.elapsed() / 1000.0
         centers = (

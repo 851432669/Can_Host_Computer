@@ -10,6 +10,7 @@ import unittest
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PyQt6.QtCore import Qt  # noqa: E402
+from PyQt6.QtGui import QImage, QPainter  # noqa: E402
 from PyQt6.QtWidgets import QApplication  # noqa: E402
 
 from app.gui.login_window import (  # noqa: E402
@@ -92,6 +93,35 @@ class LoginAnimationTest(unittest.TestCase):
         self.assertTrue(widget.isMinimized())
         self.assertFalse(widget.timer.isActive())
         widget.close()
+        widget.deleteLater()
+
+    def test_background_contains_visible_ice_blue_and_soft_pink_regions(self) -> None:
+        widget = AnimatedGradientWidget()
+        widget.resize(410, 590)
+        widget._elapsed.restart()
+
+        rendered = QImage(
+            widget.size(), QImage.Format.Format_ARGB32_Premultiplied,
+        )
+        painter = QPainter(rendered)
+        widget.render(painter)
+        painter.end()
+
+        sample_points = tuple(
+            (x, y)
+            for y in (25, 100, 200, 300, 400, 500, 550)
+            for x in (15, 95, 175, 255, 335, 395)
+        )
+        red_minus_blue = []
+        for x, y in sample_points:
+            color = rendered.pixelColor(x, y)
+            red_minus_blue.append(color.red() - color.blue())
+
+        self.assertLessEqual(min(red_minus_blue), -25)
+        self.assertGreaterEqual(max(red_minus_blue), -5)
+        self.assertGreaterEqual(
+            max(red_minus_blue) - min(red_minus_blue), 20,
+        )
         widget.deleteLater()
 
 

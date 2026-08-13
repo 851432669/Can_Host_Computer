@@ -11,7 +11,7 @@
 ## Global Constraints
 
 - Only the Local login window changes; the main window and all authorization flows remain unchanged.
-- Use a very light pink base with low-contrast lavender and ice-blue transitions.
+- Use an ice-blue base with visible but soft pink contrast and a small lavender transition.
 - Do not add particles, polygon meshes, visible waves, WebEngine, GIF, network assets, or third-party runtime dependencies.
 - Adapt to the current screen refresh rate and clamp the target to 60–144 FPS.
 - Pause animation while hidden, minimized, or application-inactive.
@@ -81,20 +81,24 @@
 
 - [ ] **Step 3: Implement cached soft-light rendering**
 
-  Fill a near-white pink base and pre-render four oversized radial layers with low alpha: two blush-pink layers, one pale lavender layer, and one ice-blue transition layer. Move their centers with slow sine/cosine paths derived from elapsed time and draw only cached images each frame.
+  Fill an ice-blue base and pre-render four oversized radial layers: two blush-pink layers with enough opacity to reach a pink-white region, one pale lavender transition layer, and one subtle ice-blue layer. Move their centers with slow sine/cosine paths derived from elapsed time and draw only cached images each frame.
 
 - [ ] **Step 4: Run focused animation tests and verify GREEN**
 
   Run `.venv-build\\Scripts\\python.exe -m unittest tests.test_login_animation -v` and expect all animation tests to pass.
 
-- [ ] **Step 5: Run Local regression tests and syntax checks**
+- [ ] **Step 5: Verify blue-pink contrast across the full widget**
+
+  Render the real background widget at `410 x 590`, sample a two-dimensional grid covering the full surface, and assert the same frame contains an ice-blue region with `R-B <= -25`, a soft-pink region with `R-B >= -5`, and a total `R-B` span of at least `20`.
+
+- [ ] **Step 6: Run Local regression tests and syntax checks**
 
   Run `python -m unittest tests.test_login_animation tests.test_gui_history tests.test_local_auth tests.test_permissions -v`, then `python -m py_compile app/gui/login_window.py tests/test_login_animation.py`. Use the existing `.venv-build` interpreter with the repository's existing cryptography site-packages on `PYTHONPATH`.
 
-- [ ] **Step 6: Inspect the real login window offscreen**
+- [ ] **Step 7: Inspect the real login window offscreen**
 
   Render `LoginWindow` at `410 x 590` in the Qt offscreen platform, save a temporary PNG outside the repository, and visually confirm the background is subtly pink with no visible layer edge and the existing controls remain readable.
 
-- [ ] **Step 7: Review diff and commit only scoped files**
+- [ ] **Step 8: Review diff and commit only scoped files**
 
   Run `git diff --check` and inspect the diff for `login_window.py`, `test_login_animation.py`, and this plan. Stage only those paths and commit with `feat: animate local login soft gradient`.
