@@ -17,9 +17,12 @@ class UserView(BaseModel):
     status: str
     authorization_expires_at: datetime | None
     authorization_starts_at: datetime | None
+    authorization_revision: int = 0
     online_status: str = "OFFLINE"
     last_login_at: datetime | None
     created_at: datetime
+    deleted_at: datetime | None = None
+    deleted_by_user_id: int | None = None
 
     @computed_field
     @property

@@ -26,6 +26,7 @@ class FlashRecordRepository:
         self,
         *,
         device_uid: str | None,
+        operator_username: str | None,
         status: str | None,
         started_from: datetime | None,
         started_to: datetime | None,
@@ -35,6 +36,12 @@ class FlashRecordRepository:
         filters = []
         if device_uid:
             filters.append(FlashRecord.device_uid == device_uid.upper())
+        if operator_username:
+            filters.append(
+                func.lower(FlashRecord.operator_username).contains(
+                    operator_username.strip().casefold()
+                )
+            )
         if status:
             filters.append(FlashRecord.status == status)
         if started_from:
@@ -51,4 +58,3 @@ class FlashRecordRepository:
         )
         count_stmt = select(func.count(FlashRecord.id)).where(*filters)
         return list(self.db.scalars(items_stmt)), int(self.db.scalar(count_stmt) or 0)
-

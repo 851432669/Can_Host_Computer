@@ -1,0 +1,36 @@
+<h2>账号管理交互：选择一种操作方式</h2>
+<p class="subtitle">三种方案都支持账号搜索、授权状态筛选、重新激活与超级管理员逻辑注销。推荐 B，最接近你提出的微信左滑交互。</p>
+
+<div class="cards">
+  <div class="card" data-choice="a" onclick="toggleSelect(this)">
+    <div class="card-image" style="padding:18px;background:#f4f7fb">
+      <div style="display:flex;gap:8px;margin-bottom:12px"><input class="mock-input" value="搜索账号"><button class="mock-button">已授权</button><button class="mock-button">中止授权</button></div>
+      <div style="background:white;border-radius:9px;padding:14px;display:flex;justify-content:space-between"><span>operator_01　中止授权</span><span><button class="mock-button">激活</button> <button class="mock-button">注销</button></span></div>
+    </div>
+    <div class="card-body"><h3>A　始终显示按钮</h3><p>最直接，但每行按钮较多，表格会显得拥挤。</p></div>
+  </div>
+
+  <div class="card" data-choice="b" onclick="toggleSelect(this)">
+    <div class="card-image" style="padding:18px;background:#f4f7fb;overflow:hidden">
+      <div style="display:flex;gap:8px;margin-bottom:12px"><input class="mock-input" value="搜索账号"><button class="mock-button">已授权</button><button class="mock-button">中止授权</button></div>
+      <div style="display:flex;width:calc(100% + 150px);transform:translateX(-150px)">
+        <div style="background:white;border-radius:9px 0 0 9px;padding:14px;flex:1"><b>operator_01</b>　<span style="color:#b33">中止授权</span>　授权截止 2026-09-14 12:00:00</div>
+        <button style="width:75px;border:0;background:#28a66a;color:white">激活</button><button style="width:75px;border:0;border-radius:0 9px 9px 0;background:#df4a56;color:white">注销</button>
+      </div>
+    </div>
+    <div class="card-body"><h3>B　左滑操作栏（推荐）</h3><p>鼠标拖动或触屏左滑后露出操作；普通管理员只显示“激活”，admin 额外显示“注销”。</p></div>
+  </div>
+
+  <div class="card" data-choice="c" onclick="toggleSelect(this)">
+    <div class="card-image" style="padding:18px;background:#f4f7fb">
+      <div style="display:flex;gap:8px;margin-bottom:12px"><input class="mock-input" value="搜索账号"><button class="mock-button">中止授权</button></div>
+      <div style="background:white;border-radius:9px;padding:14px"><b>operator_01</b><div style="margin-top:12px;padding:12px;background:#edf4fc">角色、授权起止、激活、注销等详情展开在行内</div></div>
+    </div>
+    <div class="card-body"><h3>C　点击展开详情</h3><p>适合复杂字段编辑，但纵向占用空间最多。</p></div>
+  </div>
+</div>
+
+<div class="section">
+  <h3>统一页面骨架</h3>
+  <p>顶部：账号搜索框 + “全部 / 已授权 / 中止授权 / 已注销”状态按钮。中部：账号表格。底部：分页。所有时间统一显示为北京时间 <b>年-月-日 时:分:秒</b>。</p>
+</div>

@@ -16,6 +16,7 @@ from app.schemas.password_reset import PasswordResetAccepted, PasswordResetStatu
 from app.services.errors import BusinessError
 from app.services.registration_tokens import create_claim_token, verify_claim_token
 from app.services.license_issuer import LicenseIssuer
+from app.services.roles import license_role
 
 
 class PasswordResetService:
@@ -83,7 +84,7 @@ class PasswordResetService:
         ):
             license_record = LicenseIssuer(self.db).issue(
                 user, application,
-                "ADMIN" if user.role == "ADMIN" else "USER",
+                license_role(user.role),
                 user.authorization_starts_at, user.authorization_expires_at,
                 offline_password=payload.new_password,
             )

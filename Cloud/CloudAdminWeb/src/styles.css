@@ -6,14 +6,24 @@ button { cursor: pointer; border: 0; }
 .hidden { display: none !important; }
 .muted { color: #738097; }
 .error { min-height: 22px; color: #dc3545; }
-.login-shell { min-height: 100vh; display: grid; place-items: center; background: radial-gradient(circle at 20% 10%, #d9efff 0, transparent 35%), linear-gradient(145deg, #f5f9ff, #e8eef7); }
-.login-card { width: min(410px, calc(100vw - 32px)); padding: 42px; border-radius: 18px; background: #fff; box-shadow: 0 18px 60px #24426924; }
+.form-message { min-height: 22px; color: #35618f; line-height: 1.6; }
+.primary { padding: 9px 16px; color: #fff; border-radius: 8px; background: #216fe5; }
+.secondary { padding: 9px 16px; color: #216fe5; border: 1px solid #a9c7f1; border-radius: 8px; background: #f7fbff; }
+.wide { width: 100%; margin-top: 14px; }
+.link-button { padding: 4px; color: #216fe5; background: transparent; }
+
+.login-shell { min-height: 100vh; display: grid; place-items: center; padding: 24px; background: radial-gradient(circle at 20% 10%, #d9efff 0, transparent 35%), linear-gradient(145deg, #f5f9ff, #e8eef7); }
+.login-card { width: min(410px, calc(100vw - 32px)); min-height: 540px; padding: 34px 40px; border-radius: 18px; background: #fff; box-shadow: 0 18px 60px #24426924; }
 .login-card h1 { margin: 18px 0 4px; }
-.brand-mark { width: 60px; height: 60px; display: grid; place-items: center; color: #fff; font-weight: 800; border-radius: 15px; background: linear-gradient(135deg, #216fe5, #14a5c7); }
-label { display: grid; gap: 8px; margin-top: 20px; font-size: 14px; color: #4d5a70; }
+.brand-mark { width: 56px; height: 56px; display: grid; place-items: center; color: #fff; font-weight: 800; border-radius: 15px; background: linear-gradient(135deg, #216fe5, #14a5c7); }
+.auth-panel label { display: grid; gap: 7px; margin-top: 15px; font-size: 14px; color: #4d5a70; }
+.auth-links { display: flex; justify-content: center; gap: 38px; margin-top: 18px; }
+.back-login { display: block; margin: 14px auto 0; }
+
 input, select { min-height: 40px; padding: 8px 12px; border: 1px solid #d8dfeb; border-radius: 8px; outline: none; background: #fff; }
 input:focus, select:focus { border-color: #4386eb; box-shadow: 0 0 0 3px #4386eb1d; }
-.login-card button { width: 100%; margin-top: 26px; padding: 12px; color: white; border-radius: 8px; background: #216fe5; }
+button:disabled, input:disabled, select:disabled { cursor: not-allowed; opacity: .58; }
+
 .dashboard { min-height: 100vh; display: grid; grid-template-columns: 230px 1fr; }
 aside { display: flex; flex-direction: column; gap: 6px; padding: 24px 14px; color: #cbd6e8; background: #15253c; }
 .side-brand { padding: 8px 14px 25px; color: #fff; font-size: 21px; font-weight: 700; }
@@ -32,29 +42,64 @@ header h2 { margin: 0 0 5px; }
 .panel { margin-top: 18px; }
 .panel-head { display: flex; align-items: center; justify-content: space-between; gap: 18px; }
 .panel h3 { margin: 0 0 18px; }
-.secondary { padding: 9px 16px; color: #216fe5; border: 1px solid #a9c7f1; border-radius: 7px; background: #f7fbff; }
-.filters { display: flex; gap: 8px; }
-.inline-select, .inline-date { min-width: 125px; min-height: 34px; padding: 4px 7px; }
-.account-role, .account-end, .account-days { min-height: 34px; padding: 4px 7px; }
-.account-role { min-width: 112px; }
-.account-end { min-width: 176px; }
-.account-days { width: 94px; }
-.account-actions { display: flex; gap: 7px; }
-.save-account, .revoke-account { padding: 8px 13px; color: #fff; border-radius: 7px; }
-.save-account { background: #20a464; }
-.save-account:hover { background: #178451; }
-.revoke-account { background: #df4a56; }
-.revoke-account:hover { background: #bd3440; }
-.authorization-revoked td { background: #fff1f2; }
-.authorization-revoked .revoke-account { opacity: .55; }
-button:disabled, input:disabled, select:disabled { cursor: not-allowed; opacity: .58; }
-.status-pill { display: inline-block; padding: 4px 8px; border-radius: 999px; font-size: 12px; }
-.status-pill.active { color: #147247; background: #e1f6eb; }
-.status-pill.disabled { color: #a82836; background: #ffdfe3; }
-.status-pill.online { color: #147247; background: #dff7e9; }
-.status-pill.offline { color: #66738a; background: #edf1f5; }
-.table-wrap { overflow: auto; }
+.toolbar, .filters { display: flex; align-items: center; flex-wrap: wrap; gap: 9px; margin-bottom: 16px; }
+.segmented { display: flex; padding: 3px; border-radius: 9px; background: #edf2f8; }
+.segmented button { padding: 7px 12px; color: #5d6b80; border-radius: 7px; background: transparent; }
+.segmented button.active { color: #1767c5; background: #fff; box-shadow: 0 2px 8px #1c3e6a16; }
+
+.table-wrap, .account-list-wrap { overflow: auto; }
 table { width: 100%; border-collapse: collapse; font-size: 14px; }
 th, td { padding: 13px 10px; text-align: left; white-space: nowrap; border-bottom: 1px solid #edf0f5; }
 th { color: #66738a; background: #f8fafc; }
-@media (max-width: 800px) { .dashboard { grid-template-columns: 72px 1fr; } .side-brand { font-size: 0; } .side-brand::after { content: "CAN"; font-size: 16px; } .nav-item { font-size: 0; } .nav-item::first-letter { font-size: 15px; } .cards { grid-template-columns: 1fr; } .content { padding: 18px; } }
+.inline-select, .inline-date { min-width: 125px; min-height: 34px; padding: 4px 7px; }
+
+.account-list-wrap { min-width: 100%; }
+.account-grid { display: grid; grid-template-columns: 140px 120px 115px 95px 85px 165px 180px 115px 165px 165px 155px; min-width: 1515px; align-items: center; }
+.account-header { padding: 12px 10px; color: #66738a; font-size: 13px; background: #f8fafc; }
+.account-row { position: relative; min-width: 1515px; overflow: hidden; border-bottom: 1px solid #edf0f5; }
+.account-row-content { position: relative; z-index: 2; min-height: 60px; padding: 9px 10px; background: #fff; transition: transform .2s ease; touch-action: pan-y; }
+.account-row.revoked .account-row-content { background: #fff1f2; }
+.account-row.deleted .account-row-content { background: #f2f3f5; color: #8993a4; }
+.account-row-actions { position: absolute; top: 0; right: 0; bottom: 0; z-index: 1; display: flex; }
+.account-row-actions button { min-width: 86px; color: #fff; }
+.activate-account { background: #20a464; }
+.delete-account { background: #df4a56; }
+.account-role, .account-end, .account-days { min-height: 34px; padding: 4px 7px; }
+.account-end { width: 174px; }
+.account-days { width: 90px; }
+.account-management { display: flex; gap: 7px; }
+.save-account, .revoke-account { padding: 8px 12px; color: #fff; border-radius: 7px; }
+.save-account { background: #20a464; }
+.revoke-account { background: #df4a56; }
+.status-pill { display: inline-block; padding: 4px 8px; border-radius: 999px; font-size: 12px; }
+.status-pill.active, .status-pill.online { color: #147247; background: #dff7e9; }
+.status-pill.disabled { color: #a82836; background: #ffdfe3; }
+.status-pill.offline { color: #66738a; background: #edf1f5; }
+
+.date-filter { position: relative; }
+.filter-button { min-height: 40px; min-width: 220px; padding: 8px 12px; text-align: left; color: #3d4d63; border: 1px solid #d8dfeb; border-radius: 8px; background: #fff; }
+.date-popup { position: absolute; top: calc(100% + 7px); left: 0; z-index: 10; width: 330px; padding: 16px; border: 1px solid #dce3ee; border-radius: 10px; background: #fff; box-shadow: 0 15px 35px #27466f25; }
+.date-popup label { display: grid; grid-template-columns: 72px 1fr; align-items: center; gap: 8px; margin-bottom: 10px; color: #5f6e83; font-size: 13px; }
+.date-presets { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 12px 0; }
+.date-presets button { padding: 7px 4px; color: #216fe5; border: 1px solid #b9d2f2; border-radius: 7px; background: #f7fbff; }
+.date-presets button:hover { color: #fff; background: #216fe5; }
+.popup-actions { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; }
+.pagination { display: flex; justify-content: flex-end; align-items: center; gap: 8px; margin-top: 16px; }
+.pagination button { padding: 7px 11px; color: #216fe5; border: 1px solid #c8d7ec; border-radius: 6px; background: #fff; }
+
+/* 统一消息框：保存成功后阻止误操作，用户点击“确定”后关闭。 */
+.message-dialog { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 20px; background: #13233b55; backdrop-filter: blur(2px); }
+.message-dialog-card { width: min(360px, 100%); padding: 28px; text-align: center; border: 1px solid #dce5f1; border-radius: 15px; background: #fff; box-shadow: 0 22px 65px #142b4c35; }
+.message-dialog-card h3 { margin: 12px 0 8px; font-size: 20px; }
+.message-dialog-card p { min-height: 24px; margin: 0 0 22px; color: #657289; line-height: 1.6; }
+.message-dialog-card .primary { min-width: 112px; }
+.message-dialog-icon { width: 46px; height: 46px; display: grid; place-items: center; margin: 0 auto; color: #fff; font-size: 25px; font-weight: 700; border-radius: 50%; background: #20a464; }
+
+@media (max-width: 800px) {
+  .dashboard { grid-template-columns: 72px 1fr; }
+  .side-brand { font-size: 0; }
+  .side-brand::after { content: "CAN"; font-size: 16px; }
+  .nav-item { padding: 12px 8px; font-size: 11px; }
+  .cards { grid-template-columns: 1fr; }
+  .content { padding: 18px; }
+}

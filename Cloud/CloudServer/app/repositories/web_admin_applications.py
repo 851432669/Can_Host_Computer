@@ -1,0 +1,48 @@
+"""网页管理员申请记录的数据库查询。"""
+
+from sqlalchemy import func, select
+
+from app.db.models.web_admin_application import (
+    WebAdminPasswordResetApplication, WebAdminRegistrationApplication,
+)
+
+
+class WebAdminApplicationRepository:
+    def __init__(self, db):
+        self.db = db
+
+    def registration(self, public_id: str):
+        return self.db.scalar(select(WebAdminRegistrationApplication).where(
+            WebAdminRegistrationApplication.public_id == public_id
+        ))
+
+    def password_reset(self, public_id: str):
+        return self.db.scalar(select(WebAdminPasswordResetApplication).where(
+            WebAdminPasswordResetApplication.public_id == public_id
+        ))
+
+    def pending_password_reset_for_user(self, user_id: int):
+        return self.db.scalar(select(WebAdminPasswordResetApplication).where(
+            WebAdminPasswordResetApplication.user_id == user_id,
+            WebAdminPasswordResetApplication.status.in_(["PENDING_REVIEW", "APPROVED"]),
+        ))
+
+    def list_registrations(self, status: str | None, offset: int, limit: int):
+        filters = [WebAdminRegistrationApplication.status == status] if status else []
+        base = select(WebAdminRegistrationApplication).where(*filters)
+        items = list(self.db.scalars(
+            base.order_by(WebAdminRegistrationApplication.requested_at.desc())
+            .offset(offset).limit(limit)
+        ))
+        total = self.db.scalar(select(func.count(WebAdminRegistrationApplication.id)).where(*filters))
+        return items, int(total or 0)
+
+    def list_password_resets(self, status: str | None, offset: int, limit: int):
+        filters = [WebAdminPasswordResetApplication.status == status] if status else []
+        base = select(WebAdminPasswordResetApplication).where(*filters)
+        items = list(self.db.scalars(
+            base.order_by(WebAdminPasswordResetApplication.requested_at.desc())
+            .offset(offset).limit(limit)
+        ))
+        total = self.db.scalar(select(func.count(WebAdminPasswordResetApplication.id)).where(*filters))
+        return items, int(total or 0)

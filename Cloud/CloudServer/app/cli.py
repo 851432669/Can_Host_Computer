@@ -12,6 +12,7 @@ from app.core.security import hash_password, normalize_username
 from app.db.models.user import User
 from app.db.models.organization import Organization
 from app.db.session import get_session_factory
+from app.services.roles import WEB_ADMIN
 
 
 def _find_user(db, username: str) -> User:
@@ -68,7 +69,7 @@ def create_admin(username: str) -> None:
         db.add(User(
             organization_id=organization.id, username=username,
             username_normalized=normalize_username(username), display_name="系统管理员",
-            password_hash=hash_password(password), role="ADMIN", status="ACTIVE",
+            password_hash=hash_password(password), role=WEB_ADMIN, status="ACTIVE",
         ))
         db.commit()
         print(f"管理员 {username} 已创建。")

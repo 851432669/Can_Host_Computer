@@ -68,7 +68,7 @@ class CloudAuthenticationService:
             )
         return CloudAuthSession(
             username=user["username"], display_name=user["display_name"],
-            role="ADMIN" if user["role"] == "ADMIN" else "USER",
+            role="ADMIN" if user["role"] == "DEVICE_ADMIN" else "USER",
             machine_id=self.machine_id,
             authorization_end_utc=str(user.get("authorization_expires_at") or ""),
             login_mode="ONLINE", access_token=result["access_token"],

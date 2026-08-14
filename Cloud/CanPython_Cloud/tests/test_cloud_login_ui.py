@@ -7,10 +7,12 @@ from pathlib import Path
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
+from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import QApplication, QPushButton
 
 from app.cloud_auth.service import CloudAuthenticationService
 from app.gui.cloud_login_window import CloudLoginWindow
+from app.gui.animated_background import AnimatedGradientWidget
 
 
 class CloudLoginUiTests(unittest.TestCase):
@@ -28,6 +30,9 @@ class CloudLoginUiTests(unittest.TestCase):
                 "下载许可证", "导入许可证",
             }.issubset(texts))
             self.assertEqual(window.pages.count(), 3)
+            self.assertEqual((window.width(), window.height()), (410, 590))
+            self.assertTrue(window.windowFlags() & Qt.WindowType.FramelessWindowHint)
+            self.assertIsInstance(window.centralWidget(), AnimatedGradientWidget)
             window.close()
 
 

@@ -168,3 +168,8 @@ py main.py reset --interface pcan --channel PCAN_USBBUS1 --bitrate 125000
 - 升级中途断电或通信中断时，参数页不会被 App 区擦除；再次上电仍会进入 Boot 升级模式。
 - 没有升级标志且 App 有效时，Boot 会先提供 8 秒 CAN 恢复窗口，超时后跳转 App。
 - “不升级，运行App”会放弃非活动槽的续传记录，只跳转仍然有效的活动槽。
+# 2026-08-14 Cloud 登录界面说明
+
+Cloud 版登录窗口与冻结的 Local 版保持统一尺寸和视觉语言，但业务实现完全独立：动态背景位于 `app/gui/animated_background.py`，登录窗口位于 `app/gui/cloud_login_window.py`，认证、许可证和联网补传仍由 `app/cloud_auth/` 各模块负责。
+
+登录页保留在线登录、离线登录、注册账号、忘记密码、下载许可证和导入许可证。在线登录由服务器校验账号状态；离线登录必须同时校验账号、密码、机器绑定许可证和授权截止时间。所有许可证默认保存在程序（或打包后 EXE）的同级运行目录。

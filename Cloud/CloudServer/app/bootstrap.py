@@ -7,6 +7,7 @@ from app.core.security import hash_password, normalize_username
 from app.db.models.organization import Organization
 from app.db.models.user import User
 from app.db.session import get_session_factory
+from app.services.roles import SUPER_ADMIN
 
 
 def bootstrap_data() -> None:
@@ -20,7 +21,11 @@ def bootstrap_data() -> None:
 
         # 数据库中只要已有管理员就不再按 .env 重建，确保改名后重启不会
         # 意外创建第二个默认管理员。
-        admin = db.scalar(select(User).where(User.role == "ADMIN"))
+        admin = db.scalar(select(User).where(
+            User.username_normalized == normalize_username(
+                settings.bootstrap_admin_username
+            )
+        ))
         if admin is None:
             normalized = normalize_username(settings.bootstrap_admin_username)
             db.add(
@@ -30,10 +35,16 @@ def bootstrap_data() -> None:
                     username_normalized=normalized,
                     display_name=settings.bootstrap_admin_display_name,
                     password_hash=hash_password(settings.bootstrap_admin_password),
-                    role="ADMIN",
+                    role=SUPER_ADMIN,
                     status="ACTIVE",
                 )
             )
+        else:
+            # 初始配置账号始终保持超级管理员身份，不能被普通管理接口降级。
+            admin.role = SUPER_ADMIN
+            admin.status = "ACTIVE"
+            admin.deleted_at = None
+            admin.deleted_by_user_id = None
         db.commit()
 
 

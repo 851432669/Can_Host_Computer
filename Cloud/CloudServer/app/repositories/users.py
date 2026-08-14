@@ -1,6 +1,8 @@
 """账号相关数据库查询。"""
 
-from sqlalchemy import func, select
+from datetime import datetime
+
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from app.db.models.user import User
@@ -43,7 +45,58 @@ class UserRepository:
         )
         return int(self.db.scalar(statement) or 0)
 
+    def search_registered(
+        self, *, username: str | None, status: str | None,
+        include_deleted: bool, offset: int, limit: int,
+    ) -> tuple[list[User], int]:
+        """分页搜索上位机注册账号；逻辑注销默认不可见。"""
+        filters = []
+        if username:
+            filters.append(
+                User.username_normalized.contains(username.strip().casefold())
+            )
+        if status:
+            filters.append(User.status == status.upper())
+        if not include_deleted:
+            filters.append(User.status != "DELETED")
+        base = select(User).join(
+            RegistrationApplication,
+            RegistrationApplication.user_id == User.id,
+        ).where(*filters)
+        items = list(self.db.scalars(
+            base.order_by(User.id.desc()).offset(offset).limit(limit)
+        ))
+        count = self.db.scalar(
+            select(func.count(User.id)).join(
+                RegistrationApplication,
+                RegistrationApplication.user_id == User.id,
+            ).where(*filters)
+        )
+        return items, int(count or 0)
+
     def add(self, user: User) -> User:
         self.db.add(user)
         self.db.flush()
         return user
+
+    def update_authorization_if_revision(
+        self, *, user_id: int, expected_revision: int, role: str, status: str,
+        starts_at: datetime, expires_at: datetime,
+    ) -> bool:
+        """仅当修订号未变化时原子更新授权，防止并发管理员互相覆盖。"""
+        result = self.db.execute(
+            update(User)
+            .where(
+                User.id == user_id,
+                User.authorization_revision == expected_revision,
+            )
+            .values(
+                role=role,
+                status=status,
+                authorization_starts_at=starts_at,
+                authorization_expires_at=expires_at,
+                authorization_revision=User.authorization_revision + 1,
+            )
+            .execution_options(synchronize_session=False)
+        )
+        return result.rowcount == 1

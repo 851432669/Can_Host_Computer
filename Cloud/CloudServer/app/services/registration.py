@@ -28,6 +28,7 @@ from app.schemas.registration import (
 )
 from app.services.errors import BusinessError
 from app.services.registration_tokens import create_claim_token, verify_claim_token
+from app.services.roles import USER
 
 
 class RegistrationService:
@@ -59,7 +60,7 @@ class RegistrationService:
             username_normalized=normalized,
             display_name=payload.display_name.strip(),
             password_hash=hash_password(payload.password),
-            role="OPERATOR",
+            role=USER,
             status="PENDING_REVIEW",
         )
         try:

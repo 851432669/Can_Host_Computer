@@ -14,6 +14,7 @@ from app.db.models.user import User
 from app.db.session import get_db
 from app.repositories.sessions import SessionRepository
 from app.repositories.users import UserRepository
+from app.services.roles import is_super_admin, is_web_admin
 
 
 DbSession = Annotated[Session, Depends(get_db)]
@@ -68,9 +69,18 @@ CurrentLoginSession = Annotated[LoginSession, Depends(current_login_session)]
 
 
 def require_admin(user: CurrentUser) -> User:
-    if user.role != "ADMIN":
+    if not is_web_admin(user.role):
         raise HTTPException(status_code=403, detail="需要管理员权限")
     return user
 
 
 AdminUser = Annotated[User, Depends(require_admin)]
+
+
+def require_super_admin(user: CurrentUser) -> User:
+    if not is_super_admin(user.role):
+        raise HTTPException(status_code=403, detail="需要超级管理员权限")
+    return user
+
+
+SuperAdminUser = Annotated[User, Depends(require_super_admin)]

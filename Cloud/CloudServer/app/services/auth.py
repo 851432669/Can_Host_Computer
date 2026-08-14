@@ -29,6 +29,7 @@ from app.repositories.registrations import RegistrationRepository
 from app.schemas.auth import LoginRequest, RegisterRequest, TokenResponse
 from app.schemas.users import UserView
 from app.services.errors import BusinessError
+from app.services.roles import USER, account_can_login
 
 
 class AuthService:
@@ -52,7 +53,7 @@ class AuthService:
             username_normalized=normalized,
             display_name=payload.display_name.strip(),
             password_hash=hash_password(payload.password),
-            role="OPERATOR",
+            role=USER,
             status="PENDING_REVIEW",
         )
         try:
@@ -89,7 +90,7 @@ class AuthService:
             )
             self.db.commit()
             raise BusinessError("账号或密码错误", code="INVALID_CREDENTIALS", status_code=401)
-        if user.status != "ACTIVE":
+        if not account_can_login(user.status, user.deleted_at):
             raise BusinessError("账号当前不可登录", code="USER_NOT_ACTIVE", status_code=403)
         now = utc_now()
         if (
@@ -147,7 +148,7 @@ class AuthService:
         ):
             raise BusinessError("刷新令牌无效或已过期", code="INVALID_REFRESH", status_code=401)
         user = self.db.get(User, login_session.user_id)
-        if not user or user.status != "ACTIVE":
+        if not user or not account_can_login(user.status, user.deleted_at):
             raise BusinessError("账号当前不可登录", code="USER_NOT_ACTIVE", status_code=403)
 
         # 刷新令牌轮换：旧令牌立即失效，降低泄漏后的重放风险。

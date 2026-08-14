@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field, model_validator
 
 class AccountAuthorizationUpdate(BaseModel):
     role: str = Field(pattern=r"^(USER|ADMIN)$")
+    expected_revision: int = Field(ge=0)
     authorization_starts_at: datetime
     authorization_expires_at: datetime
 
@@ -15,4 +16,3 @@ class AccountAuthorizationUpdate(BaseModel):
         if self.authorization_expires_at <= self.authorization_starts_at:
             raise ValueError("授权截止日期必须晚于开始日期")
         return self
-

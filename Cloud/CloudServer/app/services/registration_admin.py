@@ -11,6 +11,7 @@ from app.repositories.registrations import RegistrationRepository
 from app.schemas.registration_admin import RegistrationDecision
 from app.services.errors import BusinessError
 from app.services.license_issuer import LicenseIssuer
+from app.services.roles import DEVICE_ADMIN, USER
 
 
 class RegistrationAdminService:
@@ -47,7 +48,7 @@ class RegistrationAdminService:
         starts_at = ensure_utc(decision.authorization_starts_at)
         expires_at = ensure_utc(decision.authorization_expires_at)
         role = decision.role
-        user.role = "ADMIN" if role == "ADMIN" else "OPERATOR"
+        user.role = DEVICE_ADMIN if role == "ADMIN" else USER
         # 初次审批只表示许可证已经就绪。用户必须先在登录页领取许可证，
         # 领取成功后才转为 ACTIVE，确保“先下载许可证、后在线登录”的流程不可绕过。
         user.status = "PENDING_LICENSE_CLAIM"

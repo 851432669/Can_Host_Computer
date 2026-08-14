@@ -8,9 +8,13 @@ from app.db.models.organization import Organization
 from app.db.models.password_reset import PasswordResetApplication
 from app.db.models.session import LoginSession
 from app.db.models.user import User
+from app.db.models.web_admin_application import (
+    WebAdminPasswordResetApplication, WebAdminRegistrationApplication,
+)
 
 __all__ = [
     "AuditEvent", "Authorization", "AuthorizationRequest", "SigningKey",
     "FlashRecord", "LoginSession", "OfflineLicense", "RegistrationApplication",
     "Organization", "PasswordResetApplication", "User",
+    "WebAdminPasswordResetApplication", "WebAdminRegistrationApplication",
 ]

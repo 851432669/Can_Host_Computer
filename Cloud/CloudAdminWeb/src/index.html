@@ -8,15 +8,49 @@
 </head>
 <body>
   <main id="login-view" class="login-shell">
-    <form id="login-form" class="login-card">
+    <section class="login-card">
       <div class="brand-mark">CAN</div>
-      <h1>云端管理平台</h1>
-      <p class="muted">账号授权、设备与烧录记录管理</p>
-      <label>管理员账号<input id="username" autocomplete="username" required></label>
-      <label>密码<input id="password" type="password" autocomplete="current-password" required></label>
-      <button type="submit">登录</button>
-      <p id="login-error" class="error"></p>
-    </form>
+
+      <form id="login-form" class="auth-panel" data-auth-panel="login">
+        <h1>云端管理平台</h1>
+        <p class="muted">账号授权、设备与烧录记录管理</p>
+        <label>管理员账号<input id="username" autocomplete="username" required></label>
+        <label>密码<input id="password" type="password" autocomplete="current-password" required></label>
+        <button type="submit" class="primary wide">登录</button>
+        <div class="auth-links">
+          <button type="button" class="link-button" data-show-auth="register">注册管理员</button>
+          <button type="button" class="link-button" data-show-auth="reset">忘记密码</button>
+        </div>
+        <p id="login-error" class="error"></p>
+      </form>
+
+      <form id="web-admin-register-form" class="auth-panel hidden" data-auth-panel="register">
+        <h1>注册管理员</h1>
+        <p class="muted">提交后由超级管理员在网页审核。</p>
+        <label>账号<input id="register-username" autocomplete="username" required></label>
+        <label>姓名<input id="register-display-name" required></label>
+        <label>密码<input id="register-password" type="password" autocomplete="new-password" required></label>
+        <button type="submit" class="primary wide">提交注册申请</button>
+        <button type="button" id="query-register-status" class="secondary wide">查询审核状态</button>
+        <button type="button" class="link-button back-login" data-show-auth="login">返回登录</button>
+        <p id="register-message" class="form-message"></p>
+      </form>
+
+      <form id="web-admin-reset-form" class="auth-panel hidden" data-auth-panel="reset">
+        <h1>忘记密码</h1>
+        <p class="muted">提交后由超级管理员审核，审核通过后才能设置新密码。</p>
+        <label>账号<input id="reset-username" autocomplete="username" required></label>
+        <button type="submit" class="primary wide">提交重置申请</button>
+        <button type="button" id="query-reset-status" class="secondary wide">查询审核状态</button>
+        <div id="reset-complete-fields" class="hidden">
+          <label>新密码<input id="reset-new-password" type="password" autocomplete="new-password"></label>
+          <label>确认新密码<input id="reset-confirm-password" type="password" autocomplete="new-password"></label>
+          <button type="button" id="complete-password-reset" class="primary wide">确认修改密码</button>
+        </div>
+        <button type="button" class="link-button back-login" data-show-auth="login">返回登录</button>
+        <p id="reset-message" class="form-message"></p>
+      </form>
+    </section>
   </main>
 
   <main id="dashboard-view" class="dashboard hidden">
@@ -24,36 +58,106 @@
       <div class="side-brand">CAN Cloud</div>
       <button class="nav-item active" data-page="overview">系统总览</button>
       <button class="nav-item" data-page="users">账号管理</button>
-      <button class="nav-item" data-page="registrations">注册审核</button>
-      <button class="nav-item" data-page="password-resets">密码重置审核</button>
+      <button class="nav-item" data-page="registrations">上位机注册审核</button>
+      <button class="nav-item" data-page="password-resets">上位机密码重置</button>
       <button class="nav-item" data-page="records">烧录记录</button>
+      <button class="nav-item super-only" data-page="web-admin-registrations">网页管理员注册</button>
+      <button class="nav-item super-only" data-page="web-admin-password-resets">网页管理员重置密码</button>
       <div class="side-spacer"></div>
       <button id="logout" class="nav-item danger">退出登录</button>
     </aside>
+
     <section class="content">
-      <header><div><h2 id="page-title">系统总览</h2><p id="current-user" class="muted"></p></div><span id="health" class="badge">检查中</span></header>
+      <header>
+        <div><h2 id="page-title">系统总览</h2><p id="current-user" class="muted"></p></div>
+        <span id="health" class="badge">检查中</span>
+      </header>
+
       <section id="overview-page" class="page">
         <div class="cards">
           <article><span>服务状态</span><strong id="service-status">--</strong></article>
-          <article><span>当前账号</span><strong id="admin-name">--</strong></article>
-          <article><span>系统阶段</span><strong>本地 Docker 验证</strong></article>
+          <article><span>当前角色</span><strong id="admin-name">--</strong></article>
+          <article><span>时区</span><strong>北京时间（UTC+8）</strong></article>
         </div>
-        <article class="panel"><h3>当前已接通</h3><p>账号全局唯一、JWT 登录、烧录记录幂等上传和管理员查询。</p></article>
+        <article class="panel"><h3>系统能力</h3><p>集中管理上位机账号授权、注册与密码重置申请，并查询联网补传的固件烧录记录。</p></article>
       </section>
+
       <section id="users-page" class="page hidden">
-        <article class="panel"><div class="panel-head"><h3>账号列表</h3><button id="refresh-users" class="secondary">刷新</button></div><div class="table-wrap"><table><thead><tr><th>账号</th><th>姓名</th><th>角色</th><th>授权状态</th><th>在线状态</th><th>授权开始</th><th>授权截止</th><th>授权时长（天）</th><th>注册时间</th><th>最近登录</th><th>管理</th></tr></thead><tbody id="users-body"></tbody></table></div><p class="muted">这里只显示上位机提交的注册账号。修改角色或期限并保存后，账号下次在线登录会更新本机许可证。</p></article>
+        <article class="panel">
+          <div class="panel-head"><h3>账号列表</h3><button id="refresh-users" class="secondary">刷新</button></div>
+          <div class="toolbar">
+            <input id="account-username" placeholder="输入账号查询">
+            <div id="account-status-filter" class="segmented">
+              <button class="active" data-status="">全部</button><button data-status="ACTIVE">已授权</button>
+              <button data-status="DISABLED">中止授权</button><button class="super-only" data-status="DELETED">已注销</button>
+            </div>
+            <button id="search-users" class="secondary">查询</button>
+          </div>
+          <div class="account-list-wrap">
+            <div class="account-grid account-header">
+              <span>账号</span><span>姓名</span><span>角色</span><span>状态</span><span>在线</span>
+              <span>授权开始</span><span>授权截止</span><span>授权时长（天）</span><span>注册时间</span><span>最近登录</span><span>管理</span>
+            </div>
+            <div id="users-body" class="account-list"></div>
+          </div>
+          <div id="users-pagination" class="pagination"></div>
+          <p class="muted">中止授权的账号可向左滑动。点击“激活”后编辑授权信息，再点击“保存”完成重新授权。</p>
+        </article>
       </section>
+
       <section id="registrations-page" class="page hidden">
-        <article class="panel"><div class="panel-head"><h3>等待审核的注册申请</h3><button id="refresh-registrations" class="secondary">刷新</button></div><div class="table-wrap"><table><thead><tr><th>申请时间</th><th>账号</th><th>姓名</th><th>电脑</th><th>机器ID</th><th>角色</th><th>授权开始</th><th>授权截止</th><th>操作</th></tr></thead><tbody id="registrations-body"></tbody></table></div><p class="muted">批准后服务器自动生成绑定当前电脑的加密许可证；密码不会在网页显示。</p></article>
+        <article class="panel"><div class="panel-head"><h3>等待审核的上位机注册申请</h3><button id="refresh-registrations" class="secondary">刷新</button></div><div class="table-wrap"><table><thead><tr><th>申请时间</th><th>账号</th><th>姓名</th><th>电脑</th><th>机器ID</th><th>角色</th><th>授权开始</th><th>授权截止</th><th>操作</th></tr></thead><tbody id="registrations-body"></tbody></table></div></article>
       </section>
+
       <section id="password-resets-page" class="page hidden">
-        <article class="panel"><div class="panel-head"><h3>等待审核的密码重置申请</h3><button id="refresh-password-resets" class="secondary">刷新</button></div><div class="table-wrap"><table><thead><tr><th>申请时间</th><th>账号</th><th>绑定电脑ID</th><th>状态</th><th>操作</th></tr></thead><tbody id="password-resets-body"></tbody></table></div><p class="muted">管理员只批准或拒绝申请；新密码由用户在原绑定电脑提交，网页不会读取密码。</p></article>
+        <article class="panel"><div class="panel-head"><h3>等待审核的上位机密码重置申请</h3><button id="refresh-password-resets" class="secondary">刷新</button></div><div class="table-wrap"><table><thead><tr><th>申请时间</th><th>账号</th><th>绑定电脑ID</th><th>状态</th><th>操作</th></tr></thead><tbody id="password-resets-body"></tbody></table></div></article>
       </section>
+
       <section id="records-page" class="page hidden">
-        <article class="panel"><div class="panel-head"><h3>烧录记录</h3><div class="filters"><input id="device-uid" placeholder="STM32 96位UID"><select id="record-status"><option value="">全部状态</option><option value="SUCCEEDED">成功</option><option value="FAILED">失败</option><option value="INTERRUPTED">中断</option></select><button id="search-records" class="secondary">查询</button></div></div><div class="table-wrap"><table><thead><tr><th>时间</th><th>操作人</th><th>STM32 UID</th><th>CAN适配器</th><th>固件</th><th>结果</th><th>耗时(s)</th></tr></thead><tbody id="records-body"></tbody></table></div></article>
+        <article class="panel">
+          <div class="panel-head"><h3>烧录记录</h3><button id="refresh-records" class="secondary">刷新</button></div>
+          <div class="toolbar record-toolbar">
+            <div class="date-filter">
+              <button id="record-date-button" class="filter-button">全部时间</button>
+              <div id="record-date-popup" class="date-popup hidden">
+                <label>开始时间<input id="record-start-time" type="datetime-local" step="1"></label>
+                <label>结束时间<input id="record-end-time" type="datetime-local" step="1"></label>
+                <div class="date-presets" aria-label="快捷时间范围">
+                  <button type="button" data-range-days="1">一天</button>
+                  <button type="button" data-range-days="7">七天</button>
+                  <button type="button" data-range-days="14">14天</button>
+                  <button type="button" data-range-days="30">一个月</button>
+                </div>
+                <div class="popup-actions"><button id="record-all-time" class="link-button">全部时间</button><button id="apply-record-time" class="primary">确定</button></div>
+              </div>
+            </div>
+            <input id="record-operator" placeholder="操作人账号">
+            <input id="device-uid" placeholder="STM32 96位UID">
+            <select id="record-status"><option value="">全部结果</option><option value="SUCCEEDED">成功</option><option value="FAILED">失败</option><option value="INTERRUPTED">中断</option></select>
+            <button id="search-records" class="secondary">查询</button>
+          </div>
+          <div class="table-wrap"><table><thead><tr><th>时间</th><th>操作人</th><th>STM32 UID</th><th>CAN适配器</th><th>固件</th><th>结果</th><th>耗时(s)</th></tr></thead><tbody id="records-body"></tbody></table></div>
+          <div id="records-pagination" class="pagination"></div>
+        </article>
+      </section>
+
+      <section id="web-admin-registrations-page" class="page hidden super-only">
+        <article class="panel"><div class="panel-head"><h3>网页管理员注册审核</h3><button id="refresh-web-admin-registrations" class="secondary">刷新</button></div><div class="table-wrap"><table><thead><tr><th>申请时间</th><th>账号</th><th>姓名</th><th>状态</th><th>操作</th></tr></thead><tbody id="web-admin-registrations-body"></tbody></table></div></article>
+      </section>
+
+      <section id="web-admin-password-resets-page" class="page hidden super-only">
+        <article class="panel"><div class="panel-head"><h3>网页管理员密码重置审核</h3><button id="refresh-web-admin-password-resets" class="secondary">刷新</button></div><div class="table-wrap"><table><thead><tr><th>申请时间</th><th>账号</th><th>姓名</th><th>状态</th><th>操作</th></tr></thead><tbody id="web-admin-password-resets-body"></tbody></table></div></article>
       </section>
     </section>
   </main>
+  <div id="message-dialog" class="message-dialog hidden" role="dialog" aria-modal="true" aria-labelledby="message-dialog-title">
+    <section class="message-dialog-card">
+      <div class="message-dialog-icon">✓</div>
+      <h3 id="message-dialog-title">提示</h3>
+      <p id="message-dialog-text"></p>
+      <button id="message-dialog-confirm" type="button" class="primary">确定</button>
+    </section>
+  </div>
   <script type="module" src="/js/main.js"></script>
 </body>
 </html>

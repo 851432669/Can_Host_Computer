@@ -5,11 +5,11 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Callable
 
-from PyQt6.QtCore import Qt
+from PyQt6.QtCore import QPoint, Qt
 from PyQt6.QtGui import QIcon, QPixmap
 from PyQt6.QtWidgets import (
     QFileDialog, QFormLayout, QFrame, QHBoxLayout, QLabel, QLineEdit,
-    QMainWindow, QPushButton, QStackedWidget, QVBoxLayout, QWidget,
+    QMainWindow, QPushButton, QStackedWidget, QStyle, QVBoxLayout, QWidget,
 )
 
 from ..cloud_auth.display import beijing_text
@@ -17,6 +17,7 @@ from ..cloud_auth.models import CloudAuthSession
 from ..cloud_auth.paths import runtime_root
 from ..cloud_auth.service import CloudAuthenticationService
 from .dialogs import show_notice
+from .animated_background import AnimatedGradientWidget
 
 
 class CloudLoginWindow(QMainWindow):
@@ -31,35 +32,67 @@ class CloudLoginWindow(QMainWindow):
         super().__init__()
         self.service = service
         self.authenticated = authenticated
+        self._drag_position: QPoint | None = None
         self.setWindowTitle("STM32 CAN升级工具 - Cloud")
         self.setWindowIcon(QIcon(str(icon_path)))
-        self.setFixedSize(500, 500)
+        self.setWindowFlags(
+            Qt.WindowType.FramelessWindowHint
+            | Qt.WindowType.WindowMinimizeButtonHint
+            | Qt.WindowType.WindowCloseButtonHint
+        )
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+        self.setFixedSize(410, 590)
         self.pages = QStackedWidget()
         self.setCentralWidget(self._shell(icon_path))
         self._style()
 
     def _shell(self, icon_path: Path) -> QWidget:
-        root = QWidget()
+        root = AnimatedGradientWidget()
+        root.setObjectName("background")
         layout = QVBoxLayout(root)
-        layout.setContentsMargins(42, 22, 42, 26)
-        layout.setSpacing(4)
+        layout.setContentsMargins(1, 1, 1, 1)
+        layout.setSpacing(0)
+
+        # 无边框窗口使用自绘的最小化和关闭按钮。
+        title_buttons = QHBoxLayout()
+        title_buttons.setContentsMargins(12, 6, 6, 0)
+        title_buttons.addStretch(1)
+        minimize = QPushButton()
+        minimize.setObjectName("windowButton")
+        minimize.setIcon(self.style().standardIcon(QStyle.StandardPixmap.SP_TitleBarMinButton))
+        minimize.clicked.connect(self.showMinimized)
+        close = QPushButton()
+        close.setObjectName("closeButton")
+        close.setIcon(self.style().standardIcon(QStyle.StandardPixmap.SP_TitleBarCloseButton))
+        close.clicked.connect(self.close)
+        title_buttons.addWidget(minimize)
+        title_buttons.addWidget(close)
+        layout.addLayout(title_buttons)
+
         logo = QLabel()
         logo.setAlignment(Qt.AlignmentFlag.AlignCenter)
         pixmap = QPixmap(str(icon_path))
         if not pixmap.isNull():
             logo.setPixmap(pixmap.scaled(
-                58, 58, Qt.AspectRatioMode.KeepAspectRatio,
+                74, 74, Qt.AspectRatioMode.KeepAspectRatio,
                 Qt.TransformationMode.SmoothTransformation,
             ))
+        logo.setFixedHeight(92)
         title = QLabel("STM32 CAN 云端升级工具")
         title.setObjectName("title")
         title.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(logo)
         layout.addWidget(title)
+        page_host = QFrame()
+        page_host.setObjectName("card")
+        page_layout = QVBoxLayout(page_host)
+        page_layout.setContentsMargins(38, 8, 38, 24)
+        page_layout.setSpacing(0)
         self.pages.addWidget(self._login_page())
         self.pages.addWidget(self._register_page())
         self.pages.addWidget(self._password_reset_page())
-        layout.addWidget(self.pages, 1)
+        page_layout.addWidget(self.pages)
+        layout.addWidget(page_host, 1)
         return root
 
     @staticmethod
@@ -314,7 +347,8 @@ class CloudLoginWindow(QMainWindow):
 
     def _style(self) -> None:
         self.setStyleSheet("""
-            QMainWindow { background: #eef5fc; }
+            #background { border-radius: 12px; border: 1px solid #b9c9dc; }
+            QFrame#card { background: rgba(255, 255, 255, 42); border: none; }
             QLabel { color: #40516a; font-size: 13px; }
             QLabel#title { color: #243d61; font-size: 21px; font-weight: 600;
                            margin: 3px 0 13px; }
@@ -334,4 +368,27 @@ class CloudLoginWindow(QMainWindow):
                                  border-radius: 7px; font-size: 12px; }
             QPushButton#action:hover { background: #e1effc; }
             QFrame#separator { color: #d4e0ec; margin: 2px 0; }
+            QPushButton#windowButton, QPushButton#closeButton {
+                width: 34px; height: 28px; border: none; border-radius: 5px;
+                background: transparent;
+            }
+            QPushButton#windowButton:hover { background: rgba(255,255,255,120); }
+            QPushButton#closeButton:hover { background: #e95b64; }
         """)
+
+    def mousePressEvent(self, event) -> None:  # noqa: N802 - Qt接口命名
+        """仅允许从顶部标题区域拖动无边框窗口。"""
+        if event.button() == Qt.MouseButton.LeftButton and event.position().y() < 55:
+            self._drag_position = (
+                event.globalPosition().toPoint() - self.frameGeometry().topLeft()
+            )
+            event.accept()
+
+    def mouseMoveEvent(self, event) -> None:  # noqa: N802 - Qt接口命名
+        if self._drag_position is not None and event.buttons() & Qt.MouseButton.LeftButton:
+            self.move(event.globalPosition().toPoint() - self._drag_position)
+            event.accept()
+
+    def mouseReleaseEvent(self, event) -> None:  # noqa: N802 - Qt接口命名
+        self._drag_position = None
+        event.accept()

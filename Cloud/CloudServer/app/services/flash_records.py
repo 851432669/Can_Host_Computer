@@ -46,6 +46,7 @@ class FlashRecordService:
         self,
         *,
         device_uid: str | None,
+        operator_username: str | None,
         status: str | None,
         started_from: datetime | None,
         started_to: datetime | None,
@@ -54,6 +55,7 @@ class FlashRecordService:
     ) -> Page[FlashRecordView]:
         items, total = self.records.search(
             device_uid=device_uid,
+            operator_username=operator_username,
             status=status,
             started_from=started_from,
             started_to=started_to,

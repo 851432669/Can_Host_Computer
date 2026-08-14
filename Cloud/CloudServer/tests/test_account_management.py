@@ -22,10 +22,11 @@ class AccountManagementTests(unittest.TestCase):
     def test_update_accepts_role_and_date_range(self) -> None:
         start = datetime(2026, 8, 12, tzinfo=timezone.utc)
         payload = AccountAuthorizationUpdate(
-            role="USER", authorization_starts_at=start,
+            role="USER", expected_revision=0, authorization_starts_at=start,
             authorization_expires_at=start + timedelta(days=90),
         )
         self.assertEqual(payload.role, "USER")
+        self.assertEqual(payload.expected_revision, 0)
 
 
 if __name__ == "__main__":

@@ -23,6 +23,7 @@ def list_records(
     _admin: AdminUser,
     db: DbSession,
     device_uid: str | None = Query(default=None, pattern=r"^[0-9a-fA-F]{24}$"),
+    operator_username: str | None = Query(default=None, max_length=80),
     record_status: str | None = Query(
         default=None, alias="status", pattern=r"^(SUCCEEDED|FAILED|INTERRUPTED)$"
     ),
@@ -33,10 +34,10 @@ def list_records(
 ):
     return FlashRecordService(db).search(
         device_uid=device_uid,
+        operator_username=operator_username,
         status=record_status,
         started_from=started_from,
         started_to=started_to,
         page=page,
         page_size=page_size,
     )
-
