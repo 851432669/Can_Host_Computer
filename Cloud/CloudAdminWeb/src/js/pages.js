@@ -7,6 +7,8 @@ import {
   beijingInputToUtcIso, DEFAULT_AUTHORIZATION_DAYS, utcIsoToBeijingInput,
 } from "./authorization-editor.js";
 import { beijingTime, text } from "./format.js";
+import { showMessageDialog } from "./message-dialog.js";
+import { runReviewAction } from "./review-action.js";
 
 export {
   bindAccountFilters, hasDirtyAccountEdits, loadUsers, loadUsersIfClean, setAccountRole,
@@ -34,18 +36,26 @@ export async function loadRegistrations() {
   body.querySelectorAll(".review-button").forEach(button => {
     button.addEventListener("click", async () => {
       const row = button.closest("tr");
+      let payload;
       if (button.dataset.decision === "REJECT") {
         const reason = prompt("请输入拒绝原因：");
         if (!reason) return;
-        await decideRegistration(button.dataset.id, { decision: "REJECT", rejection_reason: reason });
+        payload = { decision: "REJECT", rejection_reason: reason };
       } else {
-        await decideRegistration(button.dataset.id, {
+        payload = {
           decision: "APPROVE", role: row.querySelector(".role").value,
           authorization_starts_at: beijingInputToUtcIso(row.querySelector(".starts").value),
           authorization_expires_at: beijingInputToUtcIso(row.querySelector(".expires").value),
-        });
+        };
       }
-      await loadRegistrations();
+      const decisionText = payload.decision === "APPROVE" ? "批准" : "拒绝";
+      await runReviewAction({
+        button,
+        decide: () => decideRegistration(button.dataset.id, payload),
+        reload: loadRegistrations,
+        notify: showMessageDialog,
+        successMessage: `上位机账号注册申请已${decisionText}。`,
+      });
     });
   });
 }

@@ -2,6 +2,8 @@
 
 import { decidePasswordReset, passwordResetApplications } from "./api.js";
 import { beijingTime, text } from "./format.js";
+import { showMessageDialog } from "./message-dialog.js";
+import { runReviewAction } from "./review-action.js";
 
 
 export async function loadPasswordResets() {
@@ -24,8 +26,14 @@ export async function loadPasswordResets() {
       } else if (!confirm("确认批准该账号在原绑定电脑修改密码？")) {
         return;
       }
-      await decidePasswordReset(button.dataset.id, payload);
-      await loadPasswordResets();
+      const decisionText = payload.decision === "APPROVE" ? "批准" : "拒绝";
+      await runReviewAction({
+        button,
+        decide: () => decidePasswordReset(button.dataset.id, payload),
+        reload: loadPasswordResets,
+        notify: showMessageDialog,
+        successMessage: `密码重置申请已${decisionText}。`,
+      });
     });
   });
 }

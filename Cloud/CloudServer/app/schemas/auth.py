@@ -31,3 +31,10 @@ class TokenResponse(BaseModel):
     expires_at: datetime
     user: UserView
     license_base64: str | None = None
+
+
+class HeartbeatResponse(BaseModel):
+    """在线上位机定期获取的账号授权与最新许可证快照。"""
+
+    user: UserView
+    license_base64: str | None = None

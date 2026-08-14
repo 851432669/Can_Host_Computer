@@ -1,0 +1,33 @@
+services:
+  api:
+    environment:
+      # 公网发布后关闭 Swagger；管理网页和 API 继续使用同源访问。
+      APP_ENV: production
+      CORS_ORIGINS: https://${PUBLIC_HOST:-cantestwisdom.abrdns.com},http://127.0.0.1:8080,http://localhost:8080
+
+  # 管理网页只监听 ECS 回环地址，必须通过 SSH 隧道才能访问。
+  admin-web:
+    ports:
+      - "127.0.0.1:8080:80"
+
+  # Caddy 是唯一公网入口，自动申请/续期证书并将 HTTP 重定向到 HTTPS。
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      PUBLIC_HOST: ${PUBLIC_HOST:-cantestwisdom.abrdns.com}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/server/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      admin-web:
+        condition: service_started
+    networks: [backend]
+
+volumes:
+  caddy-data:
+  caddy-config:

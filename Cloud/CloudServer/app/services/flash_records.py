@@ -10,6 +10,7 @@ from app.repositories.audit import AuditRepository
 from app.repositories.flash_records import FlashRecordRepository
 from app.schemas.common import Page
 from app.schemas.flash_records import FlashRecordCreate, FlashRecordView
+from app.core.time import ensure_utc
 
 
 class FlashRecordService:
@@ -26,6 +27,11 @@ class FlashRecordService:
         values = payload.model_dump()
         values["device_uid"] = payload.device_uid.upper()
         values["firmware_sha256"] = payload.firmware_sha256.lower()
+        # MySQL DATETIME不保留时区，入库前必须换算成UTC墙上时间。
+        values["started_at"] = ensure_utc(payload.started_at)
+        values["completed_at"] = (
+            ensure_utc(payload.completed_at) if payload.completed_at else None
+        )
         record = FlashRecord(
             **values,
             operator_user_id=operator.id,
@@ -53,6 +59,8 @@ class FlashRecordService:
         page: int,
         page_size: int,
     ) -> Page[FlashRecordView]:
+        started_from = ensure_utc(started_from) if started_from else None
+        started_to = ensure_utc(started_to) if started_to else None
         items, total = self.records.search(
             device_uid=device_uid,
             operator_username=operator_username,

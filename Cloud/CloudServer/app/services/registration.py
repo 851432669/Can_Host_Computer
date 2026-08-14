@@ -49,9 +49,14 @@ class RegistrationService:
 
     def apply(self, payload: RegistrationApply) -> RegistrationAccepted:
         normalized = normalize_username(payload.username)
-        if self.users.by_normalized_username(normalized):
-            raise BusinessError("账号已存在或正在审核", code="USERNAME_EXISTS", status_code=409)
         self.validate_machine_key(payload.machine_public_key_pem)
+        existing_user = self.users.by_normalized_username(normalized)
+        if existing_user:
+            if existing_user.status != "REJECTED":
+                raise BusinessError(
+                    "账号已存在或正在审核", code="USERNAME_EXISTS", status_code=409
+                )
+            return self._reapply_rejected(existing_user, payload)
         organization = self.db.query(Organization).filter_by(name="Default").one()
         raw_token, token_digest = create_claim_token()
         user = User(
@@ -85,6 +90,46 @@ class RegistrationService:
         except IntegrityError as exc:
             self.db.rollback()
             raise BusinessError("账号已存在或正在审核", code="USERNAME_EXISTS", status_code=409) from exc
+        return RegistrationAccepted(
+            application_id=application.public_id,
+            claim_token=raw_token,
+            status=application.status,
+        )
+
+    def _reapply_rejected(
+        self, user: User, payload: RegistrationApply
+    ) -> RegistrationAccepted:
+        """重置被拒绝的申请，使相同账号可以修正信息后重新进入审核队列。"""
+        application = self.registrations.by_user_id(user.id)
+        if not application or application.status != "REJECTED":
+            raise BusinessError(
+                "账号状态异常，无法重新申请", code="INVALID_REAPPLY_STATE",
+                status_code=409,
+            )
+        raw_token, token_digest = create_claim_token()
+        user.display_name = payload.display_name.strip()
+        user.password_hash = hash_password(payload.password)
+        user.status = "PENDING_REVIEW"
+        user.authorization_starts_at = None
+        user.authorization_expires_at = None
+        application.machine_id = payload.machine_id
+        application.machine_name = payload.machine_name
+        application.machine_public_key_pem = payload.machine_public_key_pem
+        application.claim_token_digest = token_digest
+        application.status = "PENDING_REVIEW"
+        application.requested_at = utc_now()
+        application.reviewed_by = None
+        application.reviewed_at = None
+        application.rejection_reason = None
+        application.claimed_at = None
+        self.audit.add(
+            action="REGISTRATION_REAPPLIED",
+            actor_user_id=user.id,
+            object_type="REGISTRATION_APPLICATION",
+            object_id=application.public_id,
+            detail={"machine_id": payload.machine_id},
+        )
+        self.db.commit()
         return RegistrationAccepted(
             application_id=application.public_id,
             claim_token=raw_token,

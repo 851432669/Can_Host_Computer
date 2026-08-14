@@ -3,7 +3,7 @@
 from fastapi import APIRouter, Request, status
 
 from app.api.dependencies import CurrentLoginSession, CurrentUser, DbSession
-from app.schemas.auth import LoginRequest, RefreshRequest, TokenResponse
+from app.schemas.auth import HeartbeatResponse, LoginRequest, RefreshRequest, TokenResponse
 from app.schemas.users import UserView
 from app.services.auth import AuthService
 from app.core.time import utc_now
@@ -31,11 +31,10 @@ def me(user: CurrentUser):
     return user
 
 
-@router.post("/heartbeat", status_code=204)
+@router.post("/heartbeat", response_model=HeartbeatResponse)
 def heartbeat(session: CurrentLoginSession, db: DbSession):
-    """只刷新当前Token绑定会话的最后在线时间。"""
-    session.last_seen_at = utc_now()
-    db.commit()
+    """刷新在线状态，并同步最新授权期限和机器许可证。"""
+    return AuthService(db).heartbeat(session)
 
 
 @router.post("/logout", status_code=204)

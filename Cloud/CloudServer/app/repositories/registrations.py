@@ -22,6 +22,14 @@ class RegistrationRepository:
             )
         )
 
+    def by_user_id(self, user_id: int):
+        """返回账号当前的机器注册申请；拒绝后重新申请会复用并重置该记录。"""
+        return self.db.scalar(
+            select(RegistrationApplication).where(
+                RegistrationApplication.user_id == user_id
+            )
+        )
+
     def list_applications(
         self, status: str | None, offset: int, limit: int
     ) -> tuple[list[RegistrationApplication], int]:
@@ -51,4 +59,3 @@ class RegistrationRepository:
         self.db.add(license_record)
         self.db.flush()
         return license_record
-

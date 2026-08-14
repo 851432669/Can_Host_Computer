@@ -1,6 +1,8 @@
 .env
 mysql-data/
 backups/
+deploy/state/
+deploy/**/*.zip
 secrets/
 **/__pycache__/
 **/*.py[cod]

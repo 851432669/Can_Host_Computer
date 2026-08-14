@@ -49,8 +49,8 @@ class UserRepository:
         self, *, username: str | None, status: str | None,
         include_deleted: bool, offset: int, limit: int,
     ) -> tuple[list[User], int]:
-        """分页搜索上位机注册账号；逻辑注销默认不可见。"""
-        filters = []
+        """分页搜索可管理账号；待审核和审核拒绝记录不属于正式账号列表。"""
+        filters = [User.status.notin_(("PENDING_REVIEW", "REJECTED"))]
         if username:
             filters.append(
                 User.username_normalized.contains(username.strip().casefold())

@@ -22,7 +22,7 @@ def list_users(
     username: str | None = Query(default=None, max_length=80),
     account_status: str | None = Query(
         default=None, alias="status",
-        pattern=r"^(ACTIVE|DISABLED|DELETED|PENDING_REVIEW|PENDING_LICENSE_CLAIM|REJECTED)$",
+        pattern=r"^(ACTIVE|DISABLED|DELETED|PENDING_LICENSE_CLAIM)$",
     ),
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=20, ge=1, le=100),

@@ -48,6 +48,18 @@ def _display_bjt(value: str | None) -> str:
         return value.replace("T", " ").split("+")[0].split(".")[0]
 
 
+def _cloud_utc_iso(value: str | None) -> str | None:
+    """把本地保存的北京时间转换为云端协议统一使用的UTC时间。"""
+    if not value:
+        return None
+    parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=BEIJING_TZ)
+    return parsed.astimezone(timezone.utc).isoformat(timespec="milliseconds").replace(
+        "+00:00", "Z"
+    )
+
+
 def default_database_path() -> Path:
     override = os.environ.get("CAN_UPGRADE_DATA_DIR")
     if override:
@@ -432,8 +444,10 @@ class LocalAuditStore:
                 f"0x{int(row[10]):02X}" if row[10] is not None else None
             ),
             "error_message": str(row[11]) if row[11] else None,
-            "started_at": str(row[1]),
-            "completed_at": str(row[2]) if row[2] else None,
+            # 本地数据库为方便查看保存北京时间；上传协议必须转换成UTC，
+            # 避免MySQL丢失时区后网页再次增加8小时。
+            "started_at": _cloud_utc_iso(str(row[1])),
+            "completed_at": _cloud_utc_iso(str(row[2])) if row[2] else None,
         }
 
     def cloud_flash_snapshots(

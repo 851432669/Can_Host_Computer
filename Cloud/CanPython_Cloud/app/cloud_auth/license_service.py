@@ -36,6 +36,15 @@ class CloudLicenseService:
         self._decode(blob)
         return self.store.install(blob)
 
+    def install_if_changed(self, blob: bytes) -> Path:
+        """许可证内容发生变化时才验签并写盘，避免每次心跳重复写文件。"""
+        try:
+            if self.store.read_license() == blob:
+                return self.store.license_path
+        except ValueError:
+            pass
+        return self.install(blob)
+
     def _decode(self, blob: bytes) -> dict:
         return decrypt_license(
             blob, self.keys.private_key(), self.signing_public_key, self.keys.machine_id

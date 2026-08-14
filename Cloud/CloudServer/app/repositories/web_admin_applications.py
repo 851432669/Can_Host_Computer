@@ -16,6 +16,11 @@ class WebAdminApplicationRepository:
             WebAdminRegistrationApplication.public_id == public_id
         ))
 
+    def registration_for_user(self, user_id: int):
+        return self.db.scalar(select(WebAdminRegistrationApplication).where(
+            WebAdminRegistrationApplication.user_id == user_id
+        ))
+
     def password_reset(self, public_id: str):
         return self.db.scalar(select(WebAdminPasswordResetApplication).where(
             WebAdminPasswordResetApplication.public_id == public_id

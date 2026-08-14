@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 
 
-@dataclass(frozen=True)
+@dataclass
 class CloudAuthSession:
     username: str
     display_name: str
@@ -12,6 +12,7 @@ class CloudAuthSession:
     authorization_end_utc: str
     login_mode: str
     access_token: str | None = None
+    refresh_token: str | None = None
     server_url: str = ""
 
 

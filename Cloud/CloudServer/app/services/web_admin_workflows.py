@@ -30,7 +30,10 @@ class WebAdminWorkflowService:
 
     def apply_registration(self, payload):
         normalized = normalize_username(payload.username)
-        if self.users.by_normalized_username(normalized):
+        existing_user = self.users.by_normalized_username(normalized)
+        if existing_user:
+            if existing_user.role == WEB_ADMIN and existing_user.status == "REJECTED":
+                return self._reapply_rejected_registration(existing_user, payload)
             raise BusinessError("账号已存在或正在审核", code="USERNAME_EXISTS", status_code=409)
         organization_id = self.db.scalar(select(User.organization_id).where(
             User.role == SUPER_ADMIN
@@ -62,6 +65,37 @@ class WebAdminWorkflowService:
             raise BusinessError("账号已存在或正在审核", code="USERNAME_EXISTS", status_code=409) from exc
         return WebAdminWorkflowAccepted(
             application_id=application.public_id, claim_token=raw_token,
+            status=application.status,
+        )
+
+    def _reapply_rejected_registration(self, user, payload):
+        """允许被拒绝的网页管理员账号修改资料后重新提交超级管理员审核。"""
+        application = self.applications.registration_for_user(user.id)
+        if not application or application.status != "REJECTED":
+            raise BusinessError(
+                "账号状态异常，无法重新申请", code="INVALID_REAPPLY_STATE",
+                status_code=409,
+            )
+        raw_token, digest = create_claim_token()
+        user.display_name = payload.display_name.strip()
+        user.password_hash = hash_password(payload.password)
+        user.status = "PENDING_REVIEW"
+        application.claim_token_digest = digest
+        application.status = "PENDING_REVIEW"
+        application.requested_at = utc_now()
+        application.reviewed_by = None
+        application.reviewed_at = None
+        application.rejection_reason = None
+        self.audit.add(
+            action="WEB_ADMIN_REGISTRATION_REAPPLIED",
+            actor_user_id=user.id,
+            object_type="WEB_ADMIN_REGISTRATION",
+            object_id=application.public_id,
+        )
+        self.db.commit()
+        return WebAdminWorkflowAccepted(
+            application_id=application.public_id,
+            claim_token=raw_token,
             status=application.status,
         )
 

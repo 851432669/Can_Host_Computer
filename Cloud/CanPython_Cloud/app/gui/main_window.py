@@ -8,7 +8,7 @@ import time
 import sys
 from pathlib import Path
 
-from PyQt6.QtCore import QSize, QSettings, QThread, QTimer
+from PyQt6.QtCore import QObject, QSize, QSettings, QThread, QTimer, pyqtSignal
 from PyQt6.QtGui import QIcon
 from PyQt6.QtWidgets import (
     QApplication,
@@ -29,6 +29,7 @@ from ..auth import (
     permissions_for_role,
 )
 from ..storage import LocalAuditStore, collect_firmware_audit
+from ..cloud_auth.server_config import cloud_server_url
 from ..sync.outbox import CloudOutbox
 from ..sync.qt_worker import CloudSyncThread
 from .config import (
@@ -65,6 +66,13 @@ def gui_settings_path() -> Path:
         data_dir = Path(tempfile.gettempdir()) / "STM32CANUpgrade" / "data"
         data_dir.mkdir(parents=True, exist_ok=True)
     return data_dir / "gui_settings.ini"
+
+
+class _CloudPresenceSignals(QObject):
+    """把后台心跳结果安全投递到Qt主线程。"""
+
+    session_updated = pyqtSignal(object)
+    authorization_lost = pyqtSignal(str)
 
 
 class _MirroredLabel:
@@ -202,6 +210,7 @@ class MainWindow(QMainWindow):
         self.key = self.flash_page.key
         self.flash_button = self.flash_page.flash_button
         self.jump_button = self.flash_page.jump_button
+
         self.reset_button = self.flash_page.reset_button
         self.rollback_button = self.flash_page.rollback_button
         self.progress = self.flash_page.progress
@@ -233,6 +242,11 @@ class MainWindow(QMainWindow):
         self._show_page(0)
         self._apply_style()
         self.refresh_usage_history()
+
+    def update_cloud_session(self, session: AuthSession) -> None:
+        """在线心跳同步授权后刷新当前内存会话与用户中心。"""
+        self._auth_session = session
+        self.user_page.update_session(session)
 
     def _show_page(self, index: int) -> None:
         self.page_stack.setCurrentIndex(index)
@@ -612,7 +626,7 @@ class MainWindow(QMainWindow):
         if not session or not access_token or self._sync_thread is not None:
             return
         self._sync_thread = CloudSyncThread(
-            getattr(session, "server_url", "") or "http://127.0.0.1:8080",
+            getattr(session, "server_url", "") or cloud_server_url(),
             access_token,
             self,
         )
@@ -744,7 +758,12 @@ def run_gui() -> int:
     from ..cloud_auth.presence import CloudPresenceMonitor
 
     auth_service = CloudAuthenticationService()
-    presence = CloudPresenceMonitor(auth_service)
+    presence_signals = _CloudPresenceSignals()
+    presence = CloudPresenceMonitor(
+        auth_service,
+        on_session_updated=presence_signals.session_updated.emit,
+        on_authorization_lost=presence_signals.authorization_lost.emit,
+    )
     windows: dict[str, QMainWindow] = {}
 
     def show_login() -> None:
@@ -768,6 +787,23 @@ def run_gui() -> int:
         login = windows.pop("login", None)
         if login is not None:
             login.close()
+
+    def update_online_session(session: AuthSession) -> None:
+        window = windows.get("main")
+        if window is not None:
+            window.update_cloud_session(session)
+
+    def authorization_lost(message: str) -> None:
+        """服务器确认授权失效后退出主界面，本机许可证已由服务层删除。"""
+        presence.stop(notify_server=False)
+        window = windows.pop("main", None)
+        show_login()
+        if window is not None:
+            window.close()
+        QMessageBox.warning(windows.get("login"), "授权失效", message)
+
+    presence_signals.session_updated.connect(update_online_session)
+    presence_signals.authorization_lost.connect(authorization_lost)
 
     # 登录窗口与主窗口按会话切换，授权服务在整个应用生命周期内保持打开。
     show_login()

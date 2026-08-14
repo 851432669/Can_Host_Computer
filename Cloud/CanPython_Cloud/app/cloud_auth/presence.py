@@ -3,17 +3,26 @@
 from __future__ import annotations
 
 import threading
+from collections.abc import Callable
 
 from .models import CloudAuthSession
-from .service import CloudAuthenticationService
+from .service import CloudAuthenticationService, CloudAuthorizationLostError
 
 
 class CloudPresenceMonitor:
     """后台周期续报在线状态，并在主动退出时通知服务器。"""
 
-    def __init__(self, service: CloudAuthenticationService, interval_seconds: int = 25):
+    def __init__(
+        self,
+        service: CloudAuthenticationService,
+        interval_seconds: int = 10,
+        on_session_updated: Callable[[CloudAuthSession], None] | None = None,
+        on_authorization_lost: Callable[[str], None] | None = None,
+    ):
         self.service = service
         self.interval_seconds = interval_seconds
+        self.on_session_updated = on_session_updated
+        self.on_authorization_lost = on_authorization_lost
         self._stop_event = threading.Event()
         self._thread: threading.Thread | None = None
         self._session: CloudAuthSession | None = None
@@ -36,7 +45,13 @@ class CloudPresenceMonitor:
             if session is None:
                 return
             try:
-                self.service.heartbeat(session)
+                updated = self.service.heartbeat(session)
+                if self.on_session_updated:
+                    self.on_session_updated(updated)
+            except CloudAuthorizationLostError as exc:
+                if self.on_authorization_lost:
+                    self.on_authorization_lost(str(exc))
+                return
             except Exception:
                 # 短暂断网不影响CAN烧录；服务器会在超时后自动显示OFFLINE。
                 continue

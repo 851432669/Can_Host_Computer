@@ -20,6 +20,7 @@ def main() -> None:
         "BOOTSTRAP_ADMIN_USERNAME": "admin",
         "BOOTSTRAP_ADMIN_PASSWORD": secrets.token_urlsafe(16),
         "BOOTSTRAP_ADMIN_DISPLAY_NAME": "系统管理员",
+        "PUBLIC_HOST": "cantestwisdom.abrdns.com",
     }
     TARGET.write_text(
         "\n".join(f"{key}={value}" for key, value in values.items()) + "\n",
@@ -31,4 +32,3 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
-

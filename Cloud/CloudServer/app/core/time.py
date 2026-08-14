@@ -13,7 +13,9 @@ def utc_now() -> datetime:
 
 def ensure_utc(value: datetime) -> datetime:
     """MySQL DATETIME 读取后可能不带 tzinfo，在比较前恢复 UTC 语义。"""
-    return value if value.tzinfo is not None else value.replace(tzinfo=UTC)
+    if value.tzinfo is None:
+        return value.replace(tzinfo=UTC)
+    return value.astimezone(UTC)
 
 
 def to_beijing(value: datetime) -> datetime:

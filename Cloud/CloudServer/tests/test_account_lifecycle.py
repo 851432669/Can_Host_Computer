@@ -35,13 +35,17 @@ class AccountLifecycleTests(unittest.TestCase):
         self.active = self._device_user(3, "Alpha_User", "ACTIVE")
         self.disabled = self._device_user(4, "Beta_User", "DISABLED")
         self.deleted = self._device_user(5, "Old_User", "DELETED")
+        self.rejected = self._device_user(6, "Rejected_User", "REJECTED")
+        self.pending = self._device_user(7, "Pending_User", "PENDING_REVIEW")
         self.deleted.deleted_at = datetime.now(timezone.utc)
         self.deleted.deleted_by_user_id = 1
         self.db.add_all([
             self.super_admin, self.web_admin, self.active,
-            self.disabled, self.deleted,
+            self.disabled, self.deleted, self.rejected, self.pending,
         ])
-        for index, user in enumerate((self.active, self.disabled, self.deleted), 1):
+        for index, user in enumerate(
+            (self.active, self.disabled, self.deleted, self.rejected, self.pending), 1
+        ):
             self.db.add(RegistrationApplication(
                 id=index, public_id=f"registration-{index}", user_id=user.id,
                 machine_id=f"machine-{index}", machine_name="PC",
@@ -76,6 +80,17 @@ class AccountLifecycleTests(unittest.TestCase):
         )
         self.assertEqual(deleted_total, 1)
         self.assertEqual(deleted[0].username, "Old_User")
+
+    def test_pending_and_rejected_applications_are_not_accounts(self) -> None:
+        """申请数据继续保留，但账号管理列表只展示可管理的正式账号。"""
+        items, total = UserRepository(self.db).search_registered(
+            username=None, status=None, include_deleted=False,
+            offset=0, limit=20,
+        )
+        self.assertEqual(total, 2)
+        self.assertEqual(
+            {item.username for item in items}, {"Alpha_User", "Beta_User"}
+        )
 
     def test_only_super_admin_can_soft_delete(self) -> None:
         service = AccountAdminService(self.db)

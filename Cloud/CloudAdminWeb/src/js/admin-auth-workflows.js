@@ -69,7 +69,8 @@ export function bindAdminAuthWorkflows(store = new AdminWorkflowStore()) {
     try {
       const result = await webAdminRegistrationStatus(claim.application_id, claim.claim_token);
       registerMessage.textContent = statusMessage(result);
-      if (["APPROVED", "REJECTED"].includes(result.status)) store.clear("registration");
+      // 被拒绝的申请保留查询凭证，用户可以再次查看管理员填写的拒绝原因。
+      if (result.status === "APPROVED") store.clear("registration");
     } catch (error) { registerMessage.textContent = error.message; }
   });
 
@@ -92,7 +93,7 @@ export function bindAdminAuthWorkflows(store = new AdminWorkflowStore()) {
       const result = await webAdminPasswordResetStatus(claim.application_id, claim.claim_token);
       resetMessage.textContent = statusMessage(result);
       document.querySelector("#reset-complete-fields").classList.toggle("hidden", result.status !== "APPROVED");
-      if (result.status === "REJECTED") store.clear("password-reset");
+      // 拒绝后不清除凭证，避免拒绝原因只显示一次便无法再次查询。
     } catch (error) { resetMessage.textContent = error.message; }
   });
 

@@ -308,6 +308,7 @@ imported by:
 <span class="moduletype">MissingModule</span>  <div class="import">
 imported by:
     <a href="#_colorize">_colorize</a>
+ &#8226;   <a href="#app.cloud_auth.presence">app.cloud_auth.presence</a>
  &#8226;   <a href="#app.gui.pages.connection_page">app.gui.pages.connection_page</a>
  &#8226;   <a href="#app.gui.pages.flash_page">app.gui.pages.flash_page</a>
  &#8226;   <a href="#app.gui.pages.user_page">app.gui.pages.user_page</a>
@@ -508,8 +509,12 @@ imported by:
  &#8226;   <a href="#app.canbus.hardware">app.canbus.hardware</a>
  &#8226;   <a href="#app.canbus.transport">app.canbus.transport</a>
  &#8226;   <a href="#app.canbus.zlg_zcan">app.canbus.zlg_zcan</a>
+ &#8226;   <a href="#app.cloud_auth.connectivity">app.cloud_auth.connectivity</a>
  &#8226;   <a href="#app.cloud_auth.crypto">app.cloud_auth.crypto</a>
  &#8226;   <a href="#app.cloud_auth.presence">app.cloud_auth.presence</a>
+ &#8226;   <a href="#app.cloud_auth.remembered_account">app.cloud_auth.remembered_account</a>
+ &#8226;   <a href="#app.cloud_auth.server_config">app.cloud_auth.server_config</a>
+ &#8226;   <a href="#app.cloud_auth.status_text">app.cloud_auth.status_text</a>
  &#8226;   <a href="#app.firmware_tools.codec">app.firmware_tools.codec</a>
  &#8226;   <a href="#app.gui.animated_background">app.gui.animated_background</a>
  &#8226;   <a href="#app.gui.cloud_login_window">app.gui.cloud_login_window</a>
@@ -2106,6 +2111,7 @@ imports:
   <div class="import">
 imported by:
     <a href="#app.cloud_auth.api_client">app.cloud_auth.api_client</a>
+ &#8226;   <a href="#app.cloud_auth.connectivity">app.cloud_auth.connectivity</a>
  &#8226;   <a href="#app.cloud_auth.crypto">app.cloud_auth.crypto</a>
  &#8226;   <a href="#app.cloud_auth.display">app.cloud_auth.display</a>
  &#8226;   <a href="#app.cloud_auth.license_service">app.cloud_auth.license_service</a>
@@ -2115,7 +2121,10 @@ imported by:
  &#8226;   <a href="#app.cloud_auth.offline_password">app.cloud_auth.offline_password</a>
  &#8226;   <a href="#app.cloud_auth.paths">app.cloud_auth.paths</a>
  &#8226;   <a href="#app.cloud_auth.presence">app.cloud_auth.presence</a>
+ &#8226;   <a href="#app.cloud_auth.remembered_account">app.cloud_auth.remembered_account</a>
+ &#8226;   <a href="#app.cloud_auth.server_config">app.cloud_auth.server_config</a>
  &#8226;   <a href="#app.cloud_auth.service">app.cloud_auth.service</a>
+ &#8226;   <a href="#app.cloud_auth.status_text">app.cloud_auth.status_text</a>
 
   </div>
 
@@ -2127,6 +2136,8 @@ imported by:
 <span class="moduletype">SourceModule</span>  <div class="import">
 imports:
     <a href="#app.cloud_auth">app.cloud_auth</a>
+ &#8226;   <a href="#app.cloud_auth.connectivity">app.cloud_auth.connectivity</a>
+ &#8226;   <a href="#app.cloud_auth.server_config">app.cloud_auth.server_config</a>
  &#8226;   <a href="#base64">base64</a>
  &#8226;   <a href="#json">json</a>
  &#8226;   <a href="#urllib.error">urllib.error</a>
@@ -2137,6 +2148,24 @@ imports:
 imported by:
     <a href="#app.cloud_auth.service">app.cloud_auth.service</a>
  &#8226;   <a href="#app.sync.qt_worker">app.sync.qt_worker</a>
+
+  </div>
+
+</div>
+
+<div class="node">
+  <a name="app.cloud_auth.connectivity"></a>
+  <a target="code" href="///D:/Work/July/7.22/Can/Cloud/CanPython_Cloud/app/cloud_auth/connectivity.py" type="text/plain"><tt>app.cloud_auth.connectivity</tt></a>
+<span class="moduletype">SourceModule</span>  <div class="import">
+imports:
+    <a href="#__future__">__future__</a>
+ &#8226;   <a href="#app.cloud_auth">app.cloud_auth</a>
+ &#8226;   <a href="#socket">socket</a>
+
+  </div>
+  <div class="import">
+imported by:
+    <a href="#app.cloud_auth.api_client">app.cloud_auth.api_client</a>
 
   </div>
 
@@ -2314,6 +2343,7 @@ imports:
 imported by:
     <a href="#app.cloud_auth.license_store">app.cloud_auth.license_store</a>
  &#8226;   <a href="#app.cloud_auth.machine_keys">app.cloud_auth.machine_keys</a>
+ &#8226;   <a href="#app.cloud_auth.remembered_account">app.cloud_auth.remembered_account</a>
  &#8226;   <a href="#app.gui.cloud_login_window">app.gui.cloud_login_window</a>
 
   </div>
@@ -2325,7 +2355,8 @@ imported by:
   <a target="code" href="///D:/Work/July/7.22/Can/Cloud/CanPython_Cloud/app/cloud_auth/presence.py" type="text/plain"><tt>app.cloud_auth.presence</tt></a>
 <span class="moduletype">SourceModule</span>  <div class="import">
 imports:
-    <a href="#__future__">__future__</a>
+    <a href="#'collections.abc'">'collections.abc'</a>
+ &#8226;   <a href="#__future__">__future__</a>
  &#8226;   <a href="#app.cloud_auth">app.cloud_auth</a>
  &#8226;   <a href="#app.cloud_auth.models">app.cloud_auth.models</a>
  &#8226;   <a href="#app.cloud_auth.service">app.cloud_auth.service</a>
@@ -2341,6 +2372,46 @@ imported by:
 </div>
 
 <div class="node">
+  <a name="app.cloud_auth.remembered_account"></a>
+  <a target="code" href="///D:/Work/July/7.22/Can/Cloud/CanPython_Cloud/app/cloud_auth/remembered_account.py" type="text/plain"><tt>app.cloud_auth.remembered_account</tt></a>
+<span class="moduletype">SourceModule</span>  <div class="import">
+imports:
+    <a href="#__future__">__future__</a>
+ &#8226;   <a href="#app.cloud_auth">app.cloud_auth</a>
+ &#8226;   <a href="#app.cloud_auth.paths">app.cloud_auth.paths</a>
+ &#8226;   <a href="#json">json</a>
+ &#8226;   <a href="#pathlib">pathlib</a>
+
+  </div>
+  <div class="import">
+imported by:
+    <a href="#app.gui.cloud_login_window">app.gui.cloud_login_window</a>
+
+  </div>
+
+</div>
+
+<div class="node">
+  <a name="app.cloud_auth.server_config"></a>
+  <a target="code" href="///D:/Work/July/7.22/Can/Cloud/CanPython_Cloud/app/cloud_auth/server_config.py" type="text/plain"><tt>app.cloud_auth.server_config</tt></a>
+<span class="moduletype">SourceModule</span>  <div class="import">
+imports:
+    <a href="#__future__">__future__</a>
+ &#8226;   <a href="#app.cloud_auth">app.cloud_auth</a>
+ &#8226;   <a href="#os">os</a>
+
+  </div>
+  <div class="import">
+imported by:
+    <a href="#app.cloud_auth.api_client">app.cloud_auth.api_client</a>
+ &#8226;   <a href="#app.cloud_auth.service">app.cloud_auth.service</a>
+ &#8226;   <a href="#app.gui.main_window">app.gui.main_window</a>
+
+  </div>
+
+</div>
+
+<div class="node">
   <a name="app.cloud_auth.service"></a>
   <a target="code" href="///D:/Work/July/7.22/Can/Cloud/CanPython_Cloud/app/cloud_auth/service.py" type="text/plain"><tt>app.cloud_auth.service</tt></a>
 <span class="moduletype">SourceModule</span>  <div class="import">
@@ -2349,6 +2420,7 @@ imports:
  &#8226;   <a href="#app.cloud_auth.api_client">app.cloud_auth.api_client</a>
  &#8226;   <a href="#app.cloud_auth.license_service">app.cloud_auth.license_service</a>
  &#8226;   <a href="#app.cloud_auth.models">app.cloud_auth.models</a>
+ &#8226;   <a href="#app.cloud_auth.server_config">app.cloud_auth.server_config</a>
  &#8226;   <a href="#base64">base64</a>
  &#8226;   <a href="#pathlib">pathlib</a>
  &#8226;   <a href="#platform">platform</a>
@@ -2359,6 +2431,23 @@ imported by:
     <a href="#app.cloud_auth.presence">app.cloud_auth.presence</a>
  &#8226;   <a href="#app.gui.cloud_login_window">app.gui.cloud_login_window</a>
  &#8226;   <a href="#app.gui.main_window">app.gui.main_window</a>
+
+  </div>
+
+</div>
+
+<div class="node">
+  <a name="app.cloud_auth.status_text"></a>
+  <a target="code" href="///D:/Work/July/7.22/Can/Cloud/CanPython_Cloud/app/cloud_auth/status_text.py" type="text/plain"><tt>app.cloud_auth.status_text</tt></a>
+<span class="moduletype">SourceModule</span>  <div class="import">
+imports:
+    <a href="#__future__">__future__</a>
+ &#8226;   <a href="#app.cloud_auth">app.cloud_auth</a>
+
+  </div>
+  <div class="import">
+imported by:
+    <a href="#app.gui.cloud_login_window">app.gui.cloud_login_window</a>
 
   </div>
 
@@ -2541,7 +2630,9 @@ imports:
  &#8226;   <a href="#app.cloud_auth.display">app.cloud_auth.display</a>
  &#8226;   <a href="#app.cloud_auth.models">app.cloud_auth.models</a>
  &#8226;   <a href="#app.cloud_auth.paths">app.cloud_auth.paths</a>
+ &#8226;   <a href="#app.cloud_auth.remembered_account">app.cloud_auth.remembered_account</a>
  &#8226;   <a href="#app.cloud_auth.service">app.cloud_auth.service</a>
+ &#8226;   <a href="#app.cloud_auth.status_text">app.cloud_auth.status_text</a>
  &#8226;   <a href="#app.gui">app.gui</a>
  &#8226;   <a href="#app.gui.animated_background">app.gui.animated_background</a>
  &#8226;   <a href="#app.gui.dialogs">app.gui.dialogs</a>
@@ -2606,6 +2697,7 @@ imports:
  &#8226;   <a href="#__future__">__future__</a>
  &#8226;   <a href="#app.auth">app.auth</a>
  &#8226;   <a href="#app.cloud_auth.presence">app.cloud_auth.presence</a>
+ &#8226;   <a href="#app.cloud_auth.server_config">app.cloud_auth.server_config</a>
  &#8226;   <a href="#app.cloud_auth.service">app.cloud_auth.service</a>
  &#8226;   <a href="#app.gui">app.gui</a>
  &#8226;   <a href="#app.gui.cloud_login_window">app.gui.cloud_login_window</a>
@@ -11626,6 +11718,7 @@ imported by:
  &#8226;   <a href="#app.cloud_auth.api_client">app.cloud_auth.api_client</a>
  &#8226;   <a href="#app.cloud_auth.crypto">app.cloud_auth.crypto</a>
  &#8226;   <a href="#app.cloud_auth.license_store">app.cloud_auth.license_store</a>
+ &#8226;   <a href="#app.cloud_auth.remembered_account">app.cloud_auth.remembered_account</a>
  &#8226;   <a href="#app.storage.audit">app.storage.audit</a>
  &#8226;   <a href="#app.sync.outbox">app.sync.outbox</a>
  &#8226;   <a href="#can.util">can.util</a>
@@ -12937,6 +13030,7 @@ imported by:
  &#8226;   <a href="#app.canbus.zlg_zcan">app.canbus.zlg_zcan</a>
  &#8226;   <a href="#app.cloud_auth.crypto">app.cloud_auth.crypto</a>
  &#8226;   <a href="#app.cloud_auth.paths">app.cloud_auth.paths</a>
+ &#8226;   <a href="#app.cloud_auth.server_config">app.cloud_auth.server_config</a>
  &#8226;   <a href="#app.gui.main_window">app.gui.main_window</a>
  &#8226;   <a href="#app.storage.audit">app.storage.audit</a>
  &#8226;   <a href="#app.sync.outbox">app.sync.outbox</a>
@@ -13140,6 +13234,7 @@ imported by:
  &#8226;   <a href="#app.cloud_auth.license_store">app.cloud_auth.license_store</a>
  &#8226;   <a href="#app.cloud_auth.machine_keys">app.cloud_auth.machine_keys</a>
  &#8226;   <a href="#app.cloud_auth.paths">app.cloud_auth.paths</a>
+ &#8226;   <a href="#app.cloud_auth.remembered_account">app.cloud_auth.remembered_account</a>
  &#8226;   <a href="#app.cloud_auth.service">app.cloud_auth.service</a>
  &#8226;   <a href="#app.domain.protocol">app.domain.protocol</a>
  &#8226;   <a href="#app.firmware_tools.codec">app.firmware_tools.codec</a>
@@ -13953,6 +14048,7 @@ imports:
   <div class="import">
 imported by:
     <a href="#_ssl">_ssl</a>
+ &#8226;   <a href="#app.cloud_auth.connectivity">app.cloud_auth.connectivity</a>
  &#8226;   <a href="#asyncio.base_events">asyncio.base_events</a>
  &#8226;   <a href="#asyncio.events">asyncio.events</a>
  &#8226;   <a href="#asyncio.proactor_events">asyncio.proactor_events</a>

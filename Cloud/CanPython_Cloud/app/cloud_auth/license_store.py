@@ -64,3 +64,7 @@ class CloudLicenseStore:
         if not self.license_path.exists():
             raise ValueError("本机尚未安装离线许可证")
         return self.license_path.read_bytes()
+
+    def remove_license(self) -> None:
+        """云端确认中止授权后删除本机许可证，阻止后续离线登录。"""
+        self.license_path.unlink(missing_ok=True)

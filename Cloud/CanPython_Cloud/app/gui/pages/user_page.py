@@ -43,17 +43,13 @@ class UserPage(QWidget):
         title = QLabel("当前用户")
         title.setObjectName("pageTitle")
         title.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        account = QLabel(session.username)
-        account.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        account.setStyleSheet("font-size: 23px; font-weight: 600;")
-        role = "管理员" if session.role == "ADMIN" else "普通用户"
-        details = QLabel(
-            f"姓名：{session.display_name or '未填写'}\n"
-            f"账号类型：{role}\n"
-            f"授权到期：{display_time(session.authorization_end_utc)}"
-        )
-        details.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        details.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        self.account = QLabel(session.username)
+        self.account.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.account.setStyleSheet("font-size: 23px; font-weight: 600;")
+        self.details = QLabel()
+        self.details.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.details.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        self.update_session(session)
         feedback = QPushButton("问题反馈")
         feedback.clicked.connect(
             lambda: QMessageBox.information(
@@ -64,10 +60,20 @@ class UserPage(QWidget):
         logout_button.setObjectName("dangerButton")
         logout_button.clicked.connect(logout)
         layout.addWidget(title)
-        layout.addWidget(account)
-        layout.addWidget(details)
+        layout.addWidget(self.account)
+        layout.addWidget(self.details)
         layout.addSpacing(10)
         layout.addWidget(feedback)
         layout.addWidget(logout_button)
         outer.addWidget(card, alignment=Qt.AlignmentFlag.AlignCenter)
         outer.addStretch(1)
+
+    def update_session(self, session: AuthSession) -> None:
+        """心跳收到云端最新授权后，原地刷新用户中心，不重新创建窗口。"""
+        role = "管理员" if session.role == "ADMIN" else "普通用户"
+        self.account.setText(session.username)
+        self.details.setText(
+            f"姓名：{session.display_name or '未填写'}\n"
+            f"账号类型：{role}\n"
+            f"授权到期：{display_time(session.authorization_end_utc)}"
+        )

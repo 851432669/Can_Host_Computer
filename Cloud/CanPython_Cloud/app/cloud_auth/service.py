@@ -4,14 +4,23 @@ import base64
 import platform
 from pathlib import Path
 
-from .api_client import CloudAccountApi
+from .api_client import CloudAccountApi, CloudServerError, CloudServerOfflineError
 from .license_service import CloudLicenseService
 from .models import CloudAuthSession, PendingRegistration
+from .server_config import cloud_server_url
+
+
+class RegistrationRejectedError(ValueError):
+    """注册被管理员拒绝；GUI据此清理旧提示并引导用户重新注册。"""
+
+
+class CloudAuthorizationLostError(ValueError):
+    """云端确认账号过期、中止或登录会话不可恢复。"""
 
 
 class CloudAuthenticationService:
-    def __init__(self, server_url: str = "http://127.0.0.1:8080", data_dir: Path | None = None):
-        self.api = CloudAccountApi(server_url)
+    def __init__(self, server_url: str | None = None, data_dir: Path | None = None):
+        self.api = CloudAccountApi(server_url or cloud_server_url())
         self.licenses = CloudLicenseService(data_dir)
 
     @property
@@ -38,12 +47,15 @@ class CloudAuthenticationService:
     def check_and_claim(self) -> dict:
         pending = self.licenses.store.pending()
         if not pending:
-            raise ValueError("本机没有等待领取的注册申请")
+            raise ValueError("请先注册账号")
         status = self.api.registration_status(
             pending.application_id, pending.claim_token, pending.machine_id
         )
         if status["status"] == "REJECTED":
-            raise ValueError(f"注册申请未通过：{status.get('rejection_reason') or '管理员未填写原因'}")
+            self.licenses.store.clear_pending()
+            raise RegistrationRejectedError(
+                f"注册申请未通过：{status.get('rejection_reason') or '管理员未填写原因'}"
+            )
         if not status.get("license_ready"):
             return status
         blob, result = self.api.claim_license(
@@ -59,11 +71,16 @@ class CloudAuthenticationService:
     def online_login(self, username: str, password: str) -> CloudAuthSession:
         if not username.strip() or not password:
             raise ValueError("请检查账号和密码是否输入正确")
-        result = self.api.login(username, password, self.machine_id)
+        try:
+            result = self.api.login(username, password, self.machine_id)
+        except CloudServerError as exc:
+            if exc.code in {"AUTHORIZATION_EXPIRED", "USER_NOT_ACTIVE"}:
+                self.licenses.store.remove_license()
+            raise
         user = result["user"]
         # 管理员调整授权后，下一次成功在线登录自动安装新版许可证。
         if result.get("license_base64"):
-            self.licenses.install(
+            self.licenses.install_if_changed(
                 base64.b64decode(result["license_base64"], validate=True)
             )
         return CloudAuthSession(
@@ -72,6 +89,7 @@ class CloudAuthenticationService:
             machine_id=self.machine_id,
             authorization_end_utc=str(user.get("authorization_expires_at") or ""),
             login_mode="ONLINE", access_token=result["access_token"],
+            refresh_token=result.get("refresh_token"),
             server_url=self.api.server_url,
         )
 
@@ -80,10 +98,53 @@ class CloudAuthenticationService:
     ) -> CloudAuthSession:
         return self.licenses.offline_login(username, password, path)
 
-    def heartbeat(self, session: CloudAuthSession) -> None:
-        """在线会话定时续报；离线会话不访问服务器。"""
-        if session.login_mode == "ONLINE" and session.access_token:
-            self.api.heartbeat(session.access_token)
+    def heartbeat(self, session: CloudAuthSession) -> CloudAuthSession:
+        """续报在线状态，并同步授权期限、角色和服务器签发的最新许可证。"""
+        if session.login_mode != "ONLINE" or not session.access_token:
+            return session
+        try:
+            result = self.api.heartbeat(session.access_token)
+        except CloudServerError as exc:
+            if exc.code in {"AUTHORIZATION_EXPIRED", "USER_NOT_ACTIVE"}:
+                self._invalidate_local_authorization(str(exc))
+            if exc.status != 401 or not session.refresh_token:
+                raise
+            try:
+                refreshed = self.api.refresh(session.refresh_token)
+            except CloudServerError as refresh_error:
+                if isinstance(refresh_error, CloudServerOfflineError):
+                    raise
+                if refresh_error.status not in {401, 403}:
+                    raise
+                message = (
+                    "账号授权到期"
+                    if refresh_error.code == "AUTHORIZATION_EXPIRED"
+                    else "账号授权已中止"
+                )
+                self._invalidate_local_authorization(message)
+            session.access_token = refreshed["access_token"]
+            session.refresh_token = refreshed["refresh_token"]
+            result = self.api.heartbeat(session.access_token)
+        self._apply_server_snapshot(session, result)
+        return session
+
+    def _invalidate_local_authorization(self, message: str) -> None:
+        self.licenses.store.remove_license()
+        raise CloudAuthorizationLostError(message)
+
+    def _apply_server_snapshot(self, session: CloudAuthSession, result: dict) -> None:
+        """把心跳快照更新到内存会话和本机许可证。"""
+        user = result.get("user") or {}
+        if user:
+            session.display_name = str(user.get("display_name") or "")
+            session.role = "ADMIN" if user.get("role") == "DEVICE_ADMIN" else "USER"
+            session.authorization_end_utc = str(
+                user.get("authorization_expires_at") or ""
+            )
+        if result.get("license_base64"):
+            self.licenses.install_if_changed(
+                base64.b64decode(result["license_base64"], validate=True)
+            )
 
     def logout(self, session: CloudAuthSession) -> None:
         """主动退出时立即通知服务器，使管理网页尽快显示OFFLINE。"""

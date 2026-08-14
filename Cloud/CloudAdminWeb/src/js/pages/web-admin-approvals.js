@@ -4,6 +4,8 @@ import {
   webAdminPasswordResetApplications, webAdminRegistrationApplications,
 } from "../api.js";
 import { beijingTime, text } from "../format.js";
+import { showMessageDialog } from "../message-dialog.js";
+import { runReviewAction } from "../review-action.js";
 
 function decisionPayload(decision) {
   if (decision === "APPROVE") return { decision };
@@ -22,8 +24,14 @@ function renderApplications(body, items, emptyText, decide, reload) {
     button.addEventListener("click", async () => {
       const payload = decisionPayload(button.dataset.decision);
       if (!payload) return;
-      await decide(button.dataset.id, payload);
-      await reload();
+      const decisionText = payload.decision === "APPROVE" ? "批准" : "拒绝";
+      await runReviewAction({
+        button,
+        decide: () => decide(button.dataset.id, payload),
+        reload,
+        notify: showMessageDialog,
+        successMessage: `网页管理员申请已${decisionText}。`,
+      });
     });
   });
 }

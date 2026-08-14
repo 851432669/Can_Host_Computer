@@ -150,6 +150,15 @@ class AuthService:
         user = self.db.get(User, login_session.user_id)
         if not user or not account_can_login(user.status, user.deleted_at):
             raise BusinessError("账号当前不可登录", code="USER_NOT_ACTIVE", status_code=403)
+        if (
+            user.authorization_expires_at
+            and ensure_utc(user.authorization_expires_at) <= now
+        ):
+            login_session.revoked_at = now
+            self.db.commit()
+            raise BusinessError(
+                "账号授权到期", code="AUTHORIZATION_EXPIRED", status_code=403
+            )
 
         # 刷新令牌轮换：旧令牌立即失效，降低泄漏后的重放风险。
         new_raw, new_hash = create_refresh_token()
@@ -161,4 +170,40 @@ class AuthService:
             refresh_token=new_raw,
             expires_at=access_expires,
             user=UserView.model_validate(user),
+        )
+
+    def heartbeat(self, login_session):
+        """刷新在线状态，并返回账号最新授权期限及当前有效许可证。"""
+        from app.schemas.auth import HeartbeatResponse
+
+        now = utc_now()
+        user = self.db.get(User, login_session.user_id)
+        if not user or not account_can_login(user.status, user.deleted_at):
+            login_session.revoked_at = now
+            self.db.commit()
+            raise BusinessError(
+                "账号当前不可登录", code="USER_NOT_ACTIVE", status_code=403
+            )
+        if (
+            user.authorization_expires_at
+            and ensure_utc(user.authorization_expires_at) <= now
+        ):
+            login_session.revoked_at = now
+            self.db.commit()
+            raise BusinessError(
+                "账号授权到期", code="AUTHORIZATION_EXPIRED", status_code=403
+            )
+        login_session.last_seen_at = now
+        license_blob = None
+        if login_session.machine_public_id:
+            license_record = self.registrations.active_license(
+                user.id, login_session.machine_public_id
+            )
+            if license_record:
+                license_blob = base64.b64encode(
+                    license_record.encrypted_blob
+                ).decode("ascii")
+        self.db.commit()
+        return HeartbeatResponse(
+            user=UserView.model_validate(user), license_base64=license_blob
         )

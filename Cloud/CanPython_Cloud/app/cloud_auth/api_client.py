@@ -5,14 +5,24 @@ import json
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
+from .connectivity import internet_is_available
+from .server_config import cloud_server_url
+
 
 class CloudServerError(RuntimeError):
-    pass
+    def __init__(self, message: str, *, status: int | None = None, code: str = ""):
+        super().__init__(message)
+        self.status = status
+        self.code = code
+
+
+class CloudServerOfflineError(CloudServerError):
+    """服务器无法建立连接，或网关/服务端暂时不可用。"""
 
 
 class CloudAccountApi:
-    def __init__(self, server_url: str = "http://127.0.0.1:8080"):
-        self.server_url = server_url.rstrip("/")
+    def __init__(self, server_url: str | None = None):
+        self.server_url = (server_url or cloud_server_url()).rstrip("/")
 
     def _request(
         self, path: str, payload: dict, access_token: str | None = None,
@@ -32,18 +42,25 @@ class CloudAccountApi:
                 body = response.read()
                 return json.loads(body.decode("utf-8")) if body else {}
         except HTTPError as exc:
+            # 5xx 表示云端服务或反向代理不可用，不应误报为账号、密码错误。
+            if 500 <= exc.code <= 599:
+                raise CloudServerOfflineError("服务器下线") from exc
             body = exc.read().decode("utf-8", errors="replace")
+            code = ""
             try:
                 data = json.loads(body)
+                code = str(data.get("code") or "")
                 body = data.get("message") or data.get("detail") or body
                 # FastAPI参数校验错误是列表，不把内部结构直接展示给普通用户。
                 if isinstance(body, list):
                     body = "输入内容不完整或格式不正确"
             except json.JSONDecodeError:
                 pass
-            raise CloudServerError(str(body)) from exc
-        except URLError as exc:
-            raise CloudServerError("服务器断开连接，请检查网络或CloudServer状态") from exc
+            raise CloudServerError(str(body), status=exc.code, code=code) from exc
+        except (URLError, TimeoutError, OSError) as exc:
+            # API连接失败后再判断公网是否可用，从而区分用户断网和服务端下线。
+            message = "服务器下线" if internet_is_available() else "请检查网络"
+            raise CloudServerOfflineError(message) from exc
 
     def register(self, payload: dict) -> dict:
         return self._request("/registration/apply", payload)
@@ -67,10 +84,18 @@ class CloudAccountApi:
                 "/auth/login",
                 {"username": username, "password": password, "machine_public_id": machine_id},
             )
+        except CloudServerOfflineError:
+            raise
         except CloudServerError as exc:
             # 登录接口不向用户暴露认证细节，也避免泄露账号是否存在。
-            if "服务器断开连接" in str(exc):
-                raise
+            if exc.code == "AUTHORIZATION_EXPIRED":
+                raise CloudServerError(
+                    "账号授权到期", status=exc.status, code=exc.code
+                ) from exc
+            if exc.code == "USER_NOT_ACTIVE":
+                raise CloudServerError(
+                    "账号当前不可登录", status=exc.status, code=exc.code
+                ) from exc
             raise CloudServerError("请检查账号和密码是否输入正确") from exc
 
     def upload_flash_record(self, payload: dict, access_token: str) -> dict:
@@ -103,8 +128,11 @@ class CloudAccountApi:
              "new_password": new_password},
         )
 
-    def heartbeat(self, access_token: str) -> None:
-        self._request("/auth/heartbeat", {}, access_token)
+    def heartbeat(self, access_token: str) -> dict:
+        return self._request("/auth/heartbeat", {}, access_token)
+
+    def refresh(self, refresh_token: str) -> dict:
+        return self._request("/auth/refresh", {"refresh_token": refresh_token})
 
     def logout(self, access_token: str) -> None:
         self._request("/auth/logout", {}, access_token)

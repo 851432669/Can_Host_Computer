@@ -15,7 +15,9 @@ from PyQt6.QtWidgets import (
 from ..cloud_auth.display import beijing_text
 from ..cloud_auth.models import CloudAuthSession
 from ..cloud_auth.paths import runtime_root
-from ..cloud_auth.service import CloudAuthenticationService
+from ..cloud_auth.service import CloudAuthenticationService, RegistrationRejectedError
+from ..cloud_auth.status_text import review_status_text
+from ..cloud_auth.remembered_account import RememberedAccountStore
 from .dialogs import show_notice
 from .animated_background import AnimatedGradientWidget
 
@@ -44,6 +46,10 @@ class CloudLoginWindow(QMainWindow):
         self.setFixedSize(410, 590)
         self.pages = QStackedWidget()
         self.setCentralWidget(self._shell(icon_path))
+        self._remembered_account = RememberedAccountStore()
+        self.username.setText(self._remembered_account.load())
+        # 密码始终保持空白，避免本地配置泄露认证凭据。
+        self.password.clear()
         self._style()
 
     def _shell(self, icon_path: Path) -> QWidget:
@@ -249,7 +255,7 @@ class CloudLoginWindow(QMainWindow):
     def query_password_reset(self) -> None:
         try:
             result = self.service.password_reset_status()
-            message = f"当前审核状态：{result['status']}"
+            message = f"当前审核状态：{review_status_text(result['status'])}"
             if result.get("rejection_reason"):
                 message += f"\n原因：{result['rejection_reason']}"
             self.reset_status.setText(message)
@@ -307,21 +313,26 @@ class CloudLoginWindow(QMainWindow):
                     file_path=installed,
                 )
             else:
-                self.registration_status.setText(f"当前审核状态：{result['status']}")
+                self.registration_status.setText(
+                    f"当前审核状态：{review_status_text(result['status'])}"
+                )
+        except RegistrationRejectedError as exc:
+            self.registration_status.setText("注册失败，请重新注册")
+            show_notice(self, "注册申请未通过", str(exc), level="warning")
         except Exception as exc:
             show_notice(self, "许可证领取", str(exc), level="warning")
 
     def online_login(self) -> None:
         try:
             username, password = self._credentials()
-            self.authenticated(self.service.online_login(username, password))
+            self._complete_login(self.service.online_login(username, password))
         except Exception as exc:
             show_notice(self, "在线登录失败", str(exc), level="warning")
 
     def offline_login(self) -> None:
         try:
             username, password = self._credentials()
-            self.authenticated(self.service.offline_login(username, password))
+            self._complete_login(self.service.offline_login(username, password))
         except Exception as exc:
             show_notice(self, "离线登录失败", str(exc), level="warning")
 
@@ -341,9 +352,14 @@ class CloudLoginWindow(QMainWindow):
                 self, "许可证已导入", f"许可证已保存至：\n{installed}",
                 file_path=installed,
             )
-            self.authenticated(session)
+            self._complete_login(session)
         except Exception as exc:
             show_notice(self, "许可证无效", str(exc), level="warning")
+
+    def _complete_login(self, session: CloudAuthSession) -> None:
+        """成功认证后只记住账号，并进入主界面。"""
+        self._remembered_account.save(session.username)
+        self.authenticated(session)
 
     def _style(self) -> None:
         self.setStyleSheet("""

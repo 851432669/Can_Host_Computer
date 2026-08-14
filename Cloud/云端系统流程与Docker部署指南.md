@@ -609,3 +609,8 @@ docker compose ps
 
 下一阶段按独立模块增加电脑绑定、授权延期、改密申请、STM32 设备、固件版本和
 CanPython_Cloud SQLite Outbox 同步，不修改已冻结的 Local 工程。
+# 阿里云 ECS 部署
+
+当前无域名阶段采用 SSH 隧道部署，完整的本地数据库、授权、许可证签名私钥和烧录记录迁移步骤见：
+
+`deploy/README.md`

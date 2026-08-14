@@ -41,6 +41,8 @@ class CloudFlashSnapshotTests(unittest.TestCase):
             self.assertEqual(payload["app_version_after"], "1.3.0")
             self.assertEqual(payload["status"], "SUCCEEDED")
             self.assertEqual(payload["duration_seconds"], 2.5)
+            self.assertTrue(payload["started_at"].endswith("Z"))
+            self.assertTrue(payload["completed_at"].endswith("Z"))
             store.close()
 
 

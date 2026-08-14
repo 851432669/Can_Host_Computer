@@ -68,5 +68,5 @@ def decrypt_license(blob: bytes, private_key: X25519PrivateKey,
     if now < start:
         raise ValueError("许可证尚未生效")
     if now > end:
-        raise ValueError("许可证已经过期")
+        raise ValueError("账号授权到期")
     return payload

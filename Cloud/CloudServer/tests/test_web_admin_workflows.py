@@ -87,6 +87,26 @@ class WebAdminWorkflowTests(unittest.TestCase):
         self.assertEqual(user.role, "WEB_ADMIN")
         self.assertEqual(user.status, "ACTIVE")
 
+    def test_rejected_web_admin_can_reapply(self) -> None:
+        service = self._service()
+        first = service.apply_registration(WebAdminRegistrationApply(
+            username="retry_manager", display_name="第一次", password="old",
+        ))
+        service.decide_registration(
+            first.application_id,
+            WebAdminDecision(decision="REJECT", rejection_reason="资料不完整"),
+            self.super_admin,
+        )
+        second = service.apply_registration(WebAdminRegistrationApply(
+            username="retry_manager", display_name="第二次", password="new",
+        ))
+        self.assertEqual(second.application_id, first.application_id)
+        self.assertNotEqual(second.claim_token, first.claim_token)
+        self.assertEqual(second.status, "PENDING_REVIEW")
+        user = service.users.by_normalized_username("retry_manager")
+        self.assertEqual(user.status, "PENDING_REVIEW")
+        self.assertEqual(user.display_name, "第二次")
+
     def test_password_reset_requires_approval_and_claim_token_is_one_time(self) -> None:
         service = self._service()
         accepted = service.apply_password_reset(

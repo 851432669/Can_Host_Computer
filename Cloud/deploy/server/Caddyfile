@@ -1,0 +1,7 @@
+# 公网 HTTPS 入口。域名由 Compose 通过 PUBLIC_HOST 注入，后续更换域名无需改文件。
+{$PUBLIC_HOST} {
+    encode zstd gzip
+
+    # Caddy 负责 TLS，内部仍通过 Docker 网络访问现有 Nginx。
+    reverse_proxy admin-web:80
+}
