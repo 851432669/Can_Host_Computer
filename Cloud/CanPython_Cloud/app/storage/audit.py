@@ -30,6 +30,7 @@ STATUS_PATTERN = re.compile(r"状态码=0x([0-9A-Fa-f]{2})")
 
 
 def _now() -> tuple[int, str]:
+    """执行now内部辅助逻辑。"""
     current = datetime.now(BEIJING_TZ)
     return int(time.time() * 1000), current.isoformat(timespec="milliseconds")
 
@@ -61,6 +62,7 @@ def _cloud_utc_iso(value: str | None) -> str | None:
 
 
 def default_database_path() -> Path:
+    """返回本地审计数据库的默认保存路径。"""
     override = os.environ.get("CAN_UPGRADE_DATA_DIR")
     if override:
         return Path(override) / "upgrade_history.db"
@@ -103,6 +105,7 @@ class LocalAuditStore:
     """以一次CAN连接为会话，关联该连接期间的全部烧录记录。"""
 
     def __init__(self, path: Path | None = None):
+        """初始化 LocalAuditStore，保存依赖并建立默认状态。"""
         self.path = path or default_database_path()
         try:
             self.path.parent.mkdir(parents=True, exist_ok=True)
@@ -153,6 +156,7 @@ class LocalAuditStore:
             self._recover_interrupted_records()
 
     def _create_schema(self) -> None:
+        """创建或迁移本地审计数据库表结构。"""
         self.connection.executescript("""
         CREATE TABLE IF NOT EXISTS schema_versions (
             version INTEGER PRIMARY KEY,
@@ -241,6 +245,7 @@ class LocalAuditStore:
         self.connection.commit()
 
     def _recover_interrupted_records(self) -> None:
+        """将上次异常退出遗留的烧录记录标记为失败。"""
         epoch_ms, bjt = _now()
         self.connection.execute(
             """UPDATE upgrade_records SET result='INTERRUPTED',
@@ -260,6 +265,7 @@ class LocalAuditStore:
 
     def add_event(self, session_id: str | None, event_type: str,
                   details: dict[str, object] | None = None) -> None:
+        """向本地数据库追加一条操作事件。"""
         epoch_ms, bjt = _now()
         self.connection.execute(
             """INSERT INTO operation_events(
@@ -275,6 +281,7 @@ class LocalAuditStore:
                       bitrate: int, mode: str,
                       device_info: dict[str, object],
                       operator_username: str = "LOCAL") -> str:
+        """创建一次 CAN 连接会话记录。"""
         session_id = str(uuid.uuid4())
         epoch_ms, bjt = _now()
         self.connection.execute(
@@ -299,6 +306,7 @@ class LocalAuditStore:
         return session_id
 
     def finish_session(self, session_id: str, reason: str) -> None:
+        """记录 CAN 会话结束时间和结束原因。"""
         epoch_ms, bjt = _now()
         self.add_event(session_id, "CAN_DISCONNECTED", {"reason": reason})
         self.connection.execute(
@@ -311,6 +319,7 @@ class LocalAuditStore:
     def start_upgrade(self, session_id: str,
                       metadata: dict[str, object],
                       operator_username: str = "LOCAL") -> str:
+        """创建固件烧录记录并保存固件元数据。"""
         upgrade_id = str(uuid.uuid4())
         epoch_ms, bjt = _now()
         self.connection.execute(
@@ -395,6 +404,7 @@ class LocalAuditStore:
             return None
 
         def version_text(value: object) -> str | None:
+            """处理version text对应的业务流程。"""
             if value is None:
                 return None
             number = int(value)
@@ -537,4 +547,5 @@ class LocalAuditStore:
         return list(result["rows"])
 
     def close(self) -> None:
+        """释放当前对象持有的连接和运行资源。"""
         self.connection.close()

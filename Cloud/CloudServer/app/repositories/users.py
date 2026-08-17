@@ -10,22 +10,28 @@ from app.db.models.license import RegistrationApplication
 
 
 class UserRepository:
+    """封装 User 数据的数据库访问操作。"""
     def __init__(self, db: Session):
+        """初始化 UserRepository，保存依赖并建立默认状态。"""
         self.db = db
 
     def by_normalized_username(self, username: str) -> User | None:
+        """处理by normalized username对应的业务流程。"""
         return self.db.scalar(
             select(User).where(User.username_normalized == username)
         )
 
     def by_public_id(self, public_id: str) -> User | None:
+        """处理by public id对应的业务流程。"""
         return self.db.scalar(select(User).where(User.public_id == public_id))
 
     def list_all(self, *, offset: int, limit: int) -> list[User]:
+        """查询并返回list all相关数据或处理结果。"""
         statement = select(User).order_by(User.id.desc()).offset(offset).limit(limit)
         return list(self.db.scalars(statement))
 
     def count_all(self) -> int:
+        """处理count all对应的业务流程。"""
         return int(self.db.scalar(select(func.count(User.id))) or 0)
 
     def list_registered(self, *, offset: int, limit: int) -> list[User]:
@@ -39,6 +45,7 @@ class UserRepository:
         return list(self.db.scalars(statement))
 
     def count_registered(self) -> int:
+        """处理count registered对应的业务流程。"""
         statement = (
             select(func.count(User.id))
             .join(RegistrationApplication, RegistrationApplication.user_id == User.id)
@@ -75,6 +82,7 @@ class UserRepository:
         return items, int(count or 0)
 
     def add(self, user: User) -> User:
+        """创建或保存add相关数据或处理结果。"""
         self.db.add(user)
         self.db.flush()
         return user

@@ -8,6 +8,7 @@ BEIJING = timezone(timedelta(hours=8))
 
 
 def utc_now() -> datetime:
+    """返回带 UTC 时区信息的当前时间。"""
     return datetime.now(UTC)
 
 

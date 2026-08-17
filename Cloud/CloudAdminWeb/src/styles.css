@@ -3,6 +3,7 @@
 body { margin: 0; min-height: 100vh; }
 button, input, select { font: inherit; }
 button { cursor: pointer; border: 0; }
+/* 全局工具类与通用按钮：各业务页面复用相同的状态色和交互尺寸。 */
 .hidden { display: none !important; }
 .muted { color: #738097; }
 .error { min-height: 22px; color: #dc3545; }
@@ -12,6 +13,7 @@ button { cursor: pointer; border: 0; }
 .wide { width: 100%; margin-top: 14px; }
 .link-button { padding: 4px; color: #216fe5; background: transparent; }
 
+/* 管理员登录、注册和密码重置入口。 */
 .login-shell { min-height: 100vh; display: grid; place-items: center; padding: 24px; background: radial-gradient(circle at 20% 10%, #d9efff 0, transparent 35%), linear-gradient(145deg, #f5f9ff, #e8eef7); }
 .login-card { width: min(410px, calc(100vw - 32px)); min-height: 540px; padding: 34px 40px; border-radius: 18px; background: #fff; box-shadow: 0 18px 60px #24426924; }
 .login-card h1 { margin: 18px 0 4px; }
@@ -24,6 +26,7 @@ input, select { min-height: 40px; padding: 8px 12px; border: 1px solid #d8dfeb; 
 input:focus, select:focus { border-color: #4386eb; box-shadow: 0 0 0 3px #4386eb1d; }
 button:disabled, input:disabled, select:disabled { cursor: not-allowed; opacity: .58; }
 
+/* 登录后的主框架：左侧权限导航，右侧承载当前业务页面。 */
 .dashboard { min-height: 100vh; display: grid; grid-template-columns: 230px 1fr; }
 aside { display: flex; flex-direction: column; gap: 6px; padding: 24px 14px; color: #cbd6e8; background: #15253c; }
 .side-brand { padding: 8px 14px 25px; color: #fff; font-size: 21px; font-weight: 700; }
@@ -47,6 +50,7 @@ header h2 { margin: 0 0 5px; }
 .segmented button { padding: 7px 12px; color: #5d6b80; border-radius: 7px; background: transparent; }
 .segmented button.active { color: #1767c5; background: #fff; box-shadow: 0 2px 8px #1c3e6a16; }
 
+/* 普通表格与账号授权列表。账号行预留右侧滑动操作区域。 */
 .table-wrap, .account-list-wrap { overflow: auto; }
 table { width: 100%; border-collapse: collapse; font-size: 14px; }
 th, td { padding: 13px 10px; text-align: left; white-space: nowrap; border-bottom: 1px solid #edf0f5; }
@@ -55,8 +59,22 @@ th { color: #66738a; background: #f8fafc; }
 
 .account-list-wrap { min-width: 100%; }
 .account-grid { display: grid; grid-template-columns: 140px 120px 115px 95px 85px 165px 180px 115px 165px 165px 155px; min-width: 1515px; align-items: center; }
+.web-account-grid {
+  display: grid;
+  /*
+   * 网页管理员账号列会随可用宽度伸展：账号和最近登录负责吸收剩余空间，
+   * 日期、状态和授权天数保持稳定宽度，避免输入框互相挤压。
+   */
+  grid-template-columns: minmax(160px, 1.2fr) 110px 180px 190px 130px minmax(180px, 1fr) 180px;
+  width: 100%;
+  min-width: 1150px;
+  align-items: center;
+  column-gap: 10px;
+}
+.web-account-grid > :last-child { justify-self: end; }
 .account-header { padding: 12px 10px; color: #66738a; font-size: 13px; background: #f8fafc; }
 .account-row { position: relative; min-width: 1515px; overflow: hidden; border-bottom: 1px solid #edf0f5; }
+#web-admin-accounts-body .account-row { width: 100%; min-width: 1150px; }
 .account-row-content { position: relative; z-index: 2; min-height: 60px; padding: 9px 10px; background: #fff; transition: transform .2s ease; touch-action: pan-y; }
 .account-row.revoked .account-row-content { background: #fff1f2; }
 .account-row.deleted .account-row-content { background: #f2f3f5; color: #8993a4; }
@@ -67,7 +85,7 @@ th { color: #66738a; background: #f8fafc; }
 .account-role, .account-end, .account-days { min-height: 34px; padding: 4px 7px; }
 .account-end { width: 174px; }
 .account-days { width: 90px; }
-.account-management { display: flex; gap: 7px; }
+.account-management { display: flex; justify-content: flex-end; gap: 7px; }
 .save-account, .revoke-account { padding: 8px 12px; color: #fff; border-radius: 7px; }
 .save-account { background: #20a464; }
 .revoke-account { background: #df4a56; }
@@ -76,6 +94,7 @@ th { color: #66738a; background: #f8fafc; }
 .status-pill.disabled { color: #a82836; background: #ffdfe3; }
 .status-pill.offline { color: #66738a; background: #edf1f5; }
 
+/* 时间范围筛选弹层及分页控件，烧录记录页面复用这些样式。 */
 .date-filter { position: relative; }
 .filter-button { min-height: 40px; min-width: 220px; padding: 8px 12px; text-align: left; color: #3d4d63; border: 1px solid #d8dfeb; border-radius: 8px; background: #fff; }
 .date-popup { position: absolute; top: calc(100% + 7px); left: 0; z-index: 10; width: 330px; padding: 16px; border: 1px solid #dce3ee; border-radius: 10px; background: #fff; box-shadow: 0 15px 35px #27466f25; }
@@ -94,7 +113,18 @@ th { color: #66738a; background: #f8fafc; }
 .message-dialog-card p { min-height: 24px; margin: 0 0 22px; color: #657289; line-height: 1.6; }
 .message-dialog-card .primary { min-width: 112px; }
 .message-dialog-icon { width: 46px; height: 46px; display: grid; place-items: center; margin: 0 auto; color: #fff; font-size: 25px; font-weight: 700; border-radius: 50%; background: #20a464; }
+.ticket-dialog-card { width: min(760px, 96vw); max-height: 86vh; overflow: auto; padding: 24px; border-radius: 14px; background: #fff; box-shadow: 0 22px 65px #142b4c35; }
+.ticket-thread { display: grid; gap: 10px; margin: 14px 0; }
+.ticket-description, .ticket-message { padding: 13px 15px; border-radius: 10px; background: #f4f7fb; }
+.ticket-message.admin { margin-left: 52px; background: #e8f3ff; }
+.ticket-message.user { margin-right: 52px; }
+.ticket-message small, .ticket-description small { float: right; color: #7b8798; }
+.ticket-message p, .ticket-description p { margin: 8px 0 0; white-space: pre-wrap; }
+.ticket-reply-label { display: grid; gap: 8px; color: #59677b; }
+.ticket-reply-label textarea { min-height: 110px; padding: 10px; resize: vertical; border: 1px solid #d8dfeb; border-radius: 8px; }
+#submit-ticket-reply { margin-top: 12px; }
 
+/* 小屏幕下收窄导航栏和内容边距，保证管理页面仍可使用。 */
 @media (max-width: 800px) {
   .dashboard { grid-template-columns: 72px 1fr; }
   .side-brand { font-size: 0; }

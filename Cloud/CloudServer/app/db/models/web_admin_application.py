@@ -11,6 +11,7 @@ from app.db.base import Base
 
 
 class WebAdminRegistrationApplication(Base):
+    """定义 WebAdminRegistrationApplication 数据库实体及字段关系。"""
     __tablename__ = "web_admin_registration_applications"
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
@@ -27,6 +28,7 @@ class WebAdminRegistrationApplication(Base):
 
 
 class WebAdminPasswordResetApplication(Base):
+    """定义 WebAdminPasswordResetApplication 数据库实体及字段关系。"""
     __tablename__ = "web_admin_password_reset_applications"
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)

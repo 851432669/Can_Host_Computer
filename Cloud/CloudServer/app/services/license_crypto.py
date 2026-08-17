@@ -33,6 +33,7 @@ class LicenseValidationError(ValueError):
 
 
 def _derive_key(shared_secret: bytes, salt: bytes) -> bytes:
+    """执行derive key内部辅助逻辑。"""
     return HKDF(
         algorithm=hashes.SHA256(), length=32, salt=salt, info=AAD
     ).derive(shared_secret)

@@ -8,11 +8,12 @@ from __future__ import annotations
 import argparse
 
 from app.can_host import CanBootHost
-from app.firmware import DEFAULT_KEY_PATH
+from app.domain.protocol import DEFAULT_KEY_PATH
 from app.gui_pyqt import run_gui
 
 
 def main() -> None:
+    """解析命令行参数，并启动图形界面或指定的 CAN 升级操作。"""
     parser = argparse.ArgumentParser(description="STM32 CAN Bootloader 上位机")
     parser.add_argument("action", nargs="?", choices=("gui", "flash", "jump", "reset", "rollback"), default="gui")
     parser.add_argument("firmware", nargs="?", help=".bin/.hex/.ihx 固件路径")

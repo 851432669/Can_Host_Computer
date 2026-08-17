@@ -29,12 +29,14 @@ import {
   webAdminRegistrationStatus,
 } from "./api.js";
 
+/** 绑定或切换showPanel相关页面数据或交互。 */
 function showPanel(name) {
   document.querySelectorAll("[data-auth-panel]").forEach(panel => {
     panel.classList.toggle("hidden", panel.dataset.authPanel !== name);
   });
 }
 
+/** 处理statusMessage对应的前端交互。 */
 function statusMessage(result) {
   if (result.status === "PENDING_REVIEW") return "申请正在等待超级管理员审核。";
   if (result.status === "APPROVED") return "申请已批准。";

@@ -7,15 +7,19 @@ from app.db.models.license import OfflineLicense, RegistrationApplication
 
 
 class RegistrationRepository:
+    """封装 Registration 数据的数据库访问操作。"""
     def __init__(self, db: Session):
+        """初始化 RegistrationRepository，保存依赖并建立默认状态。"""
         self.db = db
 
     def add_application(self, application: RegistrationApplication):
+        """创建或保存add application相关数据或处理结果。"""
         self.db.add(application)
         self.db.flush()
         return application
 
     def by_public_id(self, public_id: str):
+        """处理by public id对应的业务流程。"""
         return self.db.scalar(
             select(RegistrationApplication).where(
                 RegistrationApplication.public_id == public_id
@@ -33,6 +37,7 @@ class RegistrationRepository:
     def list_applications(
         self, status: str | None, offset: int, limit: int
     ) -> tuple[list[RegistrationApplication], int]:
+        """查询并返回list applications相关数据或处理结果。"""
         filters = [RegistrationApplication.status == status] if status else []
         statement = (
             select(RegistrationApplication)
@@ -45,6 +50,7 @@ class RegistrationRepository:
         return list(self.db.scalars(statement)), int(self.db.scalar(count) or 0)
 
     def active_license(self, user_id: int, machine_id: str):
+        """处理active license对应的业务流程。"""
         return self.db.scalar(
             select(OfflineLicense)
             .where(
@@ -56,6 +62,7 @@ class RegistrationRepository:
         )
 
     def add_license(self, license_record: OfflineLicense):
+        """创建或保存add license相关数据或处理结果。"""
         self.db.add(license_record)
         self.db.flush()
         return license_record

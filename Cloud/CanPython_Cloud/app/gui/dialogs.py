@@ -18,6 +18,7 @@ class NoticeDialog(QDialog):
         self, parent: QWidget | None, title: str, message: str,
         *, level: str = "info", file_path: Path | None = None,
     ) -> None:
+        """初始化 NoticeDialog，保存依赖并建立默认状态。"""
         super().__init__(parent)
         self.file_path = file_path
         self.setWindowTitle(title)
@@ -62,10 +63,12 @@ class NoticeDialog(QDialog):
         """)
 
     def _copy_path(self) -> None:
+        """执行copy path内部辅助逻辑。"""
         if self.file_path is not None:
             QApplication.clipboard().setText(str(self.file_path))
 
     def _open_folder(self) -> None:
+        """绑定或切换open folder相关数据或处理结果。"""
         if self.file_path is not None:
             QDesktopServices.openUrl(QUrl.fromLocalFile(str(self.file_path.parent)))
 
@@ -74,4 +77,5 @@ def show_notice(
     parent: QWidget | None, title: str, message: str,
     *, level: str = "info", file_path: Path | None = None,
 ) -> None:
+    """绑定或切换show notice相关数据或处理结果。"""
     NoticeDialog(parent, title, message, level=level, file_path=file_path).exec()

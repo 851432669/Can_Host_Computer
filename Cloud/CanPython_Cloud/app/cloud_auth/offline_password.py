@@ -12,6 +12,7 @@ def hash_offline_password(password: str) -> str:
 
 
 def verify_offline_password(password: str, encoded: str) -> bool:
+    """校验离线许可证中绑定的密码验证信息。"""
     try:
         return _hasher.verify(encoded, password)
     except (VerifyMismatchError, InvalidHashError):

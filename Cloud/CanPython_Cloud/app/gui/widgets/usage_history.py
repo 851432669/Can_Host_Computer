@@ -29,6 +29,7 @@ class UsageHistoryWidget(QWidget):
     PAGE_SIZE = 20
 
     def __init__(self, query_history: HistoryQuery) -> None:
+        """初始化 UsageHistoryWidget，保存依赖并建立默认状态。"""
         super().__init__()
         self._query_history = query_history
         self._current_page = 1
@@ -134,11 +135,13 @@ class UsageHistoryWidget(QWidget):
                 self.history.setItem(row_index, column_index, item)
 
     def _previous_page(self) -> None:
+        """执行previous page内部辅助逻辑。"""
         if self._current_page > 1:
             self._current_page -= 1
             self.refresh()
 
     def _next_page(self) -> None:
+        """执行next page内部辅助逻辑。"""
         if self._current_page < self._total_pages:
             self._current_page += 1
             self.refresh()

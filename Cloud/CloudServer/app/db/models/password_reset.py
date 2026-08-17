@@ -11,6 +11,7 @@ from app.db.base import Base
 
 
 class PasswordResetApplication(Base):
+    """定义 PasswordResetApplication 数据库实体及字段关系。"""
     __tablename__ = "password_reset_applications"
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)

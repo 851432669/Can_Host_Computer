@@ -11,6 +11,7 @@ from app.db.models.mixins import TimestampMixin
 
 
 class User(Base, TimestampMixin):
+    """定义 User 数据库实体及字段关系。"""
     __tablename__ = "users"
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)

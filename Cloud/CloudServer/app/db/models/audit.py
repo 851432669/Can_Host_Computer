@@ -10,6 +10,7 @@ from app.db.base import Base
 
 
 class AuditEvent(Base):
+    """定义 AuditEvent 数据库实体及字段关系。"""
     __tablename__ = "audit_events"
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)

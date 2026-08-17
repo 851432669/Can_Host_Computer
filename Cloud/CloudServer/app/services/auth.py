@@ -33,7 +33,9 @@ from app.services.roles import USER, account_can_login
 
 
 class AuthService:
+    """集中实现 Auth 相关业务规则与流程。"""
     def __init__(self, db: Session):
+        """初始化 AuthService，保存依赖并建立默认状态。"""
         self.db = db
         self.users = UserRepository(db)
         self.sessions = SessionRepository(db)
@@ -42,6 +44,7 @@ class AuthService:
         self.registrations = RegistrationRepository(db)
 
     def register(self, payload: RegisterRequest, ip_address: str | None) -> User:
+        """向服务器提交账号注册申请。"""
         normalized = normalize_username(payload.username)
         if self.users.by_normalized_username(normalized):
             raise BusinessError("账号已存在", code="USERNAME_EXISTS", status_code=409)
@@ -83,6 +86,7 @@ class AuthService:
         return user
 
     def login(self, payload: LoginRequest, ip_address: str | None) -> TokenResponse:
+        """处理login对应的业务流程。"""
         user = self.users.by_normalized_username(normalize_username(payload.username))
         if not user or not verify_password(payload.password, user.password_hash):
             self.audit.add(
@@ -139,6 +143,7 @@ class AuthService:
         )
 
     def refresh(self, raw_refresh: str) -> TokenResponse:
+        """使用刷新令牌换取新的访问令牌。"""
         login_session = self.sessions.by_refresh_hash(hash_refresh_token(raw_refresh))
         now = utc_now()
         if (

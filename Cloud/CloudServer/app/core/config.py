@@ -44,6 +44,7 @@ class Settings:
 
     @property
     def cors_origin_list(self) -> list[str]:
+        """解析配置中的跨域来源白名单。"""
         return [item.strip() for item in self.cors_origins.split(",") if item.strip()]
 
 

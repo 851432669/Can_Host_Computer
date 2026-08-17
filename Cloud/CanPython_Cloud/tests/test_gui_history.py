@@ -15,7 +15,7 @@ from PyQt6.QtWidgets import QApplication  # noqa: E402
 
 from app.gui.main_window import MainWindow  # noqa: E402
 from app.gui.widgets import UsageHistoryWidget  # noqa: E402
-from app.auth import AuthSession  # noqa: E402
+from app.cloud_auth.models import CloudAuthSession as AuthSession  # noqa: E402
 
 
 class GuiHistoryTest(unittest.TestCase):
@@ -61,7 +61,8 @@ class GuiHistoryTest(unittest.TestCase):
                 window.close()
 
                 admin = MainWindow(AuthSession(
-                    "admin", "管理员", "PC-TEST", "ADMIN", "2099-01-01T00:00:00Z"
+                    "admin", "管理员", "ADMIN", "PC-TEST",
+                    "2099-01-01T00:00:00Z", "OFFLINE",
                 ))
                 self.assertFalse(admin.rollback_button.isHidden())
                 admin.close()

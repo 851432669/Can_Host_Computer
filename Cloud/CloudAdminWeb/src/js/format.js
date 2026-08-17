@@ -13,6 +13,7 @@ export function beijingTime(value) {
   return `${part("year")}-${part("month")}-${part("day")} ${part("hour")}:${part("minute")}:${part("second")}`;
 }
 
+/** 转义不可信文本，避免插入页面时产生脚本注入。 */
 export function text(value) {
   const span = document.createElement("span");
   span.textContent = value ?? "--";

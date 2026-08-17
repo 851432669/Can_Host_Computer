@@ -38,6 +38,7 @@ CAN_ID_MASK = 0x1FFFFFFF
 
 
 class ZcanClassicConfig(ctypes.Structure):
+    """定义 ZcanClassicConfig 对应的底层 C 数据结构映射。"""
     _fields_ = [
         ("acc_code", ctypes.c_uint32),
         ("acc_mask", ctypes.c_uint32),
@@ -50,6 +51,7 @@ class ZcanClassicConfig(ctypes.Structure):
 
 
 class ZcanFdConfig(ctypes.Structure):
+    """定义 ZcanFdConfig 对应的底层 C 数据结构映射。"""
     _fields_ = [
         ("acc_code", ctypes.c_uint32),
         ("acc_mask", ctypes.c_uint32),
@@ -64,10 +66,12 @@ class ZcanFdConfig(ctypes.Structure):
 
 
 class ZcanConfigUnion(ctypes.Union):
+    """定义 ZcanConfigUnion 对应的底层 C 数据结构映射。"""
     _fields_ = [("can", ZcanClassicConfig), ("canfd", ZcanFdConfig)]
 
 
 class ZcanChannelInitConfig(ctypes.Structure):
+    """定义 ZcanChannelInitConfig 对应的底层 C 数据结构映射。"""
     _anonymous_ = ("config",)
     _fields_ = [("can_type", ctypes.c_uint32), ("config", ZcanConfigUnion)]
 
@@ -89,6 +93,7 @@ class ZcanDeviceInfo(ctypes.Structure):
 
 
 class ZcanCanFrame(ctypes.Structure):
+    """定义 ZcanCanFrame 对应的底层 C 数据结构映射。"""
     _fields_ = [
         ("can_id", ctypes.c_uint32),
         ("can_dlc", ctypes.c_uint8),
@@ -100,14 +105,17 @@ class ZcanCanFrame(ctypes.Structure):
 
 
 class ZcanTransmitData(ctypes.Structure):
+    """定义 ZcanTransmitData 对应的底层 C 数据结构映射。"""
     _fields_ = [("frame", ZcanCanFrame), ("transmit_type", ctypes.c_uint32)]
 
 
 class ZcanReceiveData(ctypes.Structure):
+    """定义 ZcanReceiveData 对应的底层 C 数据结构映射。"""
     _fields_ = [("frame", ZcanCanFrame), ("timestamp", ctypes.c_uint64)]
 
 
 class ZcanChannelErrorInfo(ctypes.Structure):
+    """定义 ZcanChannelErrorInfo 对应的底层 C 数据结构映射。"""
     _fields_ = [
         ("error_code", ctypes.c_uint32),
         ("passive_error_data", ctypes.c_uint8 * 3),
@@ -138,6 +146,7 @@ def _candidate_dll_paths() -> list[Path]:
 
 
 def _load_zcan_library():
+    """定位并加载 ZLG ZCAN 动态链接库。"""
     errors: list[str] = []
     checked: set[Path] = set()
     for path in _candidate_dll_paths():
@@ -167,6 +176,7 @@ def _load_zcan_library():
 
 
 def _configure_api(library) -> None:
+    """声明动态库函数签名，保证 ctypes 参数正确转换。"""
     uint = ctypes.c_uint32
     handle = ctypes.c_void_p
     library.ZCAN_OpenDevice.argtypes = (uint, uint, uint)
@@ -226,6 +236,7 @@ class ZlgZCanBus(can.BusABC):
 
     def __init__(self, interface: str, channel: str, bitrate: int,
                  can_filters=None, device_index: int = 0, **kwargs) -> None:
+        """初始化 ZlgZCanBus，保存依赖并建立默认状态。"""
         del kwargs
         try:
             device_type, model, channel_count = ZLG_DEVICE_TYPES[interface]
@@ -306,6 +317,7 @@ class ZlgZCanBus(can.BusABC):
         )
 
     def _close_native_handles(self) -> None:
+        """按通道、设备顺序释放 ZCAN 原生句柄。"""
         channel_handle = self._channel_handle
         device_handle = self._device_handle
         self._channel_handle = None
@@ -322,6 +334,7 @@ class ZlgZCanBus(can.BusABC):
                 pass
 
     def _channel_error_code(self) -> int | None:
+        """读取 ZCAN 通道当前错误码。"""
         if not self._channel_handle:
             return None
         info = ZcanChannelErrorInfo()
@@ -333,6 +346,7 @@ class ZlgZCanBus(can.BusABC):
 
     @staticmethod
     def _format_channel_error(error_code: int | None) -> str:
+        """将 ZCAN 错误码转换为便于排查的中文信息。"""
         if error_code is None:
             return ""
         descriptions: list[str] = []
@@ -345,6 +359,7 @@ class ZlgZCanBus(can.BusABC):
         return (f"，{text}" if text else "") + suffix
 
     def send(self, msg: can.Message, timeout: float | None = None) -> None:
+        """发送一帧 CAN 报文并返回发送结果。"""
         if self._is_shutdown or not self._channel_handle:
             raise can.CanOperationError("ZLG CAN设备已经关闭")
         if msg.dlc > 8:
@@ -391,6 +406,7 @@ class ZlgZCanBus(can.BusABC):
         )
 
     def _recv_internal(self, timeout: float | None):
+        """调用驱动接口读取并转换底层 CAN 帧。"""
         if self._is_shutdown or not self._channel_handle:
             raise can.CanOperationError("ZLG CAN设备已经关闭")
         wait_ms = 1000 if timeout is None else max(
@@ -425,6 +441,7 @@ class ZlgZCanBus(can.BusABC):
         return message, False
 
     def shutdown(self) -> None:
+        """停止底层 CAN 通道并安全释放设备句柄。"""
         if self._is_shutdown:
             return
         try:

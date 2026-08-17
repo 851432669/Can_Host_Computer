@@ -24,6 +24,7 @@ def list_registrations(
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=20, ge=1, le=100),
 ):
+    """查询并返回list registrations相关数据或处理结果。"""
     items, total = RegistrationRepository(db).list_applications(
         application_status, (page - 1) * page_size, page_size
     )
@@ -44,6 +45,7 @@ def list_registrations(
 def decide_registration(
     public_id: str, payload: RegistrationDecision, admin: AdminUser, db: DbSession
 ):
+    """更新decide registration相关数据或处理结果。"""
     application = RegistrationAdminService(db).decide(public_id, payload, admin)
     user = db.get(User, application.user_id)
     return RegistrationApplicationView.model_validate(application).model_copy(

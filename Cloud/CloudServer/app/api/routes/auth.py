@@ -13,21 +13,25 @@ router = APIRouter(prefix="/auth", tags=["账号认证"])
 
 
 def _client_ip(request: Request) -> str | None:
+    """从请求中提取客户端来源 IP 地址。"""
     return request.client.host if request.client else None
 
 
 @router.post("/login", response_model=TokenResponse)
 def login(payload: LoginRequest, request: Request, db: DbSession):
+    """处理login对应的业务流程。"""
     return AuthService(db).login(payload, _client_ip(request))
 
 
 @router.post("/refresh", response_model=TokenResponse)
 def refresh(payload: RefreshRequest, db: DbSession):
+    """使用刷新令牌换取新的访问令牌。"""
     return AuthService(db).refresh(payload.refresh_token)
 
 
 @router.get("/me", response_model=UserView)
 def me(user: CurrentUser):
+    """处理me对应的业务流程。"""
     return user
 
 

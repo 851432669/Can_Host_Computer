@@ -19,6 +19,7 @@ class CloudPresenceMonitor:
         on_session_updated: Callable[[CloudAuthSession], None] | None = None,
         on_authorization_lost: Callable[[str], None] | None = None,
     ):
+        """初始化 CloudPresenceMonitor，保存依赖并建立默认状态。"""
         self.service = service
         self.interval_seconds = interval_seconds
         self.on_session_updated = on_session_updated
@@ -28,6 +29,7 @@ class CloudPresenceMonitor:
         self._session: CloudAuthSession | None = None
 
     def start(self, session: CloudAuthSession) -> None:
+        """启动后台任务或周期性服务。"""
         self.stop(notify_server=False)
         self._session = session
         if session.login_mode != "ONLINE":
@@ -40,6 +42,7 @@ class CloudPresenceMonitor:
 
     def _loop(self) -> None:
         # 登录成功已经创建了在线记录，首个心跳无需立刻占用一次请求。
+        """循环执行在线心跳和授权状态同步。"""
         while not self._stop_event.wait(self.interval_seconds):
             session = self._session
             if session is None:
@@ -57,6 +60,7 @@ class CloudPresenceMonitor:
                 continue
 
     def stop(self, *, notify_server: bool) -> None:
+        """停止后台任务并等待资源安全释放。"""
         session = self._session
         self._stop_event.set()
         if self._thread and self._thread.is_alive():

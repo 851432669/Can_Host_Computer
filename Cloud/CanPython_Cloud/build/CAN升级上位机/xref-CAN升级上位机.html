@@ -23,7 +23,7 @@ imports:
  &#8226;   <a href="#_weakrefset">_weakrefset</a>
  &#8226;   <a href="#abc">abc</a>
  &#8226;   <a href="#app.can_host">app.can_host</a>
- &#8226;   <a href="#app.firmware">app.firmware</a>
+ &#8226;   <a href="#app.domain.protocol">app.domain.protocol</a>
  &#8226;   <a href="#app.gui_pyqt">app.gui_pyqt</a>
  &#8226;   <a href="#argparse">argparse</a>
  &#8226;   <a href="#can.interfaces.pcan">can.interfaces.pcan</a>
@@ -410,7 +410,9 @@ imported by:
  &#8226;   <a href="#app.gui.pages.connection_page">app.gui.pages.connection_page</a>
  &#8226;   <a href="#app.gui.pages.flash_page">app.gui.pages.flash_page</a>
  &#8226;   <a href="#app.gui.pages.user_page">app.gui.pages.user_page</a>
+ &#8226;   <a href="#app.gui.support_dialogs">app.gui.support_dialogs</a>
  &#8226;   <a href="#app.gui.widgets.date_range_selector">app.gui.widgets.date_range_selector</a>
+ &#8226;   <a href="#app.gui.widgets.notification_button">app.gui.widgets.notification_button</a>
  &#8226;   <a href="#app.gui.widgets.usage_history">app.gui.widgets.usage_history</a>
  &#8226;   <a href="#app.gui.workers">app.gui.workers</a>
  &#8226;   <a href="#app.sync.qt_worker">app.sync.qt_worker</a>
@@ -441,6 +443,9 @@ imported by:
  &#8226;   <a href="#app.gui.cloud_login_window">app.gui.cloud_login_window</a>
  &#8226;   <a href="#app.gui.dialogs">app.gui.dialogs</a>
  &#8226;   <a href="#app.gui.main_window">app.gui.main_window</a>
+ &#8226;   <a href="#app.gui.pages.user_page">app.gui.pages.user_page</a>
+ &#8226;   <a href="#app.gui.support_dialogs">app.gui.support_dialogs</a>
+ &#8226;   <a href="#app.gui.widgets.notification_button">app.gui.widgets.notification_button</a>
 
   </div>
 
@@ -471,7 +476,9 @@ imported by:
  &#8226;   <a href="#app.gui.pages.connection_page">app.gui.pages.connection_page</a>
  &#8226;   <a href="#app.gui.pages.flash_page">app.gui.pages.flash_page</a>
  &#8226;   <a href="#app.gui.pages.user_page">app.gui.pages.user_page</a>
+ &#8226;   <a href="#app.gui.support_dialogs">app.gui.support_dialogs</a>
  &#8226;   <a href="#app.gui.widgets.date_range_selector">app.gui.widgets.date_range_selector</a>
+ &#8226;   <a href="#app.gui.widgets.notification_button">app.gui.widgets.notification_button</a>
  &#8226;   <a href="#app.gui.widgets.usage_history">app.gui.widgets.usage_history</a>
 
   </div>
@@ -502,10 +509,7 @@ imported by:
   <a target="code" href="///D:/Python/Lib/__future__.py" type="text/plain"><tt>__future__</tt></a>
 <span class="moduletype">SourceModule</span>  <div class="import">
 imported by:
-    <a href="#app.auth.crypto">app.auth.crypto</a>
- &#8226;   <a href="#app.auth.permissions">app.auth.permissions</a>
- &#8226;   <a href="#app.auth.service">app.auth.service</a>
- &#8226;   <a href="#app.auth.store">app.auth.store</a>
+    <a href="#app.auth.permissions">app.auth.permissions</a>
  &#8226;   <a href="#app.canbus.hardware">app.canbus.hardware</a>
  &#8226;   <a href="#app.canbus.transport">app.canbus.transport</a>
  &#8226;   <a href="#app.canbus.zlg_zcan">app.canbus.zlg_zcan</a>
@@ -1861,7 +1865,6 @@ imported by:
  &#8226;   <a href="#app.canbus">app.canbus</a>
  &#8226;   <a href="#app.cloud_auth">app.cloud_auth</a>
  &#8226;   <a href="#app.domain">app.domain</a>
- &#8226;   <a href="#app.firmware">app.firmware</a>
  &#8226;   <a href="#app.firmware_tools">app.firmware_tools</a>
  &#8226;   <a href="#app.gui">app.gui</a>
  &#8226;   <a href="#app.gui_pyqt">app.gui_pyqt</a>
@@ -1880,47 +1883,11 @@ imported by:
 imports:
     <a href="#app">app</a>
  &#8226;   <a href="#app.auth.permissions">app.auth.permissions</a>
- &#8226;   <a href="#app.auth.service">app.auth.service</a>
 
   </div>
   <div class="import">
 imported by:
-    <a href="#app.auth.crypto">app.auth.crypto</a>
- &#8226;   <a href="#app.auth.permissions">app.auth.permissions</a>
- &#8226;   <a href="#app.auth.service">app.auth.service</a>
- &#8226;   <a href="#app.auth.store">app.auth.store</a>
- &#8226;   <a href="#app.gui.main_window">app.gui.main_window</a>
- &#8226;   <a href="#app.gui.pages.user_page">app.gui.pages.user_page</a>
-
-  </div>
-
-</div>
-
-<div class="node">
-  <a name="app.auth.crypto"></a>
-  <a target="code" href="///D:/Work/July/7.22/Can/Cloud/CanPython_Cloud/app/auth/crypto.py" type="text/plain"><tt>app.auth.crypto</tt></a>
-<span class="moduletype">SourceModule</span>  <div class="import">
-imports:
-    <a href="#__future__">__future__</a>
- &#8226;   <a href="#app.auth">app.auth</a>
- &#8226;   <a href="#base64">base64</a>
- &#8226;   <a href="#cryptography.exceptions">cryptography.exceptions</a>
- &#8226;   <a href="#cryptography.hazmat.primitives">cryptography.hazmat.primitives</a>
- &#8226;   <a href="#cryptography.hazmat.primitives.asymmetric.ed25519">cryptography.hazmat.primitives.asymmetric.ed25519</a>
- &#8226;   <a href="#cryptography.hazmat.primitives.serialization">cryptography.hazmat.primitives.serialization</a>
- &#8226;   <a href="#hashlib">hashlib</a>
- &#8226;   <a href="#json">json</a>
- &#8226;   <a href="#os">os</a>
- &#8226;   <a href="#pathlib">pathlib</a>
- &#8226;   <a href="#platform">platform</a>
- &#8226;   <a href="#sys">sys</a>
- &#8226;   <a href="#uuid">uuid</a>
- &#8226;   <a href="#winreg">winreg</a>
-
-  </div>
-  <div class="import">
-imported by:
-    <a href="#app.auth.service">app.auth.service</a>
+    <a href="#app.auth.permissions">app.auth.permissions</a>
 
   </div>
 
@@ -1939,57 +1906,8 @@ imports:
   <div class="import">
 imported by:
     <a href="#app.auth">app.auth</a>
+ &#8226;   <a href="#app.gui.main_window">app.gui.main_window</a>
  &#8226;   <a href="#app.gui.pages.flash_page">app.gui.pages.flash_page</a>
-
-  </div>
-
-</div>
-
-<div class="node">
-  <a name="app.auth.service"></a>
-  <a target="code" href="///D:/Work/July/7.22/Can/Cloud/CanPython_Cloud/app/auth/service.py" type="text/plain"><tt>app.auth.service</tt></a>
-<span class="moduletype">SourceModule</span>  <div class="import">
-imports:
-    <a href="#__future__">__future__</a>
- &#8226;   <a href="#app.auth">app.auth</a>
- &#8226;   <a href="#app.auth.crypto">app.auth.crypto</a>
- &#8226;   <a href="#app.auth.store">app.auth.store</a>
- &#8226;   <a href="#base64">base64</a>
- &#8226;   <a href="#dataclasses">dataclasses</a>
- &#8226;   <a href="#datetime">datetime</a>
- &#8226;   <a href="#hashlib">hashlib</a>
- &#8226;   <a href="#hmac">hmac</a>
- &#8226;   <a href="#json">json</a>
- &#8226;   <a href="#pathlib">pathlib</a>
- &#8226;   <a href="#secrets">secrets</a>
- &#8226;   <a href="#uuid">uuid</a>
-
-  </div>
-  <div class="import">
-imported by:
-    <a href="#app.auth">app.auth</a>
-
-  </div>
-
-</div>
-
-<div class="node">
-  <a name="app.auth.store"></a>
-  <a target="code" href="///D:/Work/July/7.22/Can/Cloud/CanPython_Cloud/app/auth/store.py" type="text/plain"><tt>app.auth.store</tt></a>
-<span class="moduletype">SourceModule</span>  <div class="import">
-imports:
-    <a href="#__future__">__future__</a>
- &#8226;   <a href="#app.auth">app.auth</a>
- &#8226;   <a href="#json">json</a>
- &#8226;   <a href="#os">os</a>
- &#8226;   <a href="#pathlib">pathlib</a>
- &#8226;   <a href="#sqlite3">sqlite3</a>
- &#8226;   <a href="#tempfile">tempfile</a>
-
-  </div>
-  <div class="import">
-imported by:
-    <a href="#app.auth.service">app.auth.service</a>
 
   </div>
 
@@ -2214,6 +2132,7 @@ imports:
 imported by:
     <a href="#app.gui.cloud_login_window">app.gui.cloud_login_window</a>
  &#8226;   <a href="#app.gui.pages.user_page">app.gui.pages.user_page</a>
+ &#8226;   <a href="#app.gui.support_dialogs">app.gui.support_dialogs</a>
 
   </div>
 
@@ -2305,6 +2224,8 @@ imported by:
  &#8226;   <a href="#app.cloud_auth.presence">app.cloud_auth.presence</a>
  &#8226;   <a href="#app.cloud_auth.service">app.cloud_auth.service</a>
  &#8226;   <a href="#app.gui.cloud_login_window">app.gui.cloud_login_window</a>
+ &#8226;   <a href="#app.gui.main_window">app.gui.main_window</a>
+ &#8226;   <a href="#app.gui.pages.user_page">app.gui.pages.user_page</a>
 
   </div>
 
@@ -2485,11 +2406,11 @@ imported by:
     <a href="#app.canbus.hardware">app.canbus.hardware</a>
  &#8226;   <a href="#app.canbus.transport">app.canbus.transport</a>
  &#8226;   <a href="#app.domain">app.domain</a>
- &#8226;   <a href="#app.firmware">app.firmware</a>
  &#8226;   <a href="#app.firmware_tools.codec">app.firmware_tools.codec</a>
  &#8226;   <a href="#app.gui.pages.flash_page">app.gui.pages.flash_page</a>
  &#8226;   <a href="#app.gui.workers">app.gui.workers</a>
  &#8226;   <a href="#app.services.bootloader">app.services.bootloader</a>
+ &#8226;   <a href="#main.py">main.py</a>
 
   </div>
 
@@ -2512,24 +2433,6 @@ imported by:
 </div>
 
 <div class="node">
-  <a name="app.firmware"></a>
-  <a target="code" href="///D:/Work/July/7.22/Can/Cloud/CanPython_Cloud/app/firmware.py" type="text/plain"><tt>app.firmware</tt></a>
-<span class="moduletype">SourceModule</span>  <div class="import">
-imports:
-    <a href="#app">app</a>
- &#8226;   <a href="#app.domain.protocol">app.domain.protocol</a>
- &#8226;   <a href="#app.firmware_tools">app.firmware_tools</a>
-
-  </div>
-  <div class="import">
-imported by:
-    <a href="#main.py">main.py</a>
-
-  </div>
-
-</div>
-
-<div class="node">
   <a name="app.firmware_tools"></a>
   <a target="code" href="///D:/Work/July/7.22/Can/Cloud/CanPython_Cloud/app/firmware_tools/__init__.py" type="text/plain"><tt>app.firmware_tools</tt></a>
 <span class="moduletype">Package</span>  <div class="import">
@@ -2540,8 +2443,7 @@ imports:
   </div>
   <div class="import">
 imported by:
-    <a href="#app.firmware">app.firmware</a>
- &#8226;   <a href="#app.firmware_tools.codec">app.firmware_tools.codec</a>
+    <a href="#app.firmware_tools.codec">app.firmware_tools.codec</a>
  &#8226;   <a href="#app.services.bootloader">app.services.bootloader</a>
  &#8226;   <a href="#app.storage.audit">app.storage.audit</a>
 
@@ -2590,6 +2492,7 @@ imported by:
  &#8226;   <a href="#app.gui.main_window">app.gui.main_window</a>
  &#8226;   <a href="#app.gui.pages">app.gui.pages</a>
  &#8226;   <a href="#app.gui.resources">app.gui.resources</a>
+ &#8226;   <a href="#app.gui.support_dialogs">app.gui.support_dialogs</a>
  &#8226;   <a href="#app.gui.widgets">app.gui.widgets</a>
  &#8226;   <a href="#app.gui.workers">app.gui.workers</a>
 
@@ -2695,7 +2598,8 @@ imports:
  &#8226;   <a href="#PyQt6.QtGui">PyQt6.QtGui</a>
  &#8226;   <a href="#PyQt6.QtWidgets">PyQt6.QtWidgets</a>
  &#8226;   <a href="#__future__">__future__</a>
- &#8226;   <a href="#app.auth">app.auth</a>
+ &#8226;   <a href="#app.auth.permissions">app.auth.permissions</a>
+ &#8226;   <a href="#app.cloud_auth.models">app.cloud_auth.models</a>
  &#8226;   <a href="#app.cloud_auth.presence">app.cloud_auth.presence</a>
  &#8226;   <a href="#app.cloud_auth.server_config">app.cloud_auth.server_config</a>
  &#8226;   <a href="#app.cloud_auth.service">app.cloud_auth.service</a>
@@ -2797,11 +2701,15 @@ imported by:
 imports:
     <a href="#'collections.abc'">'collections.abc'</a>
  &#8226;   <a href="#PyQt6.QtCore">PyQt6.QtCore</a>
+ &#8226;   <a href="#PyQt6.QtGui">PyQt6.QtGui</a>
  &#8226;   <a href="#PyQt6.QtWidgets">PyQt6.QtWidgets</a>
  &#8226;   <a href="#__future__">__future__</a>
- &#8226;   <a href="#app.auth">app.auth</a>
  &#8226;   <a href="#app.cloud_auth.display">app.cloud_auth.display</a>
+ &#8226;   <a href="#app.cloud_auth.models">app.cloud_auth.models</a>
  &#8226;   <a href="#app.gui.pages">app.gui.pages</a>
+ &#8226;   <a href="#app.gui.resources">app.gui.resources</a>
+ &#8226;   <a href="#app.gui.support_dialogs">app.gui.support_dialogs</a>
+ &#8226;   <a href="#app.gui.widgets.notification_button">app.gui.widgets.notification_button</a>
 
   </div>
   <div class="import">
@@ -2826,6 +2734,28 @@ imports:
   <div class="import">
 imported by:
     <a href="#app.gui.main_window">app.gui.main_window</a>
+ &#8226;   <a href="#app.gui.pages.user_page">app.gui.pages.user_page</a>
+
+  </div>
+
+</div>
+
+<div class="node">
+  <a name="app.gui.support_dialogs"></a>
+  <a target="code" href="///D:/Work/July/7.22/Can/Cloud/CanPython_Cloud/app/gui/support_dialogs.py" type="text/plain"><tt>app.gui.support_dialogs</tt></a>
+<span class="moduletype">SourceModule</span>  <div class="import">
+imports:
+    <a href="#PyQt6.QtCore">PyQt6.QtCore</a>
+ &#8226;   <a href="#PyQt6.QtGui">PyQt6.QtGui</a>
+ &#8226;   <a href="#PyQt6.QtWidgets">PyQt6.QtWidgets</a>
+ &#8226;   <a href="#app.cloud_auth.display">app.cloud_auth.display</a>
+ &#8226;   <a href="#app.gui">app.gui</a>
+ &#8226;   <a href="#html">html</a>
+
+  </div>
+  <div class="import">
+imported by:
+    <a href="#app.gui.pages.user_page">app.gui.pages.user_page</a>
 
   </div>
 
@@ -2845,6 +2775,7 @@ imports:
 imported by:
     <a href="#app.gui.pages.connection_page">app.gui.pages.connection_page</a>
  &#8226;   <a href="#app.gui.widgets.date_range_selector">app.gui.widgets.date_range_selector</a>
+ &#8226;   <a href="#app.gui.widgets.notification_button">app.gui.widgets.notification_button</a>
  &#8226;   <a href="#app.gui.widgets.usage_history">app.gui.widgets.usage_history</a>
 
   </div>
@@ -2866,6 +2797,25 @@ imports:
 imported by:
     <a href="#app.gui.widgets">app.gui.widgets</a>
  &#8226;   <a href="#app.gui.widgets.usage_history">app.gui.widgets.usage_history</a>
+
+  </div>
+
+</div>
+
+<div class="node">
+  <a name="app.gui.widgets.notification_button"></a>
+  <a target="code" href="///D:/Work/July/7.22/Can/Cloud/CanPython_Cloud/app/gui/widgets/notification_button.py" type="text/plain"><tt>app.gui.widgets.notification_button</tt></a>
+<span class="moduletype">SourceModule</span>  <div class="import">
+imports:
+    <a href="#PyQt6.QtCore">PyQt6.QtCore</a>
+ &#8226;   <a href="#PyQt6.QtGui">PyQt6.QtGui</a>
+ &#8226;   <a href="#PyQt6.QtWidgets">PyQt6.QtWidgets</a>
+ &#8226;   <a href="#app.gui.widgets">app.gui.widgets</a>
+
+  </div>
+  <div class="import">
+imported by:
+    <a href="#app.gui.pages.user_page">app.gui.pages.user_page</a>
 
   </div>
 
@@ -4360,9 +4310,7 @@ imports:
   </div>
   <div class="import">
 imported by:
-    <a href="#app.auth.crypto">app.auth.crypto</a>
- &#8226;   <a href="#app.auth.service">app.auth.service</a>
- &#8226;   <a href="#app.cloud_auth.api_client">app.cloud_auth.api_client</a>
+    <a href="#app.cloud_auth.api_client">app.cloud_auth.api_client</a>
  &#8226;   <a href="#app.cloud_auth.crypto">app.cloud_auth.crypto</a>
  &#8226;   <a href="#app.cloud_auth.service">app.cloud_auth.service</a>
  &#8226;   <a href="#can.io.csv">can.io.csv</a>
@@ -6154,8 +6102,7 @@ imports:
   </div>
   <div class="import">
 imported by:
-    <a href="#app.auth.crypto">app.auth.crypto</a>
- &#8226;   <a href="#app.cloud_auth.crypto">app.cloud_auth.crypto</a>
+    <a href="#app.cloud_auth.crypto">app.cloud_auth.crypto</a>
  &#8226;   <a href="#cryptography.hazmat.bindings.openssl.binding">cryptography.hazmat.bindings.openssl.binding</a>
  &#8226;   <a href="#cryptography.hazmat.primitives.asymmetric.ec">cryptography.hazmat.primitives.asymmetric.ec</a>
  &#8226;   <a href="#cryptography.hazmat.primitives.asymmetric.ed25519">cryptography.hazmat.primitives.asymmetric.ed25519</a>
@@ -6460,8 +6407,7 @@ imports:
   </div>
   <div class="import">
 imported by:
-    <a href="#app.auth.crypto">app.auth.crypto</a>
- &#8226;   <a href="#app.cloud_auth.crypto">app.cloud_auth.crypto</a>
+    <a href="#app.cloud_auth.crypto">app.cloud_auth.crypto</a>
  &#8226;   <a href="#app.cloud_auth.license_service">app.cloud_auth.license_service</a>
  &#8226;   <a href="#app.cloud_auth.machine_keys">app.cloud_auth.machine_keys</a>
  &#8226;   <a href="#cryptography.hazmat._oid">cryptography.hazmat._oid</a>
@@ -6661,8 +6607,7 @@ imports:
   </div>
   <div class="import">
 imported by:
-    <a href="#app.auth.crypto">app.auth.crypto</a>
- &#8226;   <a href="#app.cloud_auth.crypto">app.cloud_auth.crypto</a>
+    <a href="#app.cloud_auth.crypto">app.cloud_auth.crypto</a>
  &#8226;   <a href="#app.cloud_auth.license_service">app.cloud_auth.license_service</a>
  &#8226;   <a href="#cryptography.hazmat.primitives.asymmetric">cryptography.hazmat.primitives.asymmetric</a>
  &#8226;   <a href="#cryptography.hazmat.primitives.serialization.ssh">cryptography.hazmat.primitives.serialization.ssh</a>
@@ -6969,8 +6914,7 @@ imports:
   </div>
   <div class="import">
 imported by:
-    <a href="#app.auth.crypto">app.auth.crypto</a>
- &#8226;   <a href="#app.cloud_auth.crypto">app.cloud_auth.crypto</a>
+    <a href="#app.cloud_auth.crypto">app.cloud_auth.crypto</a>
  &#8226;   <a href="#app.cloud_auth.license_service">app.cloud_auth.license_service</a>
  &#8226;   <a href="#app.cloud_auth.machine_keys">app.cloud_auth.machine_keys</a>
  &#8226;   <a href="#cryptography.hazmat.primitives">cryptography.hazmat.primitives</a>
@@ -7322,7 +7266,6 @@ imports:
 imported by:
     <a href="#_colorize">_colorize</a>
  &#8226;   <a href="#app.auth.permissions">app.auth.permissions</a>
- &#8226;   <a href="#app.auth.service">app.auth.service</a>
  &#8226;   <a href="#app.cloud_auth.models">app.cloud_auth.models</a>
  &#8226;   <a href="#app.sync.worker">app.sync.worker</a>
  &#8226;   <a href="#argon2._utils">argon2._utils</a>
@@ -7352,7 +7295,6 @@ imported by:
  &#8226;   <a href="#PyQt6.QtGui">PyQt6.QtGui</a>
  &#8226;   <a href="#PyQt6.QtWidgets">PyQt6.QtWidgets</a>
  &#8226;   <a href="#_strptime">_strptime</a>
- &#8226;   <a href="#app.auth.service">app.auth.service</a>
  &#8226;   <a href="#app.cloud_auth.crypto">app.cloud_auth.crypto</a>
  &#8226;   <a href="#app.cloud_auth.display">app.cloud_auth.display</a>
  &#8226;   <a href="#app.storage.audit">app.storage.audit</a>
@@ -10824,9 +10766,7 @@ imports:
   </div>
   <div class="import">
 imported by:
-    <a href="#app.auth.crypto">app.auth.crypto</a>
- &#8226;   <a href="#app.auth.service">app.auth.service</a>
- &#8226;   <a href="#app.cloud_auth.machine_keys">app.cloud_auth.machine_keys</a>
+    <a href="#app.cloud_auth.machine_keys">app.cloud_auth.machine_keys</a>
  &#8226;   <a href="#app.firmware_tools.codec">app.firmware_tools.codec</a>
  &#8226;   <a href="#app.storage.audit">app.storage.audit</a>
  &#8226;   <a href="#can.io.mf4">can.io.mf4</a>
@@ -10875,11 +10815,44 @@ imports:
   </div>
   <div class="import">
 imported by:
-    <a href="#app.auth.service">app.auth.service</a>
- &#8226;   <a href="#app.firmware_tools.codec">app.firmware_tools.codec</a>
+    <a href="#app.firmware_tools.codec">app.firmware_tools.codec</a>
  &#8226;   <a href="#multiprocessing.connection">multiprocessing.connection</a>
  &#8226;   <a href="#secrets">secrets</a>
  &#8226;   <a href="#smtplib">smtplib</a>
+
+  </div>
+
+</div>
+
+<div class="node">
+  <a name="html"></a>
+  <a target="code" href="///D:/Python/Lib/html/__init__.py" type="text/plain"><tt>html</tt></a>
+<span class="moduletype">Package</span>  <div class="import">
+imports:
+    <a href="#html.entities">html.entities</a>
+ &#8226;   <a href="#re">re</a>
+
+  </div>
+  <div class="import">
+imported by:
+    <a href="#app.gui.support_dialogs">app.gui.support_dialogs</a>
+ &#8226;   <a href="#html.entities">html.entities</a>
+
+  </div>
+
+</div>
+
+<div class="node">
+  <a name="html.entities"></a>
+  <a target="code" href="///D:/Python/Lib/html/entities.py" type="text/plain"><tt>html.entities</tt></a>
+<span class="moduletype">SourceModule</span>  <div class="import">
+imports:
+    <a href="#html">html</a>
+
+  </div>
+  <div class="import">
+imported by:
+    <a href="#html">html</a>
 
   </div>
 
@@ -11712,10 +11685,7 @@ imports:
   </div>
   <div class="import">
 imported by:
-    <a href="#app.auth.crypto">app.auth.crypto</a>
- &#8226;   <a href="#app.auth.service">app.auth.service</a>
- &#8226;   <a href="#app.auth.store">app.auth.store</a>
- &#8226;   <a href="#app.cloud_auth.api_client">app.cloud_auth.api_client</a>
+    <a href="#app.cloud_auth.api_client">app.cloud_auth.api_client</a>
  &#8226;   <a href="#app.cloud_auth.crypto">app.cloud_auth.crypto</a>
  &#8226;   <a href="#app.cloud_auth.license_store">app.cloud_auth.license_store</a>
  &#8226;   <a href="#app.cloud_auth.remembered_account">app.cloud_auth.remembered_account</a>
@@ -13025,8 +12995,6 @@ imported by:
  &#8226;   <a href="#_pyi_rth_utils">_pyi_rth_utils</a>
  &#8226;   <a href="#_pyi_rth_utils.qt">_pyi_rth_utils.qt</a>
  &#8226;   <a href="#_strptime">_strptime</a>
- &#8226;   <a href="#app.auth.crypto">app.auth.crypto</a>
- &#8226;   <a href="#app.auth.store">app.auth.store</a>
  &#8226;   <a href="#app.canbus.zlg_zcan">app.canbus.zlg_zcan</a>
  &#8226;   <a href="#app.cloud_auth.crypto">app.cloud_auth.crypto</a>
  &#8226;   <a href="#app.cloud_auth.paths">app.cloud_auth.paths</a>
@@ -13226,10 +13194,7 @@ imports:
   </div>
   <div class="import">
 imported by:
-    <a href="#app.auth.crypto">app.auth.crypto</a>
- &#8226;   <a href="#app.auth.service">app.auth.service</a>
- &#8226;   <a href="#app.auth.store">app.auth.store</a>
- &#8226;   <a href="#app.canbus.zlg_zcan">app.canbus.zlg_zcan</a>
+    <a href="#app.canbus.zlg_zcan">app.canbus.zlg_zcan</a>
  &#8226;   <a href="#app.cloud_auth.license_service">app.cloud_auth.license_service</a>
  &#8226;   <a href="#app.cloud_auth.license_store">app.cloud_auth.license_store</a>
  &#8226;   <a href="#app.cloud_auth.machine_keys">app.cloud_auth.machine_keys</a>
@@ -13380,8 +13345,7 @@ imports:
   </div>
   <div class="import">
 imported by:
-    <a href="#app.auth.crypto">app.auth.crypto</a>
- &#8226;   <a href="#app.cloud_auth.machine_keys">app.cloud_auth.machine_keys</a>
+    <a href="#app.cloud_auth.machine_keys">app.cloud_auth.machine_keys</a>
  &#8226;   <a href="#app.cloud_auth.service">app.cloud_auth.service</a>
  &#8226;   <a href="#argon2._utils">argon2._utils</a>
  &#8226;   <a href="#can.broadcastmanager">can.broadcastmanager</a>
@@ -13676,6 +13640,7 @@ imported by:
  &#8226;   <a href="#ftplib">ftplib</a>
  &#8226;   <a href="#gettext">gettext</a>
  &#8226;   <a href="#glob">glob</a>
+ &#8226;   <a href="#html">html</a>
  &#8226;   <a href="#http.client">http.client</a>
  &#8226;   <a href="#http.cookiejar">http.cookiejar</a>
  &#8226;   <a href="#importlib.metadata">importlib.metadata</a>
@@ -13887,8 +13852,7 @@ imports:
   </div>
   <div class="import">
 imported by:
-    <a href="#app.auth.service">app.auth.service</a>
- &#8226;   <a href="#multiprocessing.shared_memory">multiprocessing.shared_memory</a>
+    <a href="#multiprocessing.shared_memory">multiprocessing.shared_memory</a>
 
   </div>
 
@@ -14088,8 +14052,7 @@ imports:
   </div>
   <div class="import">
 imported by:
-    <a href="#app.auth.store">app.auth.store</a>
- &#8226;   <a href="#app.storage.audit">app.storage.audit</a>
+    <a href="#app.storage.audit">app.storage.audit</a>
  &#8226;   <a href="#app.sync.outbox">app.sync.outbox</a>
  &#8226;   <a href="#can.io.sqlite">can.io.sqlite</a>
  &#8226;   <a href="#sqlite3">sqlite3</a>
@@ -14440,7 +14403,6 @@ imported by:
  &#8226;   <a href="#_pydecimal">_pydecimal</a>
  &#8226;   <a href="#_pyi_rth_utils">_pyi_rth_utils</a>
  &#8226;   <a href="#annotationlib">annotationlib</a>
- &#8226;   <a href="#app.auth.crypto">app.auth.crypto</a>
  &#8226;   <a href="#app.canbus.zlg_zcan">app.canbus.zlg_zcan</a>
  &#8226;   <a href="#app.cloud_auth.license_service">app.cloud_auth.license_service</a>
  &#8226;   <a href="#app.cloud_auth.paths">app.cloud_auth.paths</a>
@@ -14668,8 +14630,7 @@ imports:
   </div>
   <div class="import">
 imported by:
-    <a href="#app.auth.store">app.auth.store</a>
- &#8226;   <a href="#app.gui.main_window">app.gui.main_window</a>
+    <a href="#app.gui.main_window">app.gui.main_window</a>
  &#8226;   <a href="#app.storage.audit">app.storage.audit</a>
  &#8226;   <a href="#ctypes.util">ctypes.util</a>
  &#8226;   <a href="#importlib.resources._common">importlib.resources._common</a>
@@ -15306,9 +15267,7 @@ imports:
   </div>
   <div class="import">
 imported by:
-    <a href="#app.auth.crypto">app.auth.crypto</a>
- &#8226;   <a href="#app.auth.service">app.auth.service</a>
- &#8226;   <a href="#app.cloud_auth.machine_keys">app.cloud_auth.machine_keys</a>
+    <a href="#app.cloud_auth.machine_keys">app.cloud_auth.machine_keys</a>
  &#8226;   <a href="#app.storage.audit">app.storage.audit</a>
 
   </div>
@@ -15505,8 +15464,7 @@ imported by:
   <a name="winreg"></a>
   <tt>winreg</tt> <span class="moduletype"><i>(builtin module)</i></span>  <div class="import">
 imported by:
-    <a href="#app.auth.crypto">app.auth.crypto</a>
- &#8226;   <a href="#importlib._bootstrap_external">importlib._bootstrap_external</a>
+    <a href="#importlib._bootstrap_external">importlib._bootstrap_external</a>
  &#8226;   <a href="#mimetypes">mimetypes</a>
  &#8226;   <a href="#platform">platform</a>
  &#8226;   <a href="#urllib.request">urllib.request</a>

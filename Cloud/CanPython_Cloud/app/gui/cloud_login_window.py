@@ -31,6 +31,7 @@ class CloudLoginWindow(QMainWindow):
         authenticated: Callable[[CloudAuthSession], None],
         icon_path: Path,
     ) -> None:
+        """初始化 CloudLoginWindow，保存依赖并建立默认状态。"""
         super().__init__()
         self.service = service
         self.authenticated = authenticated
@@ -53,6 +54,7 @@ class CloudLoginWindow(QMainWindow):
         self._style()
 
     def _shell(self, icon_path: Path) -> QWidget:
+        """执行shell内部辅助逻辑。"""
         root = AnimatedGradientWidget()
         root.setObjectName("background")
         layout = QVBoxLayout(root)
@@ -103,6 +105,7 @@ class CloudLoginWindow(QMainWindow):
 
     @staticmethod
     def _edit(placeholder: str, password: bool = False) -> QLineEdit:
+        """执行edit内部辅助逻辑。"""
         edit = QLineEdit()
         edit.setPlaceholderText(placeholder)
         if password:
@@ -111,12 +114,14 @@ class CloudLoginWindow(QMainWindow):
 
     @staticmethod
     def _heading(text: str) -> QLabel:
+        """执行heading内部辅助逻辑。"""
         label = QLabel(text)
         label.setObjectName("heading")
         label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         return label
 
     def _login_page(self) -> QWidget:
+        """执行login page内部辅助逻辑。"""
         page = QWidget()
         layout = QVBoxLayout(page)
         layout.setContentsMargins(8, 4, 8, 0)
@@ -161,12 +166,14 @@ class CloudLoginWindow(QMainWindow):
         return page
 
     def _action_button(self, title: str, callback) -> QPushButton:
+        """执行action button内部辅助逻辑。"""
         button = QPushButton(title)
         button.setObjectName("action")
         button.clicked.connect(callback)
         return button
 
     def _register_page(self) -> QWidget:
+        """创建或保存register page相关数据或处理结果。"""
         page = QWidget()
         layout = QVBoxLayout(page)
         layout.setContentsMargins(8, 0, 8, 0)
@@ -192,6 +199,7 @@ class CloudLoginWindow(QMainWindow):
         return page
 
     def _password_reset_page(self) -> QWidget:
+        """执行password reset page内部辅助逻辑。"""
         page = QWidget()
         layout = QVBoxLayout(page)
         layout.setContentsMargins(8, 0, 8, 0)
@@ -233,6 +241,7 @@ class CloudLoginWindow(QMainWindow):
         return page
 
     def _credentials(self) -> tuple[str, str]:
+        """执行credentials内部辅助逻辑。"""
         username = self.username.text().strip()
         password = self.password.text()
         if not username or not password:
@@ -240,6 +249,7 @@ class CloudLoginWindow(QMainWindow):
         return username, password
 
     def apply_password_reset(self) -> None:
+        """提交密码重置申请并等待管理员审核。"""
         try:
             username = self.reset_username.text().strip()
             if not username:
@@ -253,6 +263,7 @@ class CloudLoginWindow(QMainWindow):
             show_notice(self, "忘记密码", str(exc), level="warning")
 
     def query_password_reset(self) -> None:
+        """查询并返回query password reset相关数据或处理结果。"""
         try:
             result = self.service.password_reset_status()
             message = f"当前审核状态：{review_status_text(result['status'])}"
@@ -263,6 +274,7 @@ class CloudLoginWindow(QMainWindow):
             show_notice(self, "查询审核", str(exc), level="warning")
 
     def complete_password_reset(self) -> None:
+        """审核通过后提交并保存新密码。"""
         if not self.reset_password.text():
             show_notice(self, "修改密码", "请输入新密码", level="warning")
             return
@@ -281,6 +293,7 @@ class CloudLoginWindow(QMainWindow):
             show_notice(self, "修改密码", str(exc), level="warning")
 
     def register(self) -> None:
+        """向服务器提交账号注册申请。"""
         if self.register_password.text() != self.register_confirm.text():
             show_notice(self, "注册信息", "两次输入的密码不一致", level="warning")
             return
@@ -301,6 +314,7 @@ class CloudLoginWindow(QMainWindow):
             show_notice(self, "注册失败", str(exc), level="error")
 
     def check_and_claim(self) -> None:
+        """校验check and claim相关数据或处理结果。"""
         try:
             result = self.service.check_and_claim()
             if result.get("installed"):
@@ -323,6 +337,7 @@ class CloudLoginWindow(QMainWindow):
             show_notice(self, "许可证领取", str(exc), level="warning")
 
     def online_login(self) -> None:
+        """通过服务器校验账号密码并建立在线会话。"""
         try:
             username, password = self._credentials()
             self._complete_login(self.service.online_login(username, password))
@@ -330,6 +345,7 @@ class CloudLoginWindow(QMainWindow):
             show_notice(self, "在线登录失败", str(exc), level="warning")
 
     def offline_login(self) -> None:
+        """校验账号、密码、本机标识和离线许可证。"""
         try:
             username, password = self._credentials()
             self._complete_login(self.service.offline_login(username, password))
@@ -337,6 +353,7 @@ class CloudLoginWindow(QMainWindow):
             show_notice(self, "离线登录失败", str(exc), level="warning")
 
     def import_license(self) -> None:
+        """处理import license对应的业务流程。"""
         path, _ = QFileDialog.getOpenFileName(
             self, "选择离线许可证", str(runtime_root()), "CAN许可证 (*.canlic)"
         )
@@ -362,6 +379,7 @@ class CloudLoginWindow(QMainWindow):
         self.authenticated(session)
 
     def _style(self) -> None:
+        """执行style内部辅助逻辑。"""
         self.setStyleSheet("""
             #background { border-radius: 12px; border: 1px solid #b9c9dc; }
             QFrame#card { background: rgba(255, 255, 255, 42); border: none; }
@@ -401,10 +419,12 @@ class CloudLoginWindow(QMainWindow):
             event.accept()
 
     def mouseMoveEvent(self, event) -> None:  # noqa: N802 - Qt接口命名
+        """处理鼠标移动并更新拖动交互。"""
         if self._drag_position is not None and event.buttons() & Qt.MouseButton.LeftButton:
             self.move(event.globalPosition().toPoint() - self._drag_position)
             event.accept()
 
     def mouseReleaseEvent(self, event) -> None:  # noqa: N802 - Qt接口命名
+        """处理鼠标释放并结束当前交互。"""
         self._drag_position = None
         event.accept()

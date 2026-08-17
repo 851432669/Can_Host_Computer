@@ -9,23 +9,28 @@ const BASE_NAVIGATION = Object.freeze([
   "registrations",
   "password-resets",
   "records",
+  "tickets",
 ]);
 
 const SUPER_NAVIGATION = Object.freeze([
+  "web-admin-accounts",
   "web-admin-registrations",
   "web-admin-password-resets",
 ]);
 
+/** 处理visibleNavigation对应的前端交互。 */
 export function visibleNavigation(role) {
   if (role === "SUPER_ADMIN") return [...BASE_NAVIGATION, ...SUPER_NAVIGATION];
   if (role === "WEB_ADMIN") return [...BASE_NAVIGATION];
   return [];
 }
 
+/** 处理canSoftDelete对应的前端交互。 */
 export function canSoftDelete(role) {
   return role === "SUPER_ADMIN";
 }
 
+/** 处理canUseAdminPortal对应的前端交互。 */
 export function canUseAdminPortal(role) {
   return role === "WEB_ADMIN" || role === "SUPER_ADMIN";
 }

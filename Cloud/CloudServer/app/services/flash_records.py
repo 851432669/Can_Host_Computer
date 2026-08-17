@@ -14,12 +14,15 @@ from app.core.time import ensure_utc
 
 
 class FlashRecordService:
+    """集中实现 FlashRecord 相关业务规则与流程。"""
     def __init__(self, db: Session):
+        """初始化 FlashRecordService，保存依赖并建立默认状态。"""
         self.db = db
         self.records = FlashRecordRepository(db)
         self.audit = AuditRepository(db)
 
     def ingest(self, payload: FlashRecordCreate, operator: User) -> FlashRecord:
+        """幂等接收并保存上位机上传的烧录记录。"""
         existing = self.records.by_event_id(payload.event_id)
         if existing:
             # 客户端断网补传可能重复提交，同一 event_id 直接返回已有记录。
@@ -59,6 +62,7 @@ class FlashRecordService:
         page: int,
         page_size: int,
     ) -> Page[FlashRecordView]:
+        """查询并返回search相关数据或处理结果。"""
         started_from = ensure_utc(started_from) if started_from else None
         started_to = ensure_utc(started_to) if started_to else None
         items, total = self.records.search(

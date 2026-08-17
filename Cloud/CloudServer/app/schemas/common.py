@@ -9,6 +9,7 @@ Item = TypeVar("Item")
 
 
 class Page(BaseModel, Generic[Item]):
+    """定义 Page 接口响应数据模型。"""
     items: list[Item]
     total: int
     page: int

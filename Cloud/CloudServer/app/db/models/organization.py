@@ -8,6 +8,7 @@ from app.db.models.mixins import TimestampMixin
 
 
 class Organization(Base, TimestampMixin):
+    """定义 Organization 数据库实体及字段关系。"""
     __tablename__ = "organizations"
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)

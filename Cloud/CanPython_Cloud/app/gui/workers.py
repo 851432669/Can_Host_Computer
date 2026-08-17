@@ -20,6 +20,7 @@ class OperationWorker(QObject):
 
     def __init__(self, operation: str, interface: str, channel: str, bitrate: int,
                  firmware: str = "", key: str = "") -> None:
+        """初始化 OperationWorker，保存依赖并建立默认状态。"""
         super().__init__()
         self.operation = operation
         self.interface = interface
@@ -30,6 +31,7 @@ class OperationWorker(QObject):
 
     @pyqtSlot()
     def run(self) -> None:
+        """执行当前任务并返回处理结果。"""
         host = None
         result: object = None
         error_message = ""

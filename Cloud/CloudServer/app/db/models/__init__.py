@@ -4,6 +4,7 @@ from app.db.models.audit import AuditEvent
 from app.db.models.authorization import Authorization, AuthorizationRequest, SigningKey
 from app.db.models.flash_record import FlashRecord
 from app.db.models.license import OfflineLicense, RegistrationApplication
+from app.db.models.support_ticket import SupportTicket, SupportTicketReply
 from app.db.models.organization import Organization
 from app.db.models.password_reset import PasswordResetApplication
 from app.db.models.session import LoginSession

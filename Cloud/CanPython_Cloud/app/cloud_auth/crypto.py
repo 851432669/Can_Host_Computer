@@ -21,10 +21,12 @@ AAD = b"STM32-CAN-CLOUD-LICENSE-V1"
 
 
 def canonical_json(value: object) -> bytes:
+    """按稳定字段顺序生成用于签名校验的 JSON 字节。"""
     return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
 
 
 def _key(secret: bytes, salt: bytes) -> bytes:
+    """执行key内部辅助逻辑。"""
     return HKDF(algorithm=hashes.SHA256(), length=32, salt=salt, info=AAD).derive(secret)
 
 
@@ -44,6 +46,7 @@ def issue_encrypted_license(payload: dict, machine_public_key: X25519PublicKey,
 
 def decrypt_license(blob: bytes, private_key: X25519PrivateKey,
                     signing_public_key: Ed25519PublicKey, machine_id: str) -> dict:
+    """解密并验证服务器签发的离线许可证。"""
     try:
         if blob[:8] != MAGIC:
             raise ValueError("magic")

@@ -23,11 +23,8 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
-from ..auth import (
-    AuthSession,
-    RolePermissions,
-    permissions_for_role,
-)
+from ..auth.permissions import RolePermissions, permissions_for_role
+from ..cloud_auth.models import CloudAuthSession
 from ..storage import LocalAuditStore, collect_firmware_audit
 from ..cloud_auth.server_config import cloud_server_url
 from ..sync.outbox import CloudOutbox
@@ -79,9 +76,11 @@ class _MirroredLabel:
     """把状态文本同步到连接页和烧录页，控制逻辑无需关心页面数量。"""
 
     def __init__(self, *labels: QLabel) -> None:
+        """初始化 _MirroredLabel，保存依赖并建立默认状态。"""
         self.labels = labels
 
     def setText(self, text: str) -> None:
+        """更新setText相关数据或处理结果。"""
         for label in self.labels:
             label.setText(text)
 
@@ -90,9 +89,10 @@ class MainWindow(QMainWindow):
     """CAN升级主窗口；账号来源可以是云端在线会话或机器许可证会话。"""
 
     def __init__(
-        self, session: AuthSession | None = None,
-        logout_callback=None,
+        self, session: CloudAuthSession | None = None,
+        logout_callback=None, cloud_service=None,
     ) -> None:
+        """初始化 MainWindow，保存依赖并建立默认状态。"""
         super().__init__()
         self._auth_session = session
         self._operator_username = session.username if session else "LOCAL"
@@ -108,6 +108,7 @@ class MainWindow(QMainWindow):
         self.resize(1100, 720)
         self.setMinimumSize(980, 650)
         self._logout_callback = logout_callback
+        self._cloud_service = cloud_service
         self._thread: QThread | None = None
         self._worker: OperationWorker | None = None
         self._operation_name = ""
@@ -172,10 +173,10 @@ class MainWindow(QMainWindow):
             self.start_operation,
             self._permissions,
         )
-        fallback_session = self._auth_session or AuthSession(
-            self._operator_username, "", "", "USER", ""
+        fallback_session = self._auth_session or CloudAuthSession(
+            self._operator_username, "", "USER", "", "", "OFFLINE"
         )
-        self.user_page = UserPage(fallback_session, self.logout)
+        self.user_page = UserPage(fallback_session, self.logout, self._cloud_service)
         self.page_stack = QStackedWidget()
         for page in (self.connection_page, self.flash_page, self.user_page):
             self.page_stack.addWidget(page)
@@ -243,12 +244,13 @@ class MainWindow(QMainWindow):
         self._apply_style()
         self.refresh_usage_history()
 
-    def update_cloud_session(self, session: AuthSession) -> None:
+    def update_cloud_session(self, session: CloudAuthSession) -> None:
         """在线心跳同步授权后刷新当前内存会话与用户中心。"""
         self._auth_session = session
         self.user_page.update_session(session)
 
     def _show_page(self, index: int) -> None:
+        """绑定或切换show page相关数据或处理结果。"""
         self.page_stack.setCurrentIndex(index)
         for button_index, button in enumerate(self.navigation_buttons):
             button.setChecked(button_index == index)
@@ -281,6 +283,7 @@ class MainWindow(QMainWindow):
             self.close()
 
     def _apply_style(self) -> None:
+        """创建或保存apply style相关数据或处理结果。"""
         self.setStyleSheet("""
             QMainWindow { background: #f4f7fb; }
             QWidget#navigation { background: #1f2d3d; }
@@ -337,6 +340,7 @@ class MainWindow(QMainWindow):
         self._settings.sync()
 
     def update_channel_options(self, interface_name: str) -> None:
+        """更新update channel options相关数据或处理结果。"""
         backend = INTERFACES.get(interface_name, "pcan")
         values = CHANNEL_OPTIONS[backend]
         current = self.channel.currentText()
@@ -348,6 +352,7 @@ class MainWindow(QMainWindow):
         self.channel.blockSignals(False)
 
     def choose_firmware(self) -> None:
+        """打开文件选择器并载入 BIN 或 HEX 固件。"""
         current = self.firmware.text().strip()
         initial_path = current if current else ""
         path, _ = QFileDialog.getOpenFileName(
@@ -357,11 +362,13 @@ class MainWindow(QMainWindow):
             self.firmware.setText(path)
 
     def choose_key(self) -> None:
+        """选择并校验固件加密密钥文件。"""
         path, _ = QFileDialog.getOpenFileName(self, "选择密钥", "", "密钥 (*.hex *.bin);;所有文件 (*.*)")
         if path:
             self.key.setText(path)
 
     def _start(self, operation: str) -> None:
+        """创建或保存start相关数据或处理结果。"""
         if self._operation_running:
             if operation != "probe":
                 if self._operation_name == "flash":
@@ -403,6 +410,7 @@ class MainWindow(QMainWindow):
 
     @staticmethod
     def _operation_text(operation: str) -> str:
+        """执行operation text内部辅助逻辑。"""
         return {
             "flash": "烧录并运行App",
             "jump": "运行App",
@@ -411,6 +419,7 @@ class MainWindow(QMainWindow):
         }.get(operation, operation)
 
     def _set_connection_selectors_enabled(self, enabled: bool) -> None:
+        """更新set connection selectors enabled相关数据或处理结果。"""
         self.interface.setEnabled(enabled)
         self.channel.setEnabled(enabled)
         self.bitrate.setEnabled(enabled)
@@ -429,16 +438,19 @@ class MainWindow(QMainWindow):
             self._clear_boot_countdown()
 
     def _clear_boot_countdown(self) -> None:
+        """清理clear boot countdown相关数据或处理结果。"""
         self._boot_recovery_deadline = None
         self.auto_recovery_status.setText("自动恢复：--")
 
     def _update_boot_countdown(self) -> None:
+        """更新update boot countdown相关数据或处理结果。"""
         if self._boot_recovery_deadline is None:
             return
         remaining = max(0, int(self._boot_recovery_deadline - time.monotonic() + 0.999))
         self.auto_recovery_status.setText(f"自动恢复：{remaining}s")
 
     def _run_pending_operation(self, delay_ms: int = 0) -> None:
+        """执行run pending operation内部辅助逻辑。"""
         operation = self._pending_operation
         self._pending_operation = None
         if operation and self._connected and not self._disconnect_requested:
@@ -446,6 +458,7 @@ class MainWindow(QMainWindow):
             QTimer.singleShot(delay_ms, lambda op=operation: self._start(op))
 
     def connect_can(self) -> None:
+        """按照界面选择连接 CAN 适配器并启动状态轮询。"""
         if self._connected:
             self._finish_audit_session("用户断开CAN")
             self._disconnect_requested = True
@@ -470,6 +483,7 @@ class MainWindow(QMainWindow):
         self._start("connect")
 
     def update_progress(self, done: int, total: int) -> None:
+        """刷新固件分包序号、总包数和进度条。"""
         total_packets = (total + 3) // 4
         current_packet = (done + 3) // 4 if done else 0
         self.progress.setText(
@@ -479,11 +493,13 @@ class MainWindow(QMainWindow):
         self.progress_bar.setValue(min(done, total))
 
     def probe_status(self) -> None:
+        """查询 STM32 当前 Boot/App 状态及运行分区。"""
         if self._connected and not self._probe_running and not self._operation_running:
             self._probe_running = True
             self._start("probe")
 
     def start_operation(self, operation: str) -> None:
+        """校验前置条件并启动升级控制操作。"""
         if operation == "rollback" and not self._permissions.can_switch_app:
             # 页面隐藏是交互层限制，此处再做一次控制器校验，防止脚本或误调用绕过。
             QMessageBox.warning(self, "权限不足", "普通用户不能使用App切换功能")
@@ -549,6 +565,7 @@ class MainWindow(QMainWindow):
             self.log.appendPlainText("本地记录写入失败：" + str(exc))
 
     def _finish_audit_session(self, reason: str) -> None:
+        """更新finish audit session相关数据或处理结果。"""
         if self._session_id is None:
             return
         try:
@@ -559,6 +576,7 @@ class MainWindow(QMainWindow):
             self._session_id = None
 
     def _start_audit_upgrade(self) -> None:
+        """创建或保存start audit upgrade相关数据或处理结果。"""
         if self._session_id is None or self._active_upgrade_id is not None:
             return
         try:
@@ -634,11 +652,13 @@ class MainWindow(QMainWindow):
         self._sync_thread.start()
 
     def _cloud_sync_finished(self) -> None:
+        """执行cloud sync finished内部辅助逻辑。"""
         if self._sync_thread is not None:
             self._sync_thread.deleteLater()
             self._sync_thread = None
 
     def _set_busy(self, busy: bool, operation: str = "") -> None:
+        """更新set busy相关数据或处理结果。"""
         self.connect_button.setEnabled(not busy)
         # 烧录协议不能被其他命令打断；普通短命令执行时仍允许下一条命令排队。
         actions_enabled = not (busy and operation == "flash")
@@ -647,6 +667,7 @@ class MainWindow(QMainWindow):
             widget.setEnabled(actions_enabled)
 
     def operation_finished(self, result: object) -> None:
+        """收尾成功操作并刷新设备状态和审计记录。"""
         operation = self._operation_name
         self._operation_running = False
         if operation not in ("connect", "probe"):
@@ -711,6 +732,7 @@ class MainWindow(QMainWindow):
             self._poll_timer.start()
 
     def operation_failed(self, message: str) -> None:
+        """记录失败原因并恢复界面可操作状态。"""
         operation = self._operation_name
         self._operation_running = False
         if operation not in ("connect", "probe"):
@@ -752,6 +774,7 @@ class MainWindow(QMainWindow):
 
 
 def run_gui() -> int:
+    """创建 Qt 应用并进入上位机界面事件循环。"""
     app = QApplication.instance() or QApplication([])
     app.setWindowIcon(QIcon(str(application_icon_path())))
     from ..cloud_auth.service import CloudAuthenticationService
@@ -767,6 +790,7 @@ def run_gui() -> int:
     windows: dict[str, QMainWindow] = {}
 
     def show_login() -> None:
+        """绑定或切换show login相关数据或处理结果。"""
         from .cloud_login_window import CloudLoginWindow
 
         login_window = CloudLoginWindow(auth_service, authenticated, application_icon_path())
@@ -774,21 +798,24 @@ def run_gui() -> int:
         login_window.show()
 
     def logout(window: MainWindow) -> None:
+        """注销当前在线会话并清理本地会话状态。"""
         presence.stop(notify_server=True)
         show_login()
         windows.pop("main", None)
         window.close()
 
-    def authenticated(session: AuthSession) -> None:
+    def authenticated(session: CloudAuthSession) -> None:
+        """处理authenticated对应的业务流程。"""
         presence.start(session)
-        window = MainWindow(session, logout)
+        window = MainWindow(session, logout, auth_service)
         windows["main"] = window
         window.show()
         login = windows.pop("login", None)
         if login is not None:
             login.close()
 
-    def update_online_session(session: AuthSession) -> None:
+    def update_online_session(session: CloudAuthSession) -> None:
+        """更新update online session相关数据或处理结果。"""
         window = windows.get("main")
         if window is not None:
             window.update_cloud_session(session)

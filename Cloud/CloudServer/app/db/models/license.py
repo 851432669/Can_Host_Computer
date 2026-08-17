@@ -11,6 +11,7 @@ from app.db.base import Base
 
 
 class RegistrationApplication(Base):
+    """定义 RegistrationApplication 数据库实体及字段关系。"""
     __tablename__ = "registration_applications"
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
@@ -31,6 +32,7 @@ class RegistrationApplication(Base):
 
 
 class OfflineLicense(Base):
+    """定义 OfflineLicense 数据库实体及字段关系。"""
     __tablename__ = "offline_licenses"
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)

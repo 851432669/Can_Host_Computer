@@ -15,6 +15,7 @@ router = APIRouter(prefix="/flash-records", tags=["烧录记录"])
 
 @router.post("", response_model=FlashRecordView, status_code=status.HTTP_201_CREATED)
 def create_record(payload: FlashRecordCreate, user: CurrentUser, db: DbSession):
+    """创建或保存create record相关数据或处理结果。"""
     return FlashRecordService(db).ingest(payload, user)
 
 
@@ -32,6 +33,7 @@ def list_records(
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=20, ge=1, le=100),
 ):
+    """查询并返回list records相关数据或处理结果。"""
     return FlashRecordService(db).search(
         device_uid=device_uid,
         operator_username=operator_username,

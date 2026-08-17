@@ -27,6 +27,7 @@ def list_users(
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=20, ge=1, le=100),
 ):
+    """查询并返回list users相关数据或处理结果。"""
     repository = UserRepository(db)
     if account_status == "DELETED" and not is_super_admin(admin.role):
         from fastapi import HTTPException
@@ -57,6 +58,7 @@ def update_user_authorization(
     public_id: str, payload: AccountAuthorizationUpdate,
     admin: AdminUser, db: DbSession,
 ):
+    """更新update user authorization相关数据或处理结果。"""
     return AccountAdminService(db).update_authorization(public_id, payload, admin)
 
 
@@ -64,9 +66,11 @@ def update_user_authorization(
 def revoke_user_authorization(
     public_id: str, admin: AdminUser, db: DbSession,
 ):
+    """处理revoke user authorization对应的业务流程。"""
     return AccountAdminService(db).revoke_authorization(public_id, admin)
 
 
 @router.post("/{public_id}/soft-delete", response_model=UserView)
 def soft_delete_user(public_id: str, admin: SuperAdminUser, db: DbSession):
+    """逻辑注销账号并保留审计关联数据。"""
     return AccountAdminService(db).soft_delete(public_id, admin)

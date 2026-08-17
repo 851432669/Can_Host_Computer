@@ -17,6 +17,7 @@ def is_web_admin(role: str) -> bool:
 
 
 def is_super_admin(role: str) -> bool:
+    """处理is super admin对应的业务流程。"""
     return str(role).upper() == SUPER_ADMIN
 
 

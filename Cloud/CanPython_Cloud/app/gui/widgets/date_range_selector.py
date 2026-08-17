@@ -22,6 +22,7 @@ class DateRangeSelector(QWidget):
     range_changed = pyqtSignal()
 
     def __init__(self) -> None:
+        """初始化 DateRangeSelector，保存依赖并建立默认状态。"""
         super().__init__()
         self._enabled = True
         self._tracks_now = True
@@ -88,6 +89,7 @@ class DateRangeSelector(QWidget):
 
     @staticmethod
     def _start_of_day(date: QDate) -> QDateTime:
+        """创建或保存start of day相关数据或处理结果。"""
         return QDateTime(date, QTime(0, 0, 0))
 
     def reset(self, emit_signal: bool = True) -> None:
@@ -111,6 +113,7 @@ class DateRangeSelector(QWidget):
         return self._start.toMSecsSinceEpoch(), self._end.toMSecsSinceEpoch()
 
     def _update_button_text(self) -> None:
+        """更新update button text相关数据或处理结果。"""
         if not self._enabled:
             self.button.setText("  全部时间")
             return
@@ -135,10 +138,12 @@ class DateRangeSelector(QWidget):
         self._popup.raise_()
 
     def _set_editors_enabled(self, enabled: bool) -> None:
+        """更新set editors enabled相关数据或处理结果。"""
         self.start_editor.setEnabled(enabled)
         self.end_editor.setEnabled(enabled)
 
     def _set_staged_range(self, start: QDateTime, end: QDateTime) -> None:
+        """更新set staged range相关数据或处理结果。"""
         self._changing_popup = True
         self._staged_enabled = True
         self._staged_tracks_now = True
@@ -148,39 +153,47 @@ class DateRangeSelector(QWidget):
         self._changing_popup = False
 
     def _manual_time_changed(self) -> None:
+        """执行manual time changed内部辅助逻辑。"""
         if not self._changing_popup:
             self._staged_enabled = True
             self._staged_tracks_now = False
             self._set_editors_enabled(True)
 
     def _choose_today(self) -> None:
+        """执行choose today内部辅助逻辑。"""
         now = QDateTime.currentDateTime()
         self._set_staged_range(self._start_of_day(now.date()), now)
 
     def _choose_last_7_days(self) -> None:
+        """执行choose last 7 days内部辅助逻辑。"""
         now = QDateTime.currentDateTime()
         self._set_staged_range(self._start_of_day(now.date().addDays(-6)), now)
 
     def _choose_this_week(self) -> None:
+        """执行choose this week内部辅助逻辑。"""
         now = QDateTime.currentDateTime()
         monday = now.date().addDays(1 - now.date().dayOfWeek())
         self._set_staged_range(self._start_of_day(monday), now)
 
     def _choose_last_30_days(self) -> None:
+        """执行choose last 30 days内部辅助逻辑。"""
         now = QDateTime.currentDateTime()
         self._set_staged_range(self._start_of_day(now.date().addDays(-29)), now)
 
     def _choose_this_month(self) -> None:
+        """执行choose this month内部辅助逻辑。"""
         now = QDateTime.currentDateTime()
         first_day = QDate(now.date().year(), now.date().month(), 1)
         self._set_staged_range(self._start_of_day(first_day), now)
 
     def _choose_all(self) -> None:
+        """执行choose all内部辅助逻辑。"""
         self._staged_enabled = False
         self._staged_tracks_now = False
         self._set_editors_enabled(False)
 
     def _apply_popup(self) -> None:
+        """创建或保存apply popup相关数据或处理结果。"""
         if (
             self._staged_enabled
             and self.start_editor.dateTime() > self.end_editor.dateTime()

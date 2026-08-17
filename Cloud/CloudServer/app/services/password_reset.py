@@ -20,12 +20,15 @@ from app.services.roles import license_role
 
 
 class PasswordResetService:
+    """集中实现 PasswordReset 相关业务规则与流程。"""
     def __init__(self, db):
+        """初始化 PasswordResetService，保存依赖并建立默认状态。"""
         self.db = db
         self.users = UserRepository(db)
         self.resets = PasswordResetRepository(db)
 
     def apply(self, payload):
+        """创建或保存apply相关数据或处理结果。"""
         user = self.users.by_normalized_username(normalize_username(payload.username))
         application = None if not user else self.db.scalar(select(RegistrationApplication).where(
             RegistrationApplication.user_id == user.id,
@@ -46,6 +49,7 @@ class PasswordResetService:
         )
 
     def _authenticate(self, public_id, payload):
+        """执行authenticate内部辅助逻辑。"""
         item = self.resets.by_public_id(public_id)
         if (not item or item.machine_id != payload.machine_id or
                 not verify_claim_token(payload.claim_token, item.claim_token_digest)):
@@ -53,6 +57,7 @@ class PasswordResetService:
         return item
 
     def status(self, public_id, payload):
+        """处理status对应的业务流程。"""
         item = self._authenticate(public_id, payload)
         return PasswordResetStatus(
             application_id=item.public_id, status=item.status,
@@ -60,6 +65,7 @@ class PasswordResetService:
         )
 
     def complete(self, public_id, payload):
+        """更新complete相关数据或处理结果。"""
         item = self._authenticate(public_id, payload)
         if item.status != "APPROVED":
             raise BusinessError("密码重置尚未批准", code="RESET_NOT_APPROVED", status_code=409)
@@ -99,11 +105,14 @@ class PasswordResetService:
 
 
 class PasswordResetAdminService:
+    """集中实现 PasswordResetAdmin 相关业务规则与流程。"""
     def __init__(self, db):
+        """初始化 PasswordResetAdminService，保存依赖并建立默认状态。"""
         self.db = db
         self.resets = PasswordResetRepository(db)
 
     def decide(self, public_id, payload, admin):
+        """保存管理员对当前申请的批准或拒绝决定。"""
         item = self.resets.by_public_id(public_id)
         if not item:
             raise BusinessError("密码重置申请不存在", code="RESET_NOT_FOUND", status_code=404)

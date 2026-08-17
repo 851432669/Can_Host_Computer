@@ -19,15 +19,19 @@ class CloudAuthorizationLostError(ValueError):
 
 
 class CloudAuthenticationService:
+    """集中实现 CloudAuthentication 相关业务规则与流程。"""
     def __init__(self, server_url: str | None = None, data_dir: Path | None = None):
+        """初始化 CloudAuthenticationService，保存依赖并建立默认状态。"""
         self.api = CloudAccountApi(server_url or cloud_server_url())
         self.licenses = CloudLicenseService(data_dir)
 
     @property
     def machine_id(self) -> str:
+        """计算用于离线许可证绑定的本机唯一标识。"""
         return self.licenses.keys.machine_id
 
     def apply_registration(self, username: str, display_name: str, password: str) -> PendingRegistration:
+        """提交注册资料并保存待审核申请信息。"""
         result = self.api.register({
             "username": username,
             "display_name": display_name,
@@ -45,6 +49,7 @@ class CloudAuthenticationService:
         return pending
 
     def check_and_claim(self) -> dict:
+        """校验check and claim相关数据或处理结果。"""
         pending = self.licenses.store.pending()
         if not pending:
             raise ValueError("请先注册账号")
@@ -69,6 +74,7 @@ class CloudAuthenticationService:
         }
 
     def online_login(self, username: str, password: str) -> CloudAuthSession:
+        """通过服务器校验账号密码并建立在线会话。"""
         if not username.strip() or not password:
             raise ValueError("请检查账号和密码是否输入正确")
         try:
@@ -96,7 +102,37 @@ class CloudAuthenticationService:
     def offline_login(
         self, username: str, password: str, path: Path | None = None
     ) -> CloudAuthSession:
+        """校验账号、密码、本机标识和离线许可证。"""
         return self.licenses.offline_login(username, password, path)
+
+    @staticmethod
+    def _online_token(session: CloudAuthSession) -> str:
+        """工单属于云端能力，离线许可证会话不允许访问。"""
+        if session.login_mode != "ONLINE" or not session.access_token:
+            raise ValueError("问题反馈和消息中心需要在线登录")
+        return session.access_token
+
+    def create_ticket(self, session: CloudAuthSession, payload: dict) -> dict:
+        """创建一条用户问题反馈工单。"""
+        return self.api.create_ticket(payload, self._online_token(session))
+
+    def tickets(self, session: CloudAuthSession, page: int = 1) -> dict:
+        """处理tickets对应的业务流程。"""
+        try:
+            return self.api.tickets(self._online_token(session), page)
+        except CloudServerError as exc:
+            # 兼容服务器尚未升级工单接口的过渡阶段，不显示英文Not Found。
+            if exc.status == 404:
+                return {"items": [], "total": 0, "page": page, "page_size": 20}
+            raise
+
+    def ticket_detail(self, session: CloudAuthSession, ticket_id: str) -> dict:
+        """处理ticket detail对应的业务流程。"""
+        return self.api.ticket_detail(ticket_id, self._online_token(session))
+
+    def ticket_unread_count(self, session: CloudAuthSession) -> int:
+        """处理ticket unread count对应的业务流程。"""
+        return self.api.ticket_unread_count(self._online_token(session))
 
     def heartbeat(self, session: CloudAuthSession) -> CloudAuthSession:
         """续报在线状态，并同步授权期限、角色和服务器签发的最新许可证。"""
@@ -126,9 +162,17 @@ class CloudAuthenticationService:
             session.refresh_token = refreshed["refresh_token"]
             result = self.api.heartbeat(session.access_token)
         self._apply_server_snapshot(session, result)
+        # 心跳本来就在后台线程中执行，在此顺带读取未读数，不阻塞Qt界面。
+        try:
+            session.unread_ticket_count = self.api.ticket_unread_count(
+                session.access_token
+            )
+        except Exception:
+            pass
         return session
 
     def _invalidate_local_authorization(self, message: str) -> None:
+        """清理invalidate local authorization相关数据或处理结果。"""
         self.licenses.store.remove_license()
         raise CloudAuthorizationLostError(message)
 
@@ -152,12 +196,14 @@ class CloudAuthenticationService:
             self.api.logout(session.access_token)
 
     def apply_password_reset(self, username: str):
+        """提交密码重置申请并等待管理员审核。"""
         result = self.api.apply_password_reset(username, self.machine_id)
         return self.licenses.store.save_pending_password_reset(
             result["application_id"], result["claim_token"], self.machine_id
         )
 
     def password_reset_status(self) -> dict:
+        """查询密码重置申请的审核状态。"""
         pending = self.licenses.store.pending_password_reset()
         if not pending:
             raise ValueError("本机没有等待审核的密码重置申请")
@@ -166,6 +212,7 @@ class CloudAuthenticationService:
         )
 
     def complete_password_reset(self, new_password: str) -> dict:
+        """审核通过后提交并保存新密码。"""
         pending = self.licenses.store.pending_password_reset()
         if not pending:
             raise ValueError("本机没有等待完成的密码重置申请")

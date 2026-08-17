@@ -6,6 +6,7 @@ from pathlib import Path
 
 
 def cloud_auth_data_dir() -> Path:
+    """处理cloud auth data dir对应的业务流程。"""
     override = os.environ.get("CAN_UPGRADE_DATA_DIR")
     if override:
         return Path(override) / "cloud_auth"
@@ -22,4 +23,5 @@ def runtime_root(executable: bool | None = None) -> Path:
 
 
 def runtime_license_path(executable: bool | None = None) -> Path:
+    """处理runtime license path对应的业务流程。"""
     return runtime_root(executable) / "offline.canlic"

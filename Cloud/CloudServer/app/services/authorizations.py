@@ -20,16 +20,20 @@ ROLE_PERMISSIONS = {
 
 
 def _iso_utc(value) -> str:
+    """执行iso utc内部辅助逻辑。"""
     return ensure_utc(value).isoformat(timespec="seconds").replace("+00:00", "Z")
 
 
 class AuthorizationService:
+    """集中实现 Authorization 相关业务规则与流程。"""
     def __init__(self, db: Session):
+        """初始化 AuthorizationService，保存依赖并建立默认状态。"""
         self.db = db
         self.requests = AuthorizationRepository(db)
         self.audit = AuditRepository(db)
 
     def review(self, public_id: str, payload: ReviewRequest, admin: User):
+        """审核授权申请并记录管理员决定。"""
         request = self.requests.by_public_id(public_id)
         if not request:
             raise BusinessError("授权申请不存在", code="REQUEST_NOT_FOUND", status_code=404)

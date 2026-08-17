@@ -32,6 +32,7 @@ class FlashPage(QWidget):
         operation_requested: Callable[[str], None],
         permissions: RolePermissions,
     ) -> None:
+        """初始化 FlashPage，保存依赖并建立默认状态。"""
         super().__init__()
         layout = QVBoxLayout(self)
         layout.setContentsMargins(22, 18, 22, 18)

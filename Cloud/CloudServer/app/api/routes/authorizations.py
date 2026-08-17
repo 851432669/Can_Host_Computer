@@ -29,6 +29,7 @@ def list_requests(
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=20, ge=1, le=100),
 ):
+    """查询并返回list requests相关数据或处理结果。"""
     items, total = AuthorizationRepository(db).list_by_status(
         request_status, (page - 1) * page_size, page_size
     )
@@ -55,6 +56,7 @@ def list_requests(
 def review_request(
     public_id: str, payload: ReviewRequest, admin: AdminUser, db: DbSession
 ):
+    """更新review request相关数据或处理结果。"""
     return AuthorizationService(db).review(public_id, payload, admin)
 
 
@@ -68,6 +70,7 @@ def get_signing_payload(public_id: str, _admin: AdminUser, db: DbSession):
 def submit_signature(
     public_id: str, payload: SignatureSubmit, admin: AdminUser, db: DbSession
 ):
+    """创建或保存submit signature相关数据或处理结果。"""
     return SigningService(db).submit_signature(public_id, payload, admin)
 
 
@@ -75,9 +78,11 @@ def submit_signature(
 def register_signing_key(
     payload: SigningKeyCreate, admin: AdminUser, db: DbSession
 ):
+    """创建或保存register signing key相关数据或处理结果。"""
     return SigningService(db).register_key(payload, admin)
 
 
 @router.get("/signing-keys", response_model=list[SigningKeyView])
 def list_signing_keys(_admin: AdminUser, db: DbSession):
+    """查询并返回list signing keys相关数据或处理结果。"""
     return AuthorizationRepository(db).list_keys()

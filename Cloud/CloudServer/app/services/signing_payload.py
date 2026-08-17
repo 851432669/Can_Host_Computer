@@ -14,4 +14,5 @@ def canonical_payload(data: dict) -> bytes:
 
 
 def payload_sha256(data: dict) -> str:
+    """构建或格式化payload sha256相关数据或处理结果。"""
     return hashlib.sha256(canonical_payload(data)).hexdigest()

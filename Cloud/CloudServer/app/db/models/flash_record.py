@@ -11,6 +11,7 @@ from app.db.base import Base
 
 
 class FlashRecord(Base):
+    """定义 FlashRecord 数据库实体及字段关系。"""
     __tablename__ = "flash_records"
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)

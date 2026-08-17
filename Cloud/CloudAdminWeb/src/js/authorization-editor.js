@@ -2,6 +2,7 @@
 
 export const DEFAULT_AUTHORIZATION_DAYS = 7;
 
+/** 处理authorizationDays对应的前端交互。 */
 export function authorizationDays(startValue, endValue) {
   const milliseconds = new Date(endValue).getTime() - new Date(startValue).getTime();
   if (!Number.isFinite(milliseconds) || milliseconds <= 0) return 0;
@@ -9,6 +10,7 @@ export function authorizationDays(startValue, endValue) {
   return Math.round(milliseconds / 86400000);
 }
 
+/** 处理endFromDays对应的前端交互。 */
 export function endFromDays(startValue, daysValue) {
   const start = new Date(startValue);
   const days = Math.round(Number(daysValue));
@@ -18,6 +20,7 @@ export function endFromDays(startValue, daysValue) {
   return new Date(start.getTime() + days * 86400000);
 }
 
+/** 处理utcDate对应的前端交互。 */
 function utcDate(value) {
   if (value instanceof Date) return value;
   const text = String(value || "").trim();
@@ -26,10 +29,12 @@ function utcDate(value) {
   return new Date(normalized);
 }
 
+/** 处理twoDigits对应的前端交互。 */
 function twoDigits(value) {
   return String(value).padStart(2, "0");
 }
 
+/** 处理utcIsoToBeijingInput对应的前端交互。 */
 export function utcIsoToBeijingInput(value) {
   if (!value) return "";
   const source = utcDate(value);
@@ -40,6 +45,7 @@ export function utcIsoToBeijingInput(value) {
     + `T${twoDigits(beijing.getUTCHours())}:${twoDigits(beijing.getUTCMinutes())}:${twoDigits(beijing.getUTCSeconds())}`;
 }
 
+/** 处理beijingInputToUtcIso对应的前端交互。 */
 export function beijingInputToUtcIso(value) {
   const match = String(value || "").match(
     /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?$/,

@@ -17,12 +17,15 @@ from app.services.roles import is_super_admin
 
 
 class AccountAdminService:
+    """集中实现 AccountAdmin 相关业务规则与流程。"""
     def __init__(self, db):
+        """初始化 AccountAdminService，保存依赖并建立默认状态。"""
         self.db = db
         self.users = UserRepository(db)
         self.audit = AuditRepository(db)
 
     def update_authorization(self, public_id: str, payload: AccountAuthorizationUpdate, admin: User):
+        """更新update authorization相关数据或处理结果。"""
         user = self.users.by_public_id(public_id)
         if not user:
             raise BusinessError("账号不存在", code="USER_NOT_FOUND", status_code=404)

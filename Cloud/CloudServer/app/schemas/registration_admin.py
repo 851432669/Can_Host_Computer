@@ -6,6 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 class RegistrationApplicationView(BaseModel):
+    """定义 RegistrationApplicationView 接口响应数据模型。"""
     model_config = ConfigDict(from_attributes=True)
 
     public_id: str
@@ -20,6 +21,7 @@ class RegistrationApplicationView(BaseModel):
 
 
 class RegistrationDecision(BaseModel):
+    """定义 RegistrationDecision 接口请求数据模型。"""
     decision: str = Field(pattern=r"^(APPROVE|REJECT)$")
     role: str | None = Field(default=None, pattern=r"^(USER|ADMIN)$")
     authorization_starts_at: datetime | None = None
@@ -28,6 +30,7 @@ class RegistrationDecision(BaseModel):
 
     @model_validator(mode="after")
     def validate_decision_fields(self):
+        """校验validate decision fields相关数据或处理结果。"""
         if self.decision == "APPROVE":
             if not self.role or not self.authorization_starts_at or not self.authorization_expires_at:
                 raise ValueError("批准申请必须设置角色及授权起止日期")

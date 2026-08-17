@@ -47,3 +47,14 @@ app/
 - 新增历史查询条件：存储查询写入`storage/`，筛选控件写入`gui/widgets/`。
 - 云端账号与License协议：放入 `cloud_auth/`，不得让GUI直接拼装HTTP或密码数据。
 - 新增云端补传类型：放入 `sync/`，业务必须先在本地提交，再创建Outbox事件。
+# 云版结构补充（2026-08-14）
+
+- `app/cloud_auth/`：在线认证、机器许可证、服务器API和工单接口。
+- `app/gui/support_dialogs.py`：问题反馈与消息中心，不包含HTTP实现。
+- `app/gui/widgets/notification_button.py`：消息中心红点组件。
+- 管理网页的 `js/account-row-behavior.js`：两个账号页面共用的授权日期、左滑、激活与注销行为。
+- 管理网页的 `js/pages/accounts.js`：上位机业务账号页面。
+- 管理网页的 `js/pages/web-admin-accounts.js`：网页管理员账号页面。
+- 管理网页的 `js/pages/tickets.js`：工单查询和回复页面。
+
+云版主程序已经解除对旧本地签发授权模块和旧兼容入口的引用；这些文件不会再进入新版EXE。

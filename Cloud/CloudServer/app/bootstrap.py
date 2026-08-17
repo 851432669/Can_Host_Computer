@@ -11,6 +11,7 @@ from app.services.roles import SUPER_ADMIN
 
 
 def bootstrap_data() -> None:
+    """初始化组织、超级管理员等系统基础数据。"""
     settings = get_settings()
     with get_session_factory()() as db:
         organization = db.scalar(select(Organization).where(Organization.name == "Default"))

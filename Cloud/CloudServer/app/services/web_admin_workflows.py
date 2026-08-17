@@ -1,5 +1,7 @@
 """网页管理员注册、超级管理员审批和原浏览器密码重置。"""
 
+from datetime import timedelta
+
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
@@ -22,13 +24,16 @@ from app.services.roles import SUPER_ADMIN, WEB_ADMIN, is_super_admin
 
 
 class WebAdminWorkflowService:
+    """集中实现 WebAdminWorkflow 相关业务规则与流程。"""
     def __init__(self, db):
+        """初始化 WebAdminWorkflowService，保存依赖并建立默认状态。"""
         self.db = db
         self.users = UserRepository(db)
         self.applications = WebAdminApplicationRepository(db)
         self.audit = AuditRepository(db)
 
     def apply_registration(self, payload):
+        """提交注册资料并保存待审核申请信息。"""
         normalized = normalize_username(payload.username)
         existing_user = self.users.by_normalized_username(normalized)
         if existing_user:
@@ -101,17 +106,20 @@ class WebAdminWorkflowService:
 
     @staticmethod
     def _require_super(actor):
+        """校验require super相关数据或处理结果。"""
         if not is_super_admin(actor.role):
             raise BusinessError("需要超级管理员权限", code="SUPER_ADMIN_REQUIRED", status_code=403)
 
     @staticmethod
     def _verify_claim(application, claim_token: str):
+        """校验verify claim相关数据或处理结果。"""
         if not application or not verify_claim_token(
             claim_token, application.claim_token_digest
         ):
             raise BusinessError("申请凭证无效", code="INVALID_CLAIM", status_code=403)
 
     def registration_status(self, public_id, payload):
+        """查询注册申请的最新审核状态。"""
         application = self.applications.registration(public_id)
         self._verify_claim(application, payload.claim_token)
         return WebAdminWorkflowStatus(
@@ -120,6 +128,7 @@ class WebAdminWorkflowService:
         )
 
     def decide_registration(self, public_id, decision, actor):
+        """更新decide registration相关数据或处理结果。"""
         self._require_super(actor)
         application = self.applications.registration(public_id)
         if not application:
@@ -132,6 +141,10 @@ class WebAdminWorkflowService:
         application.status = "APPROVED" if decision.decision == "APPROVE" else "REJECTED"
         application.rejection_reason = decision.rejection_reason
         user.status = "ACTIVE" if decision.decision == "APPROVE" else "REJECTED"
+        if decision.decision == "APPROVE":
+            # 新网页管理员默认授权7天，后续由超级管理员在网页账号管理中调整。
+            user.authorization_starts_at = application.reviewed_at
+            user.authorization_expires_at = application.reviewed_at + timedelta(days=7)
         self.audit.add(
             action=f"WEB_ADMIN_REGISTRATION_{application.status}",
             actor_user_id=actor.id, object_type="WEB_ADMIN_REGISTRATION",
@@ -141,6 +154,7 @@ class WebAdminWorkflowService:
         return application
 
     def apply_password_reset(self, payload):
+        """提交密码重置申请并等待管理员审核。"""
         user = self.users.by_normalized_username(normalize_username(payload.username))
         if not user or user.role != WEB_ADMIN or user.status == "DELETED":
             raise BusinessError("网页管理员账号不存在", code="WEB_ADMIN_NOT_FOUND", status_code=404)
@@ -163,6 +177,7 @@ class WebAdminWorkflowService:
         )
 
     def password_reset_status(self, public_id, payload):
+        """查询密码重置申请的审核状态。"""
         application = self.applications.password_reset(public_id)
         self._verify_claim(application, payload.claim_token)
         return WebAdminWorkflowStatus(
@@ -171,6 +186,7 @@ class WebAdminWorkflowService:
         )
 
     def decide_password_reset(self, public_id, decision, actor):
+        """更新decide password reset相关数据或处理结果。"""
         self._require_super(actor)
         application = self.applications.password_reset(public_id)
         if not application:
@@ -190,6 +206,7 @@ class WebAdminWorkflowService:
         return application
 
     def complete_password_reset(self, public_id, payload):
+        """审核通过后提交并保存新密码。"""
         application = self.applications.password_reset(public_id)
         self._verify_claim(application, payload.claim_token)
         if application.status != "APPROVED":

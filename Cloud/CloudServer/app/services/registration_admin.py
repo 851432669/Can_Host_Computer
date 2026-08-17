@@ -15,12 +15,15 @@ from app.services.roles import DEVICE_ADMIN, USER
 
 
 class RegistrationAdminService:
+    """集中实现 RegistrationAdmin 相关业务规则与流程。"""
     def __init__(self, db: Session):
+        """初始化 RegistrationAdminService，保存依赖并建立默认状态。"""
         self.db = db
         self.registrations = RegistrationRepository(db)
         self.audit = AuditRepository(db)
 
     def decide(self, public_id: str, decision: RegistrationDecision, admin: User):
+        """保存管理员对当前申请的批准或拒绝决定。"""
         application = self.registrations.by_public_id(public_id)
         if not application:
             raise BusinessError("注册申请不存在", code="APPLICATION_NOT_FOUND", status_code=404)

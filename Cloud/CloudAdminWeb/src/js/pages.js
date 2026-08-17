@@ -16,10 +16,12 @@ export {
 export { bindRecordFilters, loadRecords } from "./pages/records.js";
 export { loadWebAdminPasswordResets, loadWebAdminRegistrations } from "./pages/web-admin-approvals.js";
 
+/** 处理beijingInputAfterDays对应的前端交互。 */
 function beijingInputAfterDays(offsetDays = 0) {
   return utcIsoToBeijingInput(new Date(Date.now() + offsetDays * 86400000));
 }
 
+/** 查询并返回loadRegistrations相关页面数据或交互。 */
 export async function loadRegistrations() {
   const data = await registrationApplications();
   const body = document.querySelector("#registrations-body");

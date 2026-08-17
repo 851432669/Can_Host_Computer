@@ -8,6 +8,7 @@ from app.core.time import ensure_utc
 
 
 class UserView(BaseModel):
+    """定义 UserView 接口响应数据模型。"""
     model_config = ConfigDict(from_attributes=True)
 
     public_id: str

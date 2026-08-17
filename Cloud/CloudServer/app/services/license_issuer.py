@@ -22,7 +22,9 @@ ROLE_PERMISSIONS = {
 
 
 class LicenseIssuer:
+    """封装 LicenseIssuer 相关状态与操作。"""
     def __init__(self, db):
+        """初始化 LicenseIssuer，保存依赖并建立默认状态。"""
         self.db = db
         self.registrations = RegistrationRepository(db)
 
@@ -30,6 +32,7 @@ class LicenseIssuer:
         self, user, application, role: str, starts_at, expires_at,
         offline_password: str | None = None,
     ) -> OfflineLicense:
+        """生成、加密并签名一份离线许可证。"""
         now = utc_now()
         starts_at, expires_at = ensure_utc(starts_at), ensure_utc(expires_at)
         previous = self.registrations.active_license(user.id, application.machine_id)

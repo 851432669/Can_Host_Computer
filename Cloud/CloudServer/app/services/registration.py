@@ -32,7 +32,9 @@ from app.services.roles import USER
 
 
 class RegistrationService:
+    """集中实现 Registration 相关业务规则与流程。"""
     def __init__(self, db: Session):
+        """初始化 RegistrationService，保存依赖并建立默认状态。"""
         self.db = db
         self.users = UserRepository(db)
         self.registrations = RegistrationRepository(db)
@@ -40,6 +42,7 @@ class RegistrationService:
 
     @staticmethod
     def validate_machine_key(pem: str) -> None:
+        """校验validate machine key相关数据或处理结果。"""
         try:
             key = serialization.load_pem_public_key(pem.encode("ascii"))
         except (ValueError, UnicodeError) as exc:
@@ -48,6 +51,7 @@ class RegistrationService:
             raise BusinessError("电脑公钥必须为 X25519", code="INVALID_MACHINE_KEY")
 
     def apply(self, payload: RegistrationApply) -> RegistrationAccepted:
+        """创建或保存apply相关数据或处理结果。"""
         normalized = normalize_username(payload.username)
         self.validate_machine_key(payload.machine_public_key_pem)
         existing_user = self.users.by_normalized_username(normalized)
@@ -139,6 +143,7 @@ class RegistrationService:
     def _authenticate_application(
         self, public_id: str, payload: RegistrationStatusRequest
     ) -> RegistrationApplication:
+        """执行authenticate application内部辅助逻辑。"""
         application = self.registrations.by_public_id(public_id)
         if (
             not application
@@ -151,6 +156,7 @@ class RegistrationService:
     def status(
         self, public_id: str, payload: RegistrationStatusRequest
     ) -> RegistrationStatus:
+        """处理status对应的业务流程。"""
         application = self._authenticate_application(public_id, payload)
         user = self.db.get(User, application.user_id)
         license_record = self.registrations.active_license(user.id, application.machine_id)
@@ -163,6 +169,7 @@ class RegistrationService:
         )
 
     def claim(self, public_id: str, payload: LicenseClaim) -> LicenseDownload:
+        """处理claim对应的业务流程。"""
         application = self._authenticate_application(public_id, payload)
         if application.claimed_at is not None:
             raise BusinessError("许可证已经领取", code="LICENSE_ALREADY_CLAIMED", status_code=409)

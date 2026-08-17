@@ -31,27 +31,33 @@ class CanBootHost:
     """
 
     def __init__(self, interface: str, channel: str, bitrate: int):
+        """初始化 CanBootHost，保存依赖并建立默认状态。"""
         self.transport = CanTransport(interface, channel, bitrate)
         self.bus = self.transport.bus
 
     def close(self) -> None:
+        """释放当前对象持有的连接和运行资源。"""
         self.transport.close()
 
     def _recv(self, timeout: float):
+        """执行recv内部辅助逻辑。"""
         return self.transport.recv(timeout)
 
     def _discard_rx(self) -> None:
+        """清理discard rx相关数据或处理结果。"""
         self.transport.discard_rx()
 
     def _request(self, arbitration_id: int, payload: bytes,
                  expected_command: int, timeout: float = 2.0,
                  retries: int = 3,
                  response_id: int = CAN_ID_RESPONSE) -> tuple[int, int, int]:
+        """发送云端 API 请求并统一处理网络及业务错误。"""
         return self.transport.request(
             arbitration_id, payload, expected_command, timeout, retries, response_id)
 
     @staticmethod
     def _check(command: int, reply: tuple[int, int, int]) -> tuple[int, int]:
+        """校验check相关数据或处理结果。"""
         status, sequence, value = reply
         if status:
             detail = STATUS_TEXT.get(status, f"未知状态 0x{status:02X}")
@@ -62,6 +68,7 @@ class CanBootHost:
         return sequence, value
 
     def enter_update(self, timeout: float = 2.0, retries: int = 3) -> None:
+        """请求设备从 App 进入 Boot 升级模式。"""
         self._discard_rx()
         self._check(CMD_ENTER_UPDATE, self._request(
             CAN_ID_COMMAND, bytes((CMD_ENTER_UPDATE, 0xA5)), CMD_ENTER_UPDATE,
@@ -101,6 +108,7 @@ class CanBootHost:
         return "A" if sequence == 0 else "B"
 
     def get_target_address(self) -> int:
+        """查询本次升级应写入的非活动 App 分区地址。"""
         _, target = self._check(CMD_INFO, self._request(
             CAN_ID_COMMAND, bytes((CMD_INFO,)), CMD_INFO))
         if target not in APP_ADDRESSES:
@@ -115,6 +123,7 @@ class CanBootHost:
 
     def _device_info_part(self, request_id: int, part: int,
                           timeout: float = 0.5) -> int:
+        """执行device info part内部辅助逻辑。"""
         response_id = (CAN_ID_RESPONSE if request_id == CAN_ID_COMMAND
                        else CAN_ID_APP_RESPONSE)
         self._discard_rx()

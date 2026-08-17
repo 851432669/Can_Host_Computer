@@ -1,10 +1,12 @@
 /** 管理网页统一消息框，业务页面无需关心显示和关闭细节。 */
 
 export function createMessageDialog({ root, titleNode, messageNode, confirmButton }) {
+  /** 绑定或切换hide相关页面数据或交互。 */
   function hide() {
     root.classList.add("hidden");
   }
 
+  /** 绑定或切换show相关页面数据或交互。 */
   function show({ title, message }) {
     titleNode.textContent = title;
     messageNode.textContent = message;

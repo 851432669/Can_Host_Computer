@@ -5,6 +5,7 @@ from dataclasses import dataclass
 
 @dataclass
 class CloudAuthSession:
+    """封装 CloudAuthSession 相关状态与操作。"""
     username: str
     display_name: str
     role: str
@@ -14,10 +15,12 @@ class CloudAuthSession:
     access_token: str | None = None
     refresh_token: str | None = None
     server_url: str = ""
+    unread_ticket_count: int = 0
 
 
 @dataclass(frozen=True)
 class PendingRegistration:
+    """封装 PendingRegistration 相关状态与操作。"""
     application_id: str
     claim_token: str
     machine_id: str
@@ -25,6 +28,7 @@ class PendingRegistration:
 
 @dataclass(frozen=True)
 class PendingPasswordReset:
+    """封装 PendingPasswordReset 相关状态与操作。"""
     application_id: str
     claim_token: str
     machine_id: str

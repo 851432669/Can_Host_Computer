@@ -10,6 +10,7 @@ from app.services.errors import BusinessError
 
 
 def create_app() -> FastAPI:
+    """创建并配置 FastAPI 应用实例。"""
     settings = get_settings()
     application = FastAPI(
         title=settings.app_name,
@@ -28,6 +29,7 @@ def create_app() -> FastAPI:
 
     @application.exception_handler(BusinessError)
     async def handle_business_error(_request: Request, exc: BusinessError):
+        """将业务异常转换为统一的 HTTP 错误响应。"""
         return JSONResponse(
             status_code=exc.status_code,
             content={"code": exc.code, "message": exc.message},

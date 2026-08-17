@@ -6,6 +6,7 @@ import { showMessageDialog } from "./message-dialog.js";
 import { runReviewAction } from "./review-action.js";
 
 
+/** 查询并返回loadPasswordResets相关页面数据或交互。 */
 export async function loadPasswordResets() {
   const data = await passwordResetApplications();
   const body = document.querySelector("#password-resets-body");

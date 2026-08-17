@@ -3,13 +3,15 @@ import {
   revokeUserAuthorization, softDeleteUser, updateUserAuthorization, users,
 } from "../api.js";
 import {
-  authorizationDays, beijingInputToUtcIso, DEFAULT_AUTHORIZATION_DAYS,
-  endFromDays, utcIsoToBeijingInput,
+  beijingInputToUtcIso, utcIsoToBeijingInput,
 } from "../authorization-editor.js";
+import {
+  authorizationState, bindAccountLifecycle, bindAuthorizationFields,
+  swipeActionMarkup,
+} from "../account-row-behavior.js";
 import { beijingTime, text } from "../format.js";
 import { canSoftDelete } from "../permissions.js";
 import { isAccountVersionConflict } from "../account-conflict.js";
-import { attachSwipeActions, availableSwipeActions } from "../swipe-actions.js";
 import { renderPagination } from "./pagination.js";
 import { saveAccountWithFeedback } from "../account-save-flow.js";
 import { showMessageDialog } from "../message-dialog.js";
@@ -18,26 +20,21 @@ import { createDirtyState } from "../dirty-state.js";
 const state = { role: "WEB_ADMIN", status: "", page: 1, pageSize: 20 };
 const editState = createDirtyState();
 
+/** 处理protocolRole对应的前端交互。 */
 function protocolRole(role) {
   return role === "DEVICE_ADMIN" ? "ADMIN" : "USER";
 }
 
+/** 根据账号数据生成一行可编辑的列表结构。 */
 function rowMarkup(item) {
   const isDisabled = item.status === "DISABLED";
   const isDeleted = item.status === "DELETED";
-  const start = item.authorization_starts_at || new Date().toISOString();
-  const end = item.authorization_expires_at
-    || endFromDays(start, DEFAULT_AUTHORIZATION_DAYS).toISOString();
-  const days = Math.round(
-    item.authorization_duration_days ?? authorizationDays(start, end),
-  );
-  const actions = availableSwipeActions(state.role, item.status);
+  const { start, end, days } = authorizationState(item);
   return `<div class="account-row ${isDisabled ? "revoked" : ""} ${isDeleted ? "deleted" : ""}"
       data-id="${text(item.public_id)}" data-status="${text(item.status)}"
       data-start="${text(start)}" data-revision="${Number(item.authorization_revision || 0)}">
     <div class="account-row-actions">
-      ${actions.includes("activate") ? '<button class="activate-account">激活</button>' : ""}
-      ${actions.includes("delete") ? '<button class="delete-account">注销</button>' : ""}
+      ${swipeActionMarkup(state.role, item.status)}
     </div>
     <div class="account-row-content account-grid">
       <span>${text(item.username)}</span><span>${text(item.display_name)}</span>
@@ -59,39 +56,12 @@ function rowMarkup(item) {
   </div>`;
 }
 
-function enableForReauthorization(row, swipeController) {
-  // 激活后立即销毁旧的左滑状态，避免点击输入框/保存时再次把账号行左滑。
-  swipeController.disable();
-  const start = new Date().toISOString();
-  row.dataset.start = start;
-  row.dataset.status = "ACTIVE";
-  row.querySelector(".account-start-label").textContent = beijingTime(start);
-  row.querySelector(".account-end").value = utcIsoToBeijingInput(
-    endFromDays(start, DEFAULT_AUTHORIZATION_DAYS),
-  );
-  row.querySelector(".account-days").value = String(DEFAULT_AUTHORIZATION_DAYS);
-  row.querySelectorAll("input, select, .save-account").forEach(node => { node.disabled = false; });
-  row.querySelector(".revoke-account").disabled = true;
-  const pill = row.querySelector(".status-pill.disabled");
-  if (pill) { pill.textContent = "待保存"; pill.className = "status-pill active"; }
-  row.classList.remove("revoked");
-  editState.mark();
-}
-
+/** 绑定账号行的保存、中止、激活和注销事件。 */
 function bindRow(row) {
   const endInput = row.querySelector(".account-end");
   const daysInput = row.querySelector(".account-days");
   row.querySelector(".account-role").addEventListener("change", () => editState.mark());
-  endInput.addEventListener("input", () => editState.mark());
-  daysInput.addEventListener("input", () => editState.mark());
-  endInput.addEventListener("change", () => {
-    daysInput.value = authorizationDays(row.dataset.start, beijingInputToUtcIso(endInput.value));
-  });
-  daysInput.addEventListener("change", () => {
-    const integerDays = Math.max(1, Math.round(Number(daysInput.value) || 1));
-    daysInput.value = String(integerDays);
-    endInput.value = utcIsoToBeijingInput(endFromDays(row.dataset.start, integerDays));
-  });
+  bindAuthorizationFields(row, () => editState.mark());
   row.querySelector(".save-account").addEventListener("click", async () => {
     try {
       await saveAccountWithFeedback({
@@ -119,18 +89,17 @@ function bindRow(row) {
     await revokeUserAuthorization(row.dataset.id);
     await loadUsers();
   });
-  const hasSwipeActions = Boolean(row.querySelector(".account-row-actions")?.children.length);
-  const swipeController = hasSwipeActions ? attachSwipeActions(row) : { disable() {} };
-  row.querySelector(".activate-account")?.addEventListener(
-    "click", () => enableForReauthorization(row, swipeController),
-  );
-  row.querySelector(".delete-account")?.addEventListener("click", async () => {
-    if (!canSoftDelete(state.role) || !confirm("确认注销该账号？账号名和历史记录将永久保留。")) return;
-    await softDeleteUser(row.dataset.id);
-    await loadUsers();
+  bindAccountLifecycle(row, {
+    role: state.role, status: row.dataset.status,
+    markDirty: () => editState.mark(),
+    onDelete: async () => {
+      if (!canSoftDelete(state.role)) return;
+      await softDeleteUser(row.dataset.id); await loadUsers();
+    },
   });
 }
 
+/** 更新setAccountRole相关页面数据或交互。 */
 export function setAccountRole(role) { state.role = role; }
 
 /** 自动刷新调用前可查询该状态，避免覆盖尚未保存的账号修改。 */
@@ -160,6 +129,7 @@ export async function loadUsersIfClean() {
   await loadUsers(state.page, { protectEdits: true });
 }
 
+/** 绑定或切换bindAccountFilters相关页面数据或交互。 */
 export function bindAccountFilters() {
   document.querySelector("#search-users").addEventListener("click", () => loadUsers(1));
   document.querySelector("#refresh-users").addEventListener("click", () => loadUsers(state.page));

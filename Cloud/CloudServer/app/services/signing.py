@@ -27,12 +27,15 @@ from app.services.signing_payload import canonical_payload, payload_sha256
 
 
 class SigningService:
+    """集中实现 Signing 相关业务规则与流程。"""
     def __init__(self, db: Session):
+        """初始化 SigningService，保存依赖并建立默认状态。"""
         self.db = db
         self.repository = AuthorizationRepository(db)
         self.audit = AuditRepository(db)
 
     def register_key(self, payload: SigningKeyCreate, admin: User) -> SigningKey:
+        """创建或保存register key相关数据或处理结果。"""
         try:
             public_key = serialization.load_pem_public_key(
                 payload.public_key_pem.encode("utf-8")
@@ -70,6 +73,7 @@ class SigningService:
         return key
 
     def signing_payload(self, request_id: str) -> SigningPayloadView:
+        """处理signing payload对应的业务流程。"""
         request = self.repository.by_public_id(request_id)
         if not request:
             raise BusinessError("授权申请不存在", code="REQUEST_NOT_FOUND", status_code=404)
@@ -89,6 +93,7 @@ class SigningService:
     def submit_signature(
         self, request_id: str, payload: SignatureSubmit, admin: User
     ) -> AuthorizationResult:
+        """创建或保存submit signature相关数据或处理结果。"""
         request = self.repository.by_public_id(request_id)
         if not request:
             raise BusinessError("授权申请不存在", code="REQUEST_NOT_FOUND", status_code=404)
@@ -154,6 +159,7 @@ class SigningService:
         return self._result(authorization, request, user, key.key_id)
 
     def _result(self, authorization, request, user, key_id: str | None = None):
+        """执行result内部辅助逻辑。"""
         if key_id is None:
             key_id = self.db.get(SigningKey, authorization.signing_key_id).key_id
         return AuthorizationResult(

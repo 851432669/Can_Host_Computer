@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
+  <!-- 未登录区域：登录、管理员注册和密码重置表单由脚本按状态切换。 -->
   <main id="login-view" class="login-shell">
     <section class="login-card">
       <div class="brand-mark">CAN</div>
@@ -56,6 +57,7 @@
     </section>
   </main>
 
+  <!-- 管理后台主区域：导航项会依据 WEB_ADMIN/SUPER_ADMIN 权限动态显示。 -->
   <main id="dashboard-view" class="dashboard hidden">
     <aside>
       <div class="side-brand">CAN Cloud</div>
@@ -64,6 +66,8 @@
       <button class="nav-item" data-page="registrations">上位机注册审核</button>
       <button class="nav-item" data-page="password-resets">上位机密码重置</button>
       <button class="nav-item" data-page="records">烧录记录</button>
+      <button class="nav-item" data-page="tickets">工单中心</button>
+      <button class="nav-item super-only" data-page="web-admin-accounts">网页账号管理</button>
       <button class="nav-item super-only" data-page="web-admin-registrations">网页管理员注册</button>
       <button class="nav-item super-only" data-page="web-admin-password-resets">网页管理员重置密码</button>
       <div class="side-spacer"></div>
@@ -76,6 +80,7 @@
         <span id="health" class="badge">检查中</span>
       </header>
 
+      <!-- 系统总览：展示 API、数据库与账号/烧录统计信息。 -->
       <section id="overview-page" class="page">
         <div class="cards">
           <article><span>服务状态</span><strong id="service-status">--</strong></article>
@@ -85,6 +90,7 @@
         <article class="panel"><h3>系统能力</h3><p>集中管理上位机账号授权、注册与密码重置申请，并查询联网补传的固件烧录记录。</p></article>
       </section>
 
+      <!-- 上位机账号授权、角色调整、中止、激活和逻辑注销。 -->
       <section id="users-page" class="page hidden">
         <article class="panel">
           <div class="panel-head"><h3>账号列表</h3><button id="refresh-users" class="secondary">刷新</button></div>
@@ -108,6 +114,7 @@
         </article>
       </section>
 
+      <!-- 上位机注册和密码重置申请审核。 -->
       <section id="registrations-page" class="page hidden">
         <article class="panel"><div class="panel-head"><h3>等待审核的上位机注册申请</h3><button id="refresh-registrations" class="secondary">刷新</button></div><div class="table-wrap"><table><thead><tr><th>申请时间</th><th>账号</th><th>姓名</th><th>电脑</th><th>机器ID</th><th>角色</th><th>授权开始</th><th>授权截止</th><th>操作</th></tr></thead><tbody id="registrations-body"></tbody></table></div></article>
       </section>
@@ -116,6 +123,7 @@
         <article class="panel"><div class="panel-head"><h3>等待审核的上位机密码重置申请</h3><button id="refresh-password-resets" class="secondary">刷新</button></div><div class="table-wrap"><table><thead><tr><th>申请时间</th><th>账号</th><th>绑定电脑ID</th><th>状态</th><th>操作</th></tr></thead><tbody id="password-resets-body"></tbody></table></div></article>
       </section>
 
+      <!-- 云端烧录记录查询，支持时间跨度和操作人筛选。 -->
       <section id="records-page" class="page hidden">
         <article class="panel">
           <div class="panel-head"><h3>烧录记录</h3><button id="refresh-records" class="secondary">刷新</button></div>
@@ -144,6 +152,29 @@
         </article>
       </section>
 
+      <!-- 用户问题反馈工单及管理员回复。 -->
+      <section id="tickets-page" class="page hidden">
+        <article class="panel">
+          <div class="panel-head"><h3>问题工单</h3><button id="refresh-tickets" class="secondary">刷新</button></div>
+          <div class="toolbar"><input id="ticket-username" placeholder="提交账号"><select id="ticket-status"><option value="">全部状态</option><option value="OPEN">待回复</option><option value="ANSWERED">已回复</option><option value="CLOSED">已关闭</option></select><button id="search-tickets" class="secondary">查询</button></div>
+          <div class="table-wrap"><table><thead><tr><th>提交时间</th><th>账号</th><th>主题</th><th>分类</th><th>优先级</th><th>状态</th><th>操作</th></tr></thead><tbody id="tickets-body"></tbody></table></div>
+          <div id="tickets-pagination" class="pagination"></div>
+        </article>
+      </section>
+
+      <!-- 以下网页管理员功能仅超级管理员可见。 -->
+      <section id="web-admin-accounts-page" class="page hidden super-only">
+        <article class="panel">
+          <div class="panel-head"><h3>网页管理员账号</h3><button id="refresh-web-admin-accounts" class="secondary">刷新</button></div>
+          <div class="toolbar"><input id="web-account-username" placeholder="输入账号查询"><select id="web-account-status"><option value="">全部状态</option><option value="ACTIVE">已授权</option><option value="DISABLED">中止授权</option></select><button id="search-web-admin-accounts" class="secondary">查询</button></div>
+          <div class="account-list-wrap">
+            <div class="web-account-grid account-header"><span>账号</span><span>状态</span><span>授权开始</span><span>授权截止</span><span>授权时长（天）</span><span>最近登录</span><span>管理</span></div>
+            <div id="web-admin-accounts-body" class="account-list"></div>
+          </div>
+          <div id="web-admin-accounts-pagination" class="pagination"></div>
+        </article>
+      </section>
+
       <section id="web-admin-registrations-page" class="page hidden super-only">
         <article class="panel"><div class="panel-head"><h3>网页管理员注册审核</h3><button id="refresh-web-admin-registrations" class="secondary">刷新</button></div><div class="table-wrap"><table><thead><tr><th>申请时间</th><th>账号</th><th>姓名</th><th>状态</th><th>操作</th></tr></thead><tbody id="web-admin-registrations-body"></tbody></table></div></article>
       </section>
@@ -153,6 +184,16 @@
       </section>
     </section>
   </main>
+  <!-- 工单详情对话框。 -->
+  <div id="ticket-dialog" class="message-dialog hidden" role="dialog" aria-modal="true">
+    <section class="ticket-dialog-card">
+      <div class="panel-head"><h3 id="ticket-dialog-title">工单详情</h3><button id="close-ticket-dialog" class="secondary">关闭</button></div>
+      <div id="ticket-dialog-content" class="ticket-thread"></div>
+      <label class="ticket-reply-label">回复内容<textarea id="ticket-reply" maxlength="2000" placeholder="请输入回复内容"></textarea></label>
+      <button id="submit-ticket-reply" class="primary">发送回复</button>
+    </section>
+  </div>
+  <!-- 全站统一消息提示框，替代浏览器原生提示样式。 -->
   <div id="message-dialog" class="message-dialog hidden" role="dialog" aria-modal="true" aria-labelledby="message-dialog-title">
     <section class="message-dialog-card">
       <div class="message-dialog-icon">✓</div>
@@ -161,6 +202,6 @@
       <button id="message-dialog-confirm" type="button" class="primary">确定</button>
     </section>
   </div>
-  <script type="module" src="/js/main.js?v=20260814-2"></script>
+  <script type="module" src="/js/main.js?v=20260814-4"></script>
 </body>
 </html>

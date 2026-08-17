@@ -16,6 +16,7 @@ from app.services.roles import WEB_ADMIN
 
 
 def _find_user(db, username: str) -> User:
+    """查询并返回find user相关数据或处理结果。"""
     user = db.scalar(
         select(User).where(User.username_normalized == normalize_username(username))
     )
@@ -88,6 +89,7 @@ def set_status(username: str, status: str) -> None:
 
 
 def build_parser() -> argparse.ArgumentParser:
+    """构建服务器管理命令的参数解析器。"""
     parser = argparse.ArgumentParser(description="CAN Cloud 服务器运维命令")
     commands = parser.add_subparsers(dest="command", required=True)
     password_parser = commands.add_parser("set-password", help="交互式修改账号密码")
@@ -104,6 +106,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main() -> None:
+    """解析启动参数并执行程序主入口。"""
     args = build_parser().parse_args()
     if args.command == "set-password":
         set_password(args.username)

@@ -15,12 +15,15 @@ class CanTransport:
     """封装通用CAN收发、清空队列、超时和重试，不解释业务命令。"""
 
     def __init__(self, interface: str, channel: str, bitrate: int):
+        """初始化 CanTransport，保存依赖并建立默认状态。"""
         self.bus = open_can_bus(interface, channel, bitrate)
 
     def close(self) -> None:
+        """释放当前对象持有的连接和运行资源。"""
         self.bus.shutdown()
 
     def recv(self, timeout: float):
+        """在指定超时时间内接收一帧 CAN 报文。"""
         try:
             return self.bus.recv(timeout=timeout)
         except can.CanError as exc:
@@ -31,11 +34,13 @@ class CanTransport:
             raise BootloaderError(f"CAN 接收失败：{exc}") from exc
 
     def discard_rx(self) -> None:
+        """清空当前 CAN 接收缓存中的历史报文。"""
         while self.recv(timeout=0) is not None:
             pass
 
     def send(self, arbitration_id: int, payload: bytes,
              timeout: float = 0.5) -> None:
+        """发送一帧 CAN 报文并返回发送结果。"""
         try:
             self.bus.send(can.Message(arbitration_id=arbitration_id,
                                       is_extended_id=False, data=payload),

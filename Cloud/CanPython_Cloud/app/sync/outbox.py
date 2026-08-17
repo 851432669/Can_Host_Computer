@@ -8,6 +8,7 @@ from pathlib import Path
 
 
 def default_outbox_path() -> Path:
+    """处理default outbox path对应的业务流程。"""
     override = os.environ.get("CAN_UPGRADE_DATA_DIR")
     base = Path(override) if override else Path(
         os.environ.get("LOCALAPPDATA", Path.home() / "AppData" / "Local")
@@ -16,7 +17,9 @@ def default_outbox_path() -> Path:
 
 
 class CloudOutbox:
+    """封装 CloudOutbox 相关状态与操作。"""
     def __init__(self, path: Path | None = None):
+        """初始化 CloudOutbox，保存依赖并建立默认状态。"""
         self.path = path or default_outbox_path()
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self.db = sqlite3.connect(self.path, timeout=5)
@@ -38,6 +41,7 @@ class CloudOutbox:
 
     @staticmethod
     def _now() -> str:
+        """执行now内部辅助逻辑。"""
         return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
     def enqueue(self, event_id: str, event_type: str, payload: dict) -> None:
@@ -51,6 +55,7 @@ class CloudOutbox:
         self.db.commit()
 
     def pending(self, limit: int = 50) -> list[dict]:
+        """查询并返回pending相关数据或处理结果。"""
         rows = self.db.execute(
             "SELECT * FROM cloud_outbox WHERE status='PENDING' ORDER BY created_at_utc LIMIT ?",
             (limit,),
@@ -60,6 +65,7 @@ class CloudOutbox:
         ]
 
     def mark_synced(self, event_id: str) -> None:
+        """标记一条待上传记录已经同步成功。"""
         self.db.execute(
             "UPDATE cloud_outbox SET status='SYNCED',synced_at_utc=? WHERE event_id=?",
             (self._now(), event_id),
@@ -67,6 +73,7 @@ class CloudOutbox:
         self.db.commit()
 
     def mark_failed(self, event_id: str, error: str) -> None:
+        """记录同步失败原因并安排后续重试。"""
         self.db.execute(
             "UPDATE cloud_outbox SET attempts=attempts+1,last_error=? WHERE event_id=?",
             (error[:1000], event_id),
@@ -74,5 +81,6 @@ class CloudOutbox:
         self.db.commit()
 
     def close(self) -> None:
+        """释放当前对象持有的连接和运行资源。"""
         self.db.close()
 

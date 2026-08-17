@@ -14,14 +14,17 @@ from .offline_password import verify_offline_password
 
 
 def bundled_public_key_path() -> Path:
+    """处理bundled public key path对应的业务流程。"""
     root = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parents[2]))
     candidate = root / "app" / "cloud_auth" / "license_public_key.pem"
     return candidate if candidate.exists() else Path(__file__).with_name("license_public_key.pem")
 
 
 class CloudLicenseService:
+    """集中实现 CloudLicense 相关业务规则与流程。"""
     def __init__(self, data_dir: Path | None = None,
                  signing_public_key: Ed25519PublicKey | None = None):
+        """初始化 CloudLicenseService，保存依赖并建立默认状态。"""
         self.keys = MachineKeyStore(data_dir)
         self.store = CloudLicenseStore(data_dir)
         if signing_public_key is None:
@@ -33,6 +36,7 @@ class CloudLicenseService:
 
     def install(self, blob: bytes) -> Path:
         # 安装前完整解密验签，避免把损坏文件写成本机有效许可证。
+        """验证许可证后将其保存到程序运行目录。"""
         self._decode(blob)
         return self.store.install(blob)
 
@@ -46,6 +50,7 @@ class CloudLicenseService:
         return self.install(blob)
 
     def _decode(self, blob: bytes) -> dict:
+        """执行decode内部辅助逻辑。"""
         return decrypt_license(
             blob, self.keys.private_key(), self.signing_public_key, self.keys.machine_id
         )
@@ -53,6 +58,7 @@ class CloudLicenseService:
     def offline_login(
         self, username: str, password: str, license_path: Path | None = None
     ) -> CloudAuthSession:
+        """校验账号、密码、本机标识和离线许可证。"""
         blob = license_path.read_bytes() if license_path else self.store.read_license()
         payload = self._decode(blob)
         encoded = str(payload.get("offline_password_hash") or "")

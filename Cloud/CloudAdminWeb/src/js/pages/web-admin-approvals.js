@@ -7,12 +7,14 @@ import { beijingTime, text } from "../format.js";
 import { showMessageDialog } from "../message-dialog.js";
 import { runReviewAction } from "../review-action.js";
 
+/** 处理decisionPayload对应的前端交互。 */
 function decisionPayload(decision) {
   if (decision === "APPROVE") return { decision };
   const rejectionReason = prompt("请输入拒绝原因：");
   return rejectionReason ? { decision, rejection_reason: rejectionReason } : null;
 }
 
+/** 构建或格式化renderApplications相关页面数据或交互。 */
 function renderApplications(body, items, emptyText, decide, reload) {
   body.innerHTML = items.map(item => `
     <tr><td>${beijingTime(item.requested_at)}</td><td>${text(item.username)}</td>
@@ -36,6 +38,7 @@ function renderApplications(body, items, emptyText, decide, reload) {
   });
 }
 
+/** 查询并返回loadWebAdminRegistrations相关页面数据或交互。 */
 export async function loadWebAdminRegistrations() {
   const data = await webAdminRegistrationApplications();
   renderApplications(
@@ -45,6 +48,7 @@ export async function loadWebAdminRegistrations() {
   );
 }
 
+/** 查询并返回loadWebAdminPasswordResets相关页面数据或交互。 */
 export async function loadWebAdminPasswordResets() {
   const data = await webAdminPasswordResetApplications();
   renderApplications(

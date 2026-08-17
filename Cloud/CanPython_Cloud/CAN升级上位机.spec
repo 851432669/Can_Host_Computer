@@ -4,7 +4,6 @@ from pathlib import Path
 datas = [
     ('firmware_key.hex', '.'),
     ('icons', 'icons'),
-    ('app/auth/admin_public_key.pem', 'app/auth'),
     ('app/cloud_auth/license_public_key.pem', 'app/cloud_auth'),
 ]
 binaries = []

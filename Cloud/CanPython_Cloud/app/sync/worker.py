@@ -7,16 +7,20 @@ from .outbox import CloudOutbox
 
 @dataclass(frozen=True)
 class SyncResult:
+    """定义 SyncResult 接口响应数据模型。"""
     synced: int
     failed: int
 
 
 class OutboxSyncWorker:
+    """封装 OutboxSyncWorker 相关状态与操作。"""
     def __init__(self, outbox: CloudOutbox, uploaders: dict[str, object]):
+        """初始化 OutboxSyncWorker，保存依赖并建立默认状态。"""
         self.outbox = outbox
         self.uploaders = uploaders
 
     def sync_once(self) -> SyncResult:
+        """批量上传本地待同步记录并更新队列状态。"""
         synced = failed = 0
         for event in self.outbox.pending():
             uploader = self.uploaders.get(event["event_type"])

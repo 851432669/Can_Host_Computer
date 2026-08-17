@@ -9,6 +9,7 @@ import { renderPagination } from "./pagination.js";
 
 const state = { page: 1, pageSize: 20, startedFrom: "", startedTo: "" };
 
+/** 按时间、操作人等条件查询烧录记录。 */
 export async function loadRecords(page = state.page) {
   state.page = page;
   const data = await records({
@@ -27,6 +28,7 @@ export async function loadRecords(page = state.page) {
   renderPagination(document.querySelector("#records-pagination"), data.page, data.page_size, data.total, loadRecords);
 }
 
+/** 绑定或切换bindRecordFilters相关页面数据或交互。 */
 export function bindRecordFilters() {
   const popup = document.querySelector("#record-date-popup");
   const button = document.querySelector("#record-date-button");

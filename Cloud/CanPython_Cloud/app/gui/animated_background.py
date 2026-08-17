@@ -33,6 +33,7 @@ class AnimatedGradientWidget(QWidget):
     """只负责动态背景绘制，不包含任何账号或认证业务逻辑。"""
 
     def __init__(self) -> None:
+        """初始化 AnimatedGradientWidget，保存依赖并建立默认状态。"""
         super().__init__()
         self._elapsed = QElapsedTimer()
         self._elapsed.start()
@@ -43,14 +44,17 @@ class AnimatedGradientWidget(QWidget):
         self.timer.setInterval(interval)
 
     def showEvent(self, event) -> None:  # noqa: N802 - Qt接口命名
+        """组件显示时启动所需的界面刷新。"""
         self.timer.start()
         super().showEvent(event)
 
     def hideEvent(self, event) -> None:  # noqa: N802 - Qt接口命名
+        """组件隐藏时暂停不再需要的界面更新。"""
         self.timer.stop()
         super().hideEvent(event)
 
     def paintEvent(self, event) -> None:  # noqa: N802 - Qt接口命名
+        """绘制当前自定义界面背景。"""
         del event
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)

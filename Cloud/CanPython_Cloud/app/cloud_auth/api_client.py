@@ -10,7 +10,9 @@ from .server_config import cloud_server_url
 
 
 class CloudServerError(RuntimeError):
+    """表示 CloudServerError 对应的可识别业务异常。"""
     def __init__(self, message: str, *, status: int | None = None, code: str = ""):
+        """初始化 CloudServerError，保存依赖并建立默认状态。"""
         super().__init__(message)
         self.status = status
         self.code = code
@@ -21,13 +23,16 @@ class CloudServerOfflineError(CloudServerError):
 
 
 class CloudAccountApi:
+    """封装 CloudAccountApi 相关状态与操作。"""
     def __init__(self, server_url: str | None = None):
+        """初始化 CloudAccountApi，保存依赖并建立默认状态。"""
         self.server_url = (server_url or cloud_server_url()).rstrip("/")
 
     def _request(
         self, path: str, payload: dict, access_token: str | None = None,
         timeout_seconds: float = 15,
     ) -> dict:
+        """发送云端 API 请求并统一处理网络及业务错误。"""
         headers = {"Content-Type": "application/json", "Accept": "application/json"}
         if access_token:
             headers["Authorization"] = f"Bearer {access_token}"
@@ -62,16 +67,45 @@ class CloudAccountApi:
             message = "服务器下线" if internet_is_available() else "请检查网络"
             raise CloudServerOfflineError(message) from exc
 
+    def _get(self, path: str, access_token: str, timeout_seconds: float = 15) -> dict:
+        """统一处理需要Bearer令牌的GET请求。"""
+        request = Request(
+            f"{self.server_url}/api/v1{path}",
+            headers={"Accept": "application/json", "Authorization": f"Bearer {access_token}"},
+            method="GET",
+        )
+        try:
+            with urlopen(request, timeout=timeout_seconds) as response:
+                body = response.read()
+                return json.loads(body.decode("utf-8")) if body else {}
+        except HTTPError as exc:
+            body = exc.read().decode("utf-8", errors="replace")
+            code = ""
+            try:
+                data = json.loads(body); code = str(data.get("code") or "")
+                body = data.get("message") or data.get("detail") or body
+            except json.JSONDecodeError:
+                pass
+            if 500 <= exc.code <= 599:
+                raise CloudServerOfflineError("服务器下线") from exc
+            raise CloudServerError(str(body), status=exc.code, code=code) from exc
+        except (URLError, TimeoutError, OSError) as exc:
+            message = "服务器下线" if internet_is_available() else "请检查网络"
+            raise CloudServerOfflineError(message) from exc
+
     def register(self, payload: dict) -> dict:
+        """向服务器提交账号注册申请。"""
         return self._request("/registration/apply", payload)
 
     def registration_status(self, application_id: str, claim_token: str, machine_id: str) -> dict:
+        """查询注册申请的最新审核状态。"""
         return self._request(
             f"/registration/{application_id}/status",
             {"claim_token": claim_token, "machine_id": machine_id},
         )
 
     def claim_license(self, application_id: str, claim_token: str, machine_id: str) -> tuple[bytes, dict]:
+        """领取审核通过后由服务器签发的离线许可证。"""
         result = self._request(
             f"/registration/{application_id}/claim",
             {"claim_token": claim_token, "machine_id": machine_id},
@@ -79,6 +113,7 @@ class CloudAccountApi:
         return base64.b64decode(result["license_base64"], validate=True), result
 
     def login(self, username: str, password: str, machine_id: str) -> dict:
+        """处理login对应的业务流程。"""
         try:
             return self._request(
                 "/auth/login",
@@ -106,6 +141,7 @@ class CloudAccountApi:
         )
 
     def apply_password_reset(self, username: str, machine_id: str) -> dict:
+        """提交密码重置申请并等待管理员审核。"""
         return self._request(
             "/password-reset/apply", {"username": username, "machine_id": machine_id}
         )
@@ -113,6 +149,7 @@ class CloudAccountApi:
     def password_reset_status(
         self, application_id: str, claim_token: str, machine_id: str
     ) -> dict:
+        """查询密码重置申请的审核状态。"""
         return self._request(
             f"/password-reset/{application_id}/status",
             {"claim_token": claim_token, "machine_id": machine_id},
@@ -122,6 +159,7 @@ class CloudAccountApi:
         self, application_id: str, claim_token: str,
         machine_id: str, new_password: str,
     ) -> dict:
+        """审核通过后提交并保存新密码。"""
         return self._request(
             f"/password-reset/{application_id}/complete",
             {"claim_token": claim_token, "machine_id": machine_id,
@@ -129,10 +167,29 @@ class CloudAccountApi:
         )
 
     def heartbeat(self, access_token: str) -> dict:
+        """向服务器发送在线心跳并同步最新授权状态。"""
         return self._request("/auth/heartbeat", {}, access_token)
 
     def refresh(self, refresh_token: str) -> dict:
+        """使用刷新令牌换取新的访问令牌。"""
         return self._request("/auth/refresh", {"refresh_token": refresh_token})
 
     def logout(self, access_token: str) -> None:
+        """注销当前在线会话并清理本地会话状态。"""
         self._request("/auth/logout", {}, access_token)
+
+    def create_ticket(self, payload: dict, access_token: str) -> dict:
+        """创建一条用户问题反馈工单。"""
+        return self._request("/tickets", payload, access_token)
+
+    def tickets(self, access_token: str, page: int = 1) -> dict:
+        """处理tickets对应的业务流程。"""
+        return self._get(f"/tickets?page={page}&page_size=20", access_token)
+
+    def ticket_detail(self, ticket_id: str, access_token: str) -> dict:
+        """处理ticket detail对应的业务流程。"""
+        return self._get(f"/tickets/{ticket_id}", access_token)
+
+    def ticket_unread_count(self, access_token: str) -> int:
+        """处理ticket unread count对应的业务流程。"""
+        return int(self._get("/tickets/unread-count", access_token).get("count", 0))

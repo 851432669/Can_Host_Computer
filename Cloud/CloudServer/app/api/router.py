@@ -4,7 +4,8 @@ from fastapi import APIRouter
 
 from app.api.routes import (
     auth, flash_records, password_reset, password_reset_admin,
-    registration, registration_admin, system, users, web_admin_workflows,
+    registration, registration_admin, support_tickets, system, users,
+    web_admin_accounts, web_admin_workflows,
 )
 
 
@@ -18,3 +19,5 @@ api_router.include_router(password_reset_admin.router)
 api_router.include_router(users.router)
 api_router.include_router(flash_records.router)
 api_router.include_router(web_admin_workflows.router)
+api_router.include_router(support_tickets.router)
+api_router.include_router(web_admin_accounts.router)

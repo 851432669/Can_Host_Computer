@@ -11,6 +11,7 @@ from app.core.config import get_settings
 
 @lru_cache
 def get_engine():
+    """查询并返回get engine相关数据或处理结果。"""
     return create_engine(
         get_settings().database_url,
         pool_pre_ping=True,
@@ -20,6 +21,7 @@ def get_engine():
 
 @lru_cache
 def get_session_factory():
+    """查询并返回get session factory相关数据或处理结果。"""
     return sessionmaker(bind=get_engine(), autoflush=False, expire_on_commit=False)
 
 

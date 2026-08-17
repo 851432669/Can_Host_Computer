@@ -27,6 +27,7 @@ class ConnectionPage(QWidget):
         connect_requested: Callable[[], None],
         query_history: Callable[[int | None, int | None, str, int, int], dict[str, object]],
     ) -> None:
+        """初始化 ConnectionPage，保存依赖并建立默认状态。"""
         super().__init__()
         layout = QVBoxLayout(self)
         layout.setContentsMargins(22, 18, 22, 18)

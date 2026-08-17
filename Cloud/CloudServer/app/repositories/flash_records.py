@@ -9,15 +9,19 @@ from app.db.models.flash_record import FlashRecord
 
 
 class FlashRecordRepository:
+    """封装 FlashRecord 数据的数据库访问操作。"""
     def __init__(self, db: Session):
+        """初始化 FlashRecordRepository，保存依赖并建立默认状态。"""
         self.db = db
 
     def by_event_id(self, event_id: str) -> FlashRecord | None:
+        """处理by event id对应的业务流程。"""
         return self.db.scalar(
             select(FlashRecord).where(FlashRecord.event_id == event_id)
         )
 
     def add(self, record: FlashRecord) -> FlashRecord:
+        """创建或保存add相关数据或处理结果。"""
         self.db.add(record)
         self.db.flush()
         return record
@@ -33,6 +37,7 @@ class FlashRecordRepository:
         offset: int,
         limit: int,
     ) -> tuple[list[FlashRecord], int]:
+        """查询并返回search相关数据或处理结果。"""
         filters = []
         if device_uid:
             filters.append(FlashRecord.device_uid == device_uid.upper())

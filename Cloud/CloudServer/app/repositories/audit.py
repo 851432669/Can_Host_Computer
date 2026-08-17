@@ -6,7 +6,9 @@ from app.db.models.audit import AuditEvent
 
 
 class AuditRepository:
+    """封装 Audit 数据的数据库访问操作。"""
     def __init__(self, db: Session):
+        """初始化 AuditRepository，保存依赖并建立默认状态。"""
         self.db = db
 
     def add(
@@ -20,6 +22,7 @@ class AuditRepository:
         ip_address: str | None = None,
         detail: dict | None = None,
     ) -> None:
+        """创建或保存add相关数据或处理结果。"""
         self.db.add(
             AuditEvent(
                 actor_user_id=actor_user_id,

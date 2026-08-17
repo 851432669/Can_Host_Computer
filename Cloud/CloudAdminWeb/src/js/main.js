@@ -10,6 +10,8 @@ import { loadPasswordResets } from "./password-resets.js";
 import { canUseAdminPortal, visibleNavigation } from "./permissions.js";
 import { adminRoleLabel, adminUsername } from "./admin-identity.js";
 import { createAutoRefresh } from "./auto-refresh.js";
+import { bindWebAdminAccountFilters, loadWebAdminAccounts } from "./pages/web-admin-accounts.js";
+import { bindTicketCenter, loadTickets } from "./pages/tickets.js";
 
 const loginView = document.querySelector("#login-view");
 const dashboard = document.querySelector("#dashboard-view");
@@ -17,6 +19,7 @@ let signedInUser = null;
 let activePage = "overview";
 let autoRefresh = null;
 
+/** 切换到管理员登录界面。 */
 function showLogin() {
   autoRefresh?.stop();
   signedInUser = null;
@@ -25,6 +28,7 @@ function showLogin() {
   dashboard.classList.add("hidden");
 }
 
+/** 根据管理员角色显示允许访问的导航栏目。 */
 function applyNavigation(role) {
   const allowed = new Set(visibleNavigation(role));
   document.querySelectorAll(".nav-item[data-page]").forEach(button => {
@@ -36,6 +40,7 @@ function applyNavigation(role) {
   setAccountRole(role);
 }
 
+/** 加载管理员身份并显示系统总览。 */
 async function showDashboard() {
   try {
     signedInUser = await currentUser();
@@ -69,6 +74,8 @@ const loaders = {
   registrations: loadRegistrations,
   "password-resets": loadPasswordResets,
   records: loadRecords,
+  tickets: loadTickets,
+  "web-admin-accounts": loadWebAdminAccounts,
   "web-admin-registrations": loadWebAdminRegistrations,
   "web-admin-password-resets": loadWebAdminPasswordResets,
 };
@@ -118,6 +125,8 @@ document.querySelectorAll(".nav-item[data-page]").forEach(button => {
 bindAdminAuthWorkflows();
 bindAccountFilters();
 bindRecordFilters();
+bindTicketCenter();
+bindWebAdminAccountFilters();
 document.querySelector("#refresh-registrations").addEventListener("click", loadRegistrations);
 document.querySelector("#refresh-password-resets").addEventListener("click", loadPasswordResets);
 document.querySelector("#refresh-web-admin-registrations").addEventListener("click", loadWebAdminRegistrations);

@@ -11,6 +11,7 @@ from app.db.base import Base
 
 
 class AuthorizationRequest(Base):
+    """定义 AuthorizationRequest 接口请求数据模型。"""
     __tablename__ = "authorization_requests"
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)

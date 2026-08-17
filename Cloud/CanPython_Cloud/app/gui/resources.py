@@ -7,5 +7,6 @@ from pathlib import Path
 
 
 def icon_path(name: str) -> Path:
+    """处理icon path对应的业务流程。"""
     bundle_root = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parents[2]))
     return bundle_root / "icons" / name

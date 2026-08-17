@@ -15,6 +15,7 @@ router = APIRouter(prefix="/admin/password-resets", tags=["管理员-密码重�
 def list_password_resets(_admin: AdminUser, db: DbSession,
                          reset_status: str | None = Query(default=None, alias="status"),
                          page: int = 1, page_size: int = 20):
+    """查询并返回list password resets相关数据或处理结果。"""
     items, total = PasswordResetRepository(db).list(
         reset_status, (page - 1) * page_size, page_size
     )
@@ -29,6 +30,7 @@ def list_password_resets(_admin: AdminUser, db: DbSession,
 @router.post("/{public_id}/decision", response_model=PasswordResetView)
 def decide_password_reset(public_id: str, payload: PasswordResetDecision,
                           admin: AdminUser, db: DbSession):
+    """更新decide password reset相关数据或处理结果。"""
     item = PasswordResetAdminService(db).decide(public_id, payload, admin)
     user = db.get(User, item.user_id)
     return PasswordResetView.model_validate(item).model_copy(

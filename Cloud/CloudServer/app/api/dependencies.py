@@ -25,6 +25,7 @@ def current_user(
     db: DbSession,
     credentials: HTTPAuthorizationCredentials | None = Depends(_bearer),
 ) -> User:
+    """解析访问令牌并返回当前登录用户。"""
     if credentials is None:
         raise HTTPException(status_code=401, detail="缺少访问令牌")
     try:
@@ -69,6 +70,7 @@ CurrentLoginSession = Annotated[LoginSession, Depends(current_login_session)]
 
 
 def require_admin(user: CurrentUser) -> User:
+    """校验当前用户是否具备管理权限。"""
     if not is_web_admin(user.role):
         raise HTTPException(status_code=403, detail="需要管理员权限")
     return user
@@ -78,6 +80,7 @@ AdminUser = Annotated[User, Depends(require_admin)]
 
 
 def require_super_admin(user: CurrentUser) -> User:
+    """校验当前用户是否为超级管理员。"""
     if not is_super_admin(user.role):
         raise HTTPException(status_code=403, detail="需要超级管理员权限")
     return user

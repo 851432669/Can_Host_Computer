@@ -11,6 +11,7 @@ from app.db.base import Base
 
 
 class LoginSession(Base):
+    """定义 LoginSession 数据库实体及字段关系。"""
     __tablename__ = "login_sessions"
 
     id: Mapped[str] = mapped_column(

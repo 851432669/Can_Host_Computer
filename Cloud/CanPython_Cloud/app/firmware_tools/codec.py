@@ -47,6 +47,7 @@ def _gf_mul(a: int, b: int) -> int:
 
 
 def _gf_pow(value: int, power: int) -> int:
+    """执行gf pow内部辅助逻辑。"""
     result = 1
     while power:
         if power & 1:
@@ -57,6 +58,7 @@ def _gf_pow(value: int, power: int) -> int:
 
 
 def _rotl8(value: int, count: int) -> int:
+    """执行rotl8内部辅助逻辑。"""
     return ((value << count) | (value >> (8 - count))) & 0xFF
 
 
@@ -88,6 +90,7 @@ def _aes_round_keys(key: bytes) -> list[bytes]:
 
 
 def _aes_encrypt_block(block: bytes, round_keys: list[bytes]) -> bytes:
+    """执行aes encrypt block内部辅助逻辑。"""
     state = bytearray(a ^ b for a, b in zip(block, round_keys[0]))
     for round_number in range(1, 11):
         state = bytearray(AES_SBOX[value] for value in state)

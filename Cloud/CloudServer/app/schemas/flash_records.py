@@ -6,6 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 class FlashRecordCreate(BaseModel):
+    """定义 FlashRecordCreate 接口请求数据模型。"""
     event_id: str = Field(pattern=r"^[0-9a-fA-F-]{36}$")
     machine_public_id: str | None = Field(default=None, max_length=80)
     device_uid: str = Field(pattern=r"^[0-9a-fA-F]{24}$")
@@ -40,6 +41,7 @@ class FlashRecordCreate(BaseModel):
 
 
 class FlashRecordView(BaseModel):
+    """定义 FlashRecordView 接口响应数据模型。"""
     model_config = ConfigDict(from_attributes=True)
 
     public_id: str

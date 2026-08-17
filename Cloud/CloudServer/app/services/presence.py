@@ -8,6 +8,7 @@ PRESENCE_TIMEOUT = timedelta(seconds=60)
 
 
 def session_is_online(last_seen_at, revoked_at, now=None) -> bool:
+    """判断指定登录会话是否仍处于在线状态。"""
     if revoked_at is not None or last_seen_at is None:
         return False
     current = now or utc_now()
