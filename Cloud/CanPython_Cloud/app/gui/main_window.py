@@ -773,14 +773,25 @@ class MainWindow(QMainWindow):
         super().closeEvent(event)
 
 
-def run_gui() -> int:
-    """创建 Qt 应用并进入上位机界面事件循环。"""
+def run_gui(server_url: str | None = None, *, local_test: bool = False) -> int:
+    """创建 Qt 应用；本地测试模式使用独立数据目录。"""
+    auth_data_dir = None
+    if local_test:
+        from ..cloud_auth.server_config import local_test_data_root
+
+        data_root = local_test_data_root()
+        data_root.mkdir(parents=True, exist_ok=True)
+        # 审计库、运行日志、界面记忆和补传队列都会读取该集中覆盖目录。
+        os.environ["CAN_UPGRADE_DATA_DIR"] = str(data_root)
+        auth_data_dir = data_root / "cloud_auth"
     app = QApplication.instance() or QApplication([])
     app.setWindowIcon(QIcon(str(application_icon_path())))
     from ..cloud_auth.service import CloudAuthenticationService
     from ..cloud_auth.presence import CloudPresenceMonitor
 
-    auth_service = CloudAuthenticationService()
+    auth_service = CloudAuthenticationService(
+        server_url=server_url, data_dir=auth_data_dir,
+    )
     presence_signals = _CloudPresenceSignals()
     presence = CloudPresenceMonitor(
         auth_service,

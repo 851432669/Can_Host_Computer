@@ -3,17 +3,56 @@
 ## 启动
 
 ```powershell
-cd D:\Work\July\7.22\Can\CanPython
+cd D:\Work\July\7.22\Can\Cloud\CanPython_Cloud
 py -m pip install -r requirements.txt
+py main.py
+```
+
+默认连接正式服务器 `https://cantestwisdom.abrdns.com`。
+
+## 本地服务器测试
+
+先启动本机 Docker 服务：
+
+```powershell
+cd D:\Work\July\7.22\Can\Cloud
+docker compose up -d --build
+```
+
+再启动上位机并切换到本地服务器：
+
+```powershell
+cd D:\Work\July\7.22\Can\Cloud\CanPython_Cloud
+py main.py --local-server
+```
+
+此时登录窗口显示“当前连接：本地测试服务器”，所有注册、登录、审核、许可证和
+烧录补传都使用本机 `http://127.0.0.1:8080`，不会写入正式服务器数据库。本地测试
+许可证、SQLite、日志、界面记忆和补传队列统一隔离在：
+
+```text
+%LOCALAPPDATA%\STM32CANUpgrade\local_test
+```
+
+需要连接局域网内的其他测试服务器时：
+
+```powershell
+py main.py --server-url http://192.168.1.20:8080
+```
+
+打包后的 EXE 也支持相同参数：
+
+```powershell
+.\CAN升级上位机.exe --local-server
+```
 
 ## 云端版许可证位置
 
-- 源码运行时，许可证固定保存为项目根目录下的 `offline.canlic`，即与 `main.py` 同级；
-- PyInstaller 打包后，许可证固定保存为 `offline.canlic`，即与上位机 EXE 同级；
-- “下载许可证”和“导入许可证”都会安装到这个固定位置，成功提示框可复制路径或直接打开所在文件夹；
+- 源码运行时，许可证保存为项目根目录下的 `offline_账号.canlic`；
+- PyInstaller 打包后，许可证保存为与上位机 EXE 同级的 `offline_账号.canlic`；
+- 不同账号使用独立许可证文件，不会因最近登录其他账号而互相覆盖；
+- “下载许可证”和“导入许可证”都会安装到对应账号位置，成功提示框可复制路径或直接打开所在文件夹；
 - 离线登录必须同时通过账号、密码、许可证签名、机器绑定和授权期限校验。
-py main.py
-```
 
 这是 Cloud 版本。程序先进入云端登录界面：注册必须联网，管理员在网页审核角色和
 授权起止时间；审核通过后，用户必须先在登录页点击“查询审核并下载许可证”，再进行

@@ -15,6 +15,7 @@ from PyQt6.QtWidgets import (
 from ..cloud_auth.display import beijing_text
 from ..cloud_auth.models import CloudAuthSession
 from ..cloud_auth.paths import runtime_root
+from ..cloud_auth.server_config import server_environment_text
 from ..cloud_auth.service import CloudAuthenticationService, RegistrationRejectedError
 from ..cloud_auth.status_text import review_status_text
 from ..cloud_auth.remembered_account import RememberedAccountStore
@@ -36,7 +37,8 @@ class CloudLoginWindow(QMainWindow):
         self.service = service
         self.authenticated = authenticated
         self._drag_position: QPoint | None = None
-        self.setWindowTitle("STM32 CAN升级工具 - Cloud")
+        self._server_environment = server_environment_text(service.api.server_url)
+        self.setWindowTitle(f"STM32 CAN升级工具 - {self._server_environment}")
         self.setWindowIcon(QIcon(str(icon_path)))
         self.setWindowFlags(
             Qt.WindowType.FramelessWindowHint
@@ -142,8 +144,13 @@ class CloudLoginWindow(QMainWindow):
         login_buttons.addWidget(online, 2)
         login_buttons.addWidget(offline, 1)
 
+        connection_hint = (
+            "当前连接：本地测试服务器\n"
+            if self._server_environment == "本地测试服务器" else ""
+        )
         self.registration_status = QLabel(
-            "在线登录由服务器校验；离线登录需校验账号、密码和本机许可证。"
+            connection_hint
+            + "在线登录由服务器校验；离线登录需校验账号、密码和本机许可证。"
         )
         self.registration_status.setObjectName("statusText")
         self.registration_status.setWordWrap(True)
@@ -254,10 +261,8 @@ class CloudLoginWindow(QMainWindow):
             username = self.reset_username.text().strip()
             if not username:
                 raise ValueError("请输入需要找回密码的账号")
-            pending = self.service.apply_password_reset(username)
-            self.reset_status.setText(
-                f"申请已提交：{pending.application_id}\n等待网页管理员审核。"
-            )
+            self.service.apply_password_reset(username)
+            self.reset_status.setText("申请已提交，等待管理员审核。")
             show_notice(self, "等待审核", "密码重置申请已提交，请等待网页管理员审核。")
         except Exception as exc:
             show_notice(self, "忘记密码", str(exc), level="warning")
@@ -304,14 +309,12 @@ class CloudLoginWindow(QMainWindow):
             show_notice(self, "注册信息", "两次输入的密码不一致", level="warning")
             return
         try:
-            pending = self.service.apply_registration(
+            self.service.apply_registration(
                 self.register_username.text(), self.register_name.text(),
                 self.register_password.text(),
             )
             self.pages.setCurrentIndex(0)
-            self.registration_status.setText(
-                f"申请已提交：{pending.application_id}\n等待网页管理员审核。"
-            )
+            self.registration_status.setText("申请已提交，等待管理员审核。")
             show_notice(
                 self, "等待审核",
                 "注册信息已发送服务器。管理员批准后，请在登录前点击“下载许可证”。",

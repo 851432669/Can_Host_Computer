@@ -1,6 +1,7 @@
 """CAN升级上位机入口。
 
-默认启动离线PyQt界面，不依赖MySQL或FastAPI。命令行模式继续保留，便于自动化测试。
+默认启动连接正式云端的PyQt界面；可通过参数切换到本机测试服务器。
+命令行CAN操作继续保留，便于自动化测试。
 """
 
 from __future__ import annotations
@@ -8,6 +9,7 @@ from __future__ import annotations
 import argparse
 
 from app.can_host import CanBootHost
+from app.cloud_auth.server_config import resolve_cloud_server_url
 from app.domain.protocol import DEFAULT_KEY_PATH
 from app.gui_pyqt import run_gui
 
@@ -26,10 +28,22 @@ def main() -> None:
     parser.add_argument("--channel", default="PCAN_USBBUS1")
     parser.add_argument("--bitrate", type=int, default=125000)
     parser.add_argument("--key", default=str(DEFAULT_KEY_PATH), help="48字节AES/HMAC密钥文件")
+    server_group = parser.add_mutually_exclusive_group()
+    server_group.add_argument(
+        "--local-server", action="store_true",
+        help="GUI连接本机测试服务器 http://127.0.0.1:8080",
+    )
+    server_group.add_argument(
+        "--server-url",
+        help="GUI连接指定测试服务器，例如 http://192.168.1.10:8080",
+    )
     args = parser.parse_args()
 
     if args.action == "gui":
-        raise SystemExit(run_gui())
+        raise SystemExit(run_gui(
+            resolve_cloud_server_url(args.server_url, local_test=args.local_server),
+            local_test=args.local_server,
+        ))
 
     host = CanBootHost(args.interface, args.channel, args.bitrate)
     try:

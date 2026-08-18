@@ -20,6 +20,7 @@ from ...cloud_auth.display import beijing_text
 from ..resources import icon_path
 from ..support_dialogs import FeedbackDialog, MessageCenterDialog
 from ..widgets.notification_button import NotificationButton
+from ..widgets.soft_dialog import EmptyMessageDialog
 
 
 def display_time(utc_text: str) -> str:
@@ -108,7 +109,7 @@ class UserPage(QWidget):
                 QMessageBox.warning(self, "消息中心", str(exc))
                 return
             if not items:
-                QMessageBox.information(self, "消息中心", "无消息")
+                EmptyMessageDialog(self).exec()
                 return
             MessageCenterDialog(
                 self.cloud_service, self.session, self.messages.set_unread,
