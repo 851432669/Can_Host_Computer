@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Callable
 
-from PyQt6.QtCore import QPoint, Qt
+from PyQt6.QtCore import QPoint, QThread, Qt
 from PyQt6.QtGui import QIcon, QPixmap
 from PyQt6.QtWidgets import (
     QFileDialog, QFormLayout, QFrame, QHBoxLayout, QLabel, QLineEdit,
@@ -21,6 +21,8 @@ from ..cloud_auth.status_text import review_status_text
 from ..cloud_auth.remembered_account import RememberedAccountStore
 from .dialogs import show_notice
 from .animated_background import AnimatedGradientWidget
+from .auth_worker import OnlineLoginWorker
+from .resources import icon_path as resource_icon_path
 
 
 class CloudLoginWindow(QMainWindow):
@@ -38,6 +40,8 @@ class CloudLoginWindow(QMainWindow):
         self.authenticated = authenticated
         self._drag_position: QPoint | None = None
         self._server_environment = server_environment_text(service.api.server_url)
+        self._login_thread: QThread | None = None
+        self._login_worker: OnlineLoginWorker | None = None
         self.setWindowTitle(f"STM32 CAN升级工具 - {self._server_environment}")
         self.setWindowIcon(QIcon(str(icon_path)))
         self.setWindowFlags(
@@ -81,7 +85,8 @@ class CloudLoginWindow(QMainWindow):
 
         logo = QLabel()
         logo.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        pixmap = QPixmap(str(icon_path))
+        # 窗口图标使用多尺寸ICO；登录页中央展示必须使用高清PNG，避免放大ICO发糊。
+        pixmap = QPixmap(str(resource_icon_path("logo_420x420.png")))
         if not pixmap.isNull():
             logo.setPixmap(pixmap.scaled(
                 74, 74, Qt.AspectRatioMode.KeepAspectRatio,
@@ -132,16 +137,16 @@ class CloudLoginWindow(QMainWindow):
         self.password = self._edit("密码", True)
         self.password.returnPressed.connect(self.online_login)
 
-        online = QPushButton("在线登录")
-        online.setObjectName("primary")
-        online.clicked.connect(self.online_login)
+        self.online_button = QPushButton("在线登录")
+        self.online_button.setObjectName("primary")
+        self.online_button.clicked.connect(self.online_login)
         offline = QPushButton("离线登录")
         offline.setObjectName("secondary")
         offline.clicked.connect(self.offline_login)
 
         login_buttons = QHBoxLayout()
         login_buttons.setSpacing(10)
-        login_buttons.addWidget(online, 2)
+        login_buttons.addWidget(self.online_button, 2)
         login_buttons.addWidget(offline, 1)
 
         connection_hint = (
@@ -346,12 +351,45 @@ class CloudLoginWindow(QMainWindow):
             show_notice(self, "许可证领取", str(exc), level="warning")
 
     def online_login(self) -> None:
-        """通过服务器校验账号密码并建立在线会话。"""
+        """在线认证放入后台线程，服务器不可达时窗口仍可拖动和重绘。"""
+        if self._login_thread is not None:
+            return
         try:
             username, password = self._credentials()
-            self._complete_login(self.service.online_login(username, password))
         except Exception as exc:
             show_notice(self, "在线登录失败", str(exc), level="warning")
+            return
+
+        self.online_button.setEnabled(False)
+        self.online_button.setText("正在连接…")
+        self._login_thread = QThread(self)
+        self._login_worker = OnlineLoginWorker(
+            self.service, username, password
+        )
+        self._login_worker.moveToThread(self._login_thread)
+        self._login_thread.started.connect(self._login_worker.run)
+        self._login_worker.succeeded.connect(self._online_login_succeeded)
+        self._login_worker.failed.connect(self._online_login_failed)
+        self._login_worker.succeeded.connect(self._login_thread.quit)
+        self._login_worker.failed.connect(self._login_thread.quit)
+        self._login_thread.finished.connect(self._login_finished)
+        self._login_thread.finished.connect(self._login_thread.deleteLater)
+        self._login_thread.start()
+
+    def _online_login_succeeded(self, session: CloudAuthSession) -> None:
+        """认证成功后回到GUI线程进入主界面。"""
+        self._complete_login(session)
+
+    def _online_login_failed(self, message: str) -> None:
+        """以统一提示框展示网络或账号错误。"""
+        show_notice(self, "在线登录失败", message, level="warning")
+
+    def _login_finished(self) -> None:
+        """回收认证线程并恢复登录按钮，允许用户再次尝试。"""
+        self._login_worker = None
+        self._login_thread = None
+        self.online_button.setEnabled(True)
+        self.online_button.setText("在线登录")
 
     def offline_login(self) -> None:
         """校验账号、密码、本机标识和离线许可证。"""

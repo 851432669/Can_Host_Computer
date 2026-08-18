@@ -118,6 +118,7 @@ class CloudAccountApi:
             return self._request(
                 "/auth/login",
                 {"username": username, "password": password, "machine_public_id": machine_id},
+                timeout_seconds=5,
             )
         except CloudServerOfflineError:
             raise

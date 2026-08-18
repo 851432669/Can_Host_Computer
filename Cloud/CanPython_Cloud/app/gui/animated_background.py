@@ -58,11 +58,12 @@ class AnimatedGradientWidget(QWidget):
         del event
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        painter.fillRect(self.rect(), QColor(218, 241, 255))
+        # 浅雾蓝作为底色，粉紫柔光略提高饱和度和透明度，使画面更柔美但不刺眼。
+        painter.fillRect(self.rect(), QColor(216, 237, 253))
         colors = (
-            QColor(255, 207, 234, 125),
-            QColor(235, 224, 255, 95),
-            QColor(195, 235, 255, 85),
+            QColor(247, 174, 220, 152),
+            QColor(222, 198, 250, 118),
+            QColor(188, 226, 252, 88),
         )
         radius = max(self.width(), self.height()) * 0.72
         for center, color in zip(

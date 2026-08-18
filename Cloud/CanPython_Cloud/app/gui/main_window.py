@@ -43,7 +43,7 @@ from .resources import icon_path
 def application_icon_path() -> Path:
     """兼容源码运行和PyInstaller单文件运行的统一图标路径。"""
     bundle_root = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parents[2]))
-    return bundle_root / "icons" / "logo_420x420.png"
+    return bundle_root / "icons" / "logo_app.ico"
 
 
 def gui_settings_path() -> Path:
@@ -117,6 +117,7 @@ class MainWindow(QMainWindow):
         self._probe_running = False
         self._operation_running = False
         self._disconnect_requested = False
+        self._logout_pending = False
         self._pending_operation: str | None = None
         self._requested_operations: set[str] = set()
         self._last_flash_failed = False
@@ -272,15 +273,36 @@ class MainWindow(QMainWindow):
         )
 
     def logout(self) -> None:
-        """先由应用层重新显示登录窗，再关闭当前主窗口。"""
-        if self._operation_running:
-            QMessageBox.warning(self, "退出登录", "CAN操作进行中，暂不能退出登录")
+        """仅烧录期间禁止退出；其他状态自动断开CAN后返回登录页。"""
+        if self._operation_running and self._operation_name == "flash":
+            QMessageBox.warning(self, "退出登录", "固件烧录进行中，暂不能退出登录")
             return
+        if self._operation_running:
+            # 状态轮询或短命令即将结束，等待工作线程释放CAN句柄后再关闭窗口。
+            self._logout_pending = True
+            self._disconnect_requested = True
+            self._pending_operation = None
+            self._requested_operations.clear()
+            self._poll_timer.stop()
+            self.connection_status.setText("正在断开CAN并退出…")
+            return
+        self._perform_logout()
+
+    def _perform_logout(self) -> None:
+        """清理CAN连接状态和审计会话，再交给应用层完成账号退出。"""
+        self._logout_pending = False
+        if self._connected:
+            self._disconnect_can_state("退出登录，自动断开CAN")
         self._finish_audit_session("退出登录")
         if self._logout_callback is not None:
             self._logout_callback(self)
         else:
             self.close()
+
+    def _operation_thread_finished(self) -> None:
+        """CAN线程释放硬件句柄后执行之前挂起的退出请求。"""
+        if self._logout_pending:
+            self._perform_logout()
 
     def _apply_style(self) -> None:
         """创建或保存apply style相关数据或处理结果。"""
@@ -403,6 +425,7 @@ class MainWindow(QMainWindow):
         self._worker.finished.connect(self._thread.quit)
         self._worker.failed.connect(self._thread.quit)
         self._thread.finished.connect(self._thread.deleteLater)
+        self._thread.finished.connect(self._operation_thread_finished)
         # 状态轮询期间允许点击功能按钮；点击会排队并在轮询结束后立即执行。
         if operation != "probe":
             self._set_busy(True, operation)
@@ -460,27 +483,31 @@ class MainWindow(QMainWindow):
     def connect_can(self) -> None:
         """按照界面选择连接 CAN 适配器并启动状态轮询。"""
         if self._connected:
-            self._finish_audit_session("用户断开CAN")
-            self._disconnect_requested = True
-            self._connected = False
-            self._current_mode = ""
-            self._pending_operation = None
-            self._requested_operations.clear()
-            self._last_flash_failed = False
-            self._poll_timer.stop()
-            self._clear_boot_countdown()
-            self._set_connection_selectors_enabled(True)
-            self.connection_status.setText("未连接")
-            self.mode_status.setText("当前模式/App：未知")
-            self.hardware_status.setText("STM32硬件信息：未知")
-            self.connect_button.setText("连接并读取状态")
-            self.log.appendPlainText("CAN已断开")
+            self._disconnect_can_state("用户断开CAN")
             return
         self._disconnect_requested = False
         # 建立连接期间固定本次参数，避免后台线程打开硬件时用户改动配置。
         self._set_connection_selectors_enabled(False)
         self.connect_button.setEnabled(False)
         self._start("connect")
+
+    def _disconnect_can_state(self, reason: str) -> None:
+        """统一清理CAN界面与审计状态，供手动断开和退出登录复用。"""
+        self._finish_audit_session(reason)
+        self._disconnect_requested = True
+        self._connected = False
+        self._current_mode = ""
+        self._pending_operation = None
+        self._requested_operations.clear()
+        self._last_flash_failed = False
+        self._poll_timer.stop()
+        self._clear_boot_countdown()
+        self._set_connection_selectors_enabled(True)
+        self.connection_status.setText("未连接")
+        self.mode_status.setText("当前模式/App：未知")
+        self.hardware_status.setText("STM32硬件信息：未知")
+        self.connect_button.setText("连接并读取状态")
+        self.log.appendPlainText("CAN已断开")
 
     def update_progress(self, done: int, total: int) -> None:
         """刷新固件分包序号、总包数和进度条。"""
@@ -784,6 +811,15 @@ def run_gui(server_url: str | None = None, *, local_test: bool = False) -> int:
         # 审计库、运行日志、界面记忆和补传队列都会读取该集中覆盖目录。
         os.environ["CAN_UPGRADE_DATA_DIR"] = str(data_root)
         auth_data_dir = data_root / "cloud_auth"
+    if sys.platform == "win32":
+        try:
+            # Windows源码运行时显式设置应用标识，避免任务栏沿用python.exe图标。
+            import ctypes
+            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(
+                "STM32.CAN.CloudUpgrade"
+            )
+        except (AttributeError, OSError):
+            pass
     app = QApplication.instance() or QApplication([])
     app.setWindowIcon(QIcon(str(application_icon_path())))
     from ..cloud_auth.service import CloudAuthenticationService
