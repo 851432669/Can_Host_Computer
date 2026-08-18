@@ -6,6 +6,7 @@
       <sourceFolder url="file://$MODULE_DIR$/Cloud/CanPython_Cloud" isTestSource="false" />
       <sourceFolder url="file://$MODULE_DIR$/Cloud/CloudServer" isTestSource="false" />
       <sourceFolder url="file://$MODULE_DIR$/Local/CanPython_Local" isTestSource="false" />
+      <sourceFolder url="file://$MODULE_DIR$/Cloud/CloudAuthAdmin" isTestSource="false" />
     </content>
     <orderEntry type="jdk" jdkName="Python 3.14 (Can)" jdkType="Python SDK" />
     <orderEntry type="sourceFolder" forTests="false" />

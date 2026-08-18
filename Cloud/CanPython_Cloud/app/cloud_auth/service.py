@@ -81,7 +81,7 @@ class CloudAuthenticationService:
             result = self.api.login(username, password, self.machine_id)
         except CloudServerError as exc:
             if exc.code in {"AUTHORIZATION_EXPIRED", "USER_NOT_ACTIVE"}:
-                self.licenses.store.remove_license()
+                self.licenses.remove(username)
             raise
         user = result["user"]
         # 管理员调整授权后，下一次成功在线登录自动安装新版许可证。
@@ -142,7 +142,7 @@ class CloudAuthenticationService:
             result = self.api.heartbeat(session.access_token)
         except CloudServerError as exc:
             if exc.code in {"AUTHORIZATION_EXPIRED", "USER_NOT_ACTIVE"}:
-                self._invalidate_local_authorization(str(exc))
+                self._invalidate_local_authorization(session.username, str(exc))
             if exc.status != 401 or not session.refresh_token:
                 raise
             try:
@@ -157,7 +157,7 @@ class CloudAuthenticationService:
                     if refresh_error.code == "AUTHORIZATION_EXPIRED"
                     else "账号授权已中止"
                 )
-                self._invalidate_local_authorization(message)
+                self._invalidate_local_authorization(session.username, message)
             session.access_token = refreshed["access_token"]
             session.refresh_token = refreshed["refresh_token"]
             result = self.api.heartbeat(session.access_token)
@@ -171,9 +171,9 @@ class CloudAuthenticationService:
             pass
         return session
 
-    def _invalidate_local_authorization(self, message: str) -> None:
+    def _invalidate_local_authorization(self, username: str, message: str) -> None:
         """清理invalidate local authorization相关数据或处理结果。"""
-        self.licenses.store.remove_license()
+        self.licenses.remove(username)
         raise CloudAuthorizationLostError(message)
 
     def _apply_server_snapshot(self, session: CloudAuthSession, result: dict) -> None:
@@ -221,9 +221,10 @@ class CloudAuthenticationService:
             pending.machine_id, new_password,
         )
         if result.get("license_base64"):
-            self.licenses.install(
+            installed_path = self.licenses.install(
                 base64.b64decode(result["license_base64"], validate=True)
             )
+            result["installed_path"] = str(installed_path)
         self.licenses.store.clear_pending_password_reset()
         return result
 

@@ -284,11 +284,17 @@ class CloudLoginWindow(QMainWindow):
         try:
             result = self.service.complete_password_reset(self.reset_password.text())
             self.pages.setCurrentIndex(0)
-            installed = self.service.licenses.store.license_path
+            installed = (
+                Path(result["installed_path"])
+                if result.get("installed_path") else None
+            )
             message = "密码已更新，请使用新密码登录。"
-            if result.get("license_base64"):
+            if installed is not None:
                 message += f"\n新许可证已保存至：\n{installed}"
-            show_notice(self, "修改成功", message, file_path=installed if installed.exists() else None)
+            show_notice(
+                self, "修改成功", message,
+                file_path=installed if installed and installed.exists() else None,
+            )
         except Exception as exc:
             show_notice(self, "修改密码", str(exc), level="warning")
 

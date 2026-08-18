@@ -35,19 +35,26 @@ class CloudLicenseService:
         self.signing_public_key = signing_public_key
 
     def install(self, blob: bytes) -> Path:
-        # 安装前完整解密验签，避免把损坏文件写成本机有效许可证。
         """验证许可证后将其保存到程序运行目录。"""
-        self._decode(blob)
-        return self.store.install(blob)
+        # 安装前完整解密验签，并从受签名保护的载荷取得账号，不能信任外部文件名。
+        payload = self._decode(blob)
+        username = str(payload.get("username") or "").strip()
+        if not username:
+            raise ValueError("许可证缺少账号信息")
+        return self.store.install(username, blob)
 
     def install_if_changed(self, blob: bytes) -> Path:
         """许可证内容发生变化时才验签并写盘，避免每次心跳重复写文件。"""
+        payload = self._decode(blob)
+        username = str(payload.get("username") or "").strip()
+        if not username:
+            raise ValueError("许可证缺少账号信息")
         try:
-            if self.store.read_license() == blob:
-                return self.store.license_path
+            if self.store.read_license(username, allow_legacy=False) == blob:
+                return self.store.license_path_for(username)
         except ValueError:
             pass
-        return self.install(blob)
+        return self.store.install(username, blob)
 
     def _decode(self, blob: bytes) -> dict:
         """执行decode内部辅助逻辑。"""
@@ -55,11 +62,26 @@ class CloudLicenseService:
             blob, self.keys.private_key(), self.signing_public_key, self.keys.machine_id
         )
 
+    def remove(self, username: str) -> None:
+        """删除指定账号许可证，并兼容清理属于该账号的旧版共享文件。"""
+        self.store.remove_license(username)
+        if not self.store.license_path.exists():
+            return
+        try:
+            legacy_payload = self._decode(self.store.license_path.read_bytes())
+        except ValueError:
+            return
+        if str(legacy_payload.get("username") or "").casefold() == username.strip().casefold():
+            self.store.remove_legacy_license()
+
     def offline_login(
         self, username: str, password: str, license_path: Path | None = None
     ) -> CloudAuthSession:
         """校验账号、密码、本机标识和离线许可证。"""
-        blob = license_path.read_bytes() if license_path else self.store.read_license()
+        blob = (
+            license_path.read_bytes()
+            if license_path else self.store.read_license(username)
+        )
         payload = self._decode(blob)
         encoded = str(payload.get("offline_password_hash") or "")
         if not encoded:
@@ -69,6 +91,12 @@ class CloudLicenseService:
             or not verify_offline_password(password, encoded)
         ):
             raise ValueError("请检查账号和密码是否输入正确")
+        if license_path is None:
+            account_path = self.store.license_path_for(payload["username"])
+            if not account_path.exists():
+                # 旧版 offline.canlic 验证成功后自动迁移为账号独立文件。
+                self.store.install(payload["username"], blob)
+                self.store.remove_legacy_license()
         return CloudAuthSession(
             username=payload["username"],
             display_name=payload.get("display_name", ""),

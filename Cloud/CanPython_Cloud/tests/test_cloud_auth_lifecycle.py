@@ -71,7 +71,8 @@ class CloudAuthLifecycleTests(unittest.TestCase):
     def test_revoked_session_removes_local_license(self) -> None:
         with tempfile.TemporaryDirectory() as folder:
             service = CloudAuthenticationService(data_dir=Path(folder))
-            service.licenses.store.license_path.write_bytes(b"old-license")
+            account_license = service.licenses.store.license_path_for("tester")
+            account_license.write_bytes(b"old-license")
             service.api.heartbeat = lambda _token: (_ for _ in ()).throw(
                 CloudServerError("登录会话已失效", status=401)
             )
@@ -87,7 +88,7 @@ class CloudAuthLifecycleTests(unittest.TestCase):
                 CloudAuthorizationLostError, "账号授权已中止"
             ):
                 service.heartbeat(session)
-            self.assertFalse(service.licenses.store.license_path.exists())
+            self.assertFalse(account_license.exists())
 
 
 if __name__ == "__main__":

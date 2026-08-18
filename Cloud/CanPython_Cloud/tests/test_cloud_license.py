@@ -56,6 +56,76 @@ class CloudLicenseTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "账号和密码"):
                 service.offline_login("tester", "wrong")
 
+    def test_multiple_accounts_keep_independent_license_files(self) -> None:
+        """同一电脑安装多个账号许可证时，不允许后一个覆盖前一个。"""
+        with tempfile.TemporaryDirectory() as folder:
+            signing = Ed25519PrivateKey.generate()
+            keys = MachineKeyStore(Path(folder))
+            service = CloudLicenseService(
+                data_dir=Path(folder), signing_public_key=signing.public_key()
+            )
+            for username, password in (("user_a", "password-a"), ("user_b", "password-b")):
+                payload = {
+                    "format": "STM32_CAN_CLOUD_LICENSE_V1",
+                    "license_id": f"license-{username}",
+                    "user_id": f"id-{username}",
+                    "username": username,
+                    "display_name": username,
+                    "role": "USER",
+                    "permissions": ["flash.execute"],
+                    "machine_id": keys.machine_id,
+                    "not_before": utc_now().isoformat(),
+                    "expires_at": (utc_now() + timedelta(days=1)).isoformat(),
+                    "license_version": 1,
+                    "issued_at": utc_now().isoformat(),
+                    "offline_password_hash": hash_offline_password(password),
+                }
+                service.install(issue_encrypted_license(
+                    payload, keys.public_key(), signing
+                ))
+
+            self.assertTrue((Path(folder) / "offline_user_a.canlic").exists())
+            self.assertTrue((Path(folder) / "offline_user_b.canlic").exists())
+            self.assertEqual(
+                service.offline_login("user_a", "password-a").username, "user_a"
+            )
+            self.assertEqual(
+                service.offline_login("user_b", "password-b").username, "user_b"
+            )
+
+    def test_license_cannot_be_used_on_another_machine(self) -> None:
+        """复制许可证文件不能绕过 X25519 私钥和 machine_id 的机器绑定。"""
+        with tempfile.TemporaryDirectory() as first, tempfile.TemporaryDirectory() as second:
+            signing = Ed25519PrivateKey.generate()
+            first_keys = MachineKeyStore(Path(first))
+            first_service = CloudLicenseService(
+                data_dir=Path(first), signing_public_key=signing.public_key()
+            )
+            payload = {
+                "format": "STM32_CAN_CLOUD_LICENSE_V1",
+                "license_id": "bound-license",
+                "user_id": "bound-user",
+                "username": "tester",
+                "display_name": "测试员",
+                "role": "USER",
+                "permissions": ["flash.execute"],
+                "machine_id": first_keys.machine_id,
+                "not_before": utc_now().isoformat(),
+                "expires_at": (utc_now() + timedelta(days=1)).isoformat(),
+                "license_version": 1,
+                "issued_at": utc_now().isoformat(),
+                "offline_password_hash": hash_offline_password("secret"),
+            }
+            blob = issue_encrypted_license(payload, first_keys.public_key(), signing)
+            first_service.install(blob)
+            second_service = CloudLicenseService(
+                data_dir=Path(second), signing_public_key=signing.public_key()
+            )
+            copied = Path(second) / "copied.canlic"
+            copied.write_bytes(blob)
+            with self.assertRaises(ValueError):
+                second_service.offline_login("tester", "secret", copied)
+
 
 if __name__ == "__main__":
     unittest.main()
