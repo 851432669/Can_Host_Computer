@@ -11,11 +11,13 @@ from .server_config import cloud_server_url
 
 class CloudServerError(RuntimeError):
     """表示 CloudServerError 对应的可识别业务异常。"""
-    def __init__(self, message: str, *, status: int | None = None, code: str = ""):
+    def __init__(self, message: str, *, status: int | None = None, code: str = "",
+                 response: dict | None = None):
         """初始化 CloudServerError，保存依赖并建立默认状态。"""
         super().__init__(message)
         self.status = status
         self.code = code
+        self.response = response or {}
 
 
 class CloudServerOfflineError(CloudServerError):
@@ -52,6 +54,7 @@ class CloudAccountApi:
                 raise CloudServerOfflineError("服务器下线") from exc
             body = exc.read().decode("utf-8", errors="replace")
             code = ""
+            data = {}
             try:
                 data = json.loads(body)
                 code = str(data.get("code") or "")
@@ -61,7 +64,9 @@ class CloudAccountApi:
                     body = "输入内容不完整或格式不正确"
             except json.JSONDecodeError:
                 pass
-            raise CloudServerError(str(body), status=exc.code, code=code) from exc
+            raise CloudServerError(
+                str(body), status=exc.code, code=code, response=data
+            ) from exc
         except (URLError, TimeoutError, OSError) as exc:
             # API连接失败后再判断公网是否可用，从而区分用户断网和服务端下线。
             message = "服务器下线" if internet_is_available() else "请检查网络"
@@ -126,11 +131,13 @@ class CloudAccountApi:
             # 登录接口不向用户暴露认证细节，也避免泄露账号是否存在。
             if exc.code == "AUTHORIZATION_EXPIRED":
                 raise CloudServerError(
-                    "账号授权到期", status=exc.status, code=exc.code
+                    "账号授权到期", status=exc.status, code=exc.code,
+                    response=exc.response,
                 ) from exc
             if exc.code == "USER_NOT_ACTIVE":
                 raise CloudServerError(
-                    "账号当前不可登录", status=exc.status, code=exc.code
+                    "账号当前不可登录", status=exc.status, code=exc.code,
+                    response=exc.response,
                 ) from exc
             raise CloudServerError("请检查账号和密码是否输入正确") from exc
 

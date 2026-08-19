@@ -11,6 +11,7 @@ from .license_store import CloudLicenseStore
 from .machine_keys import MachineKeyStore
 from .models import CloudAuthSession
 from .offline_password import verify_offline_password
+from .authorization_state import AuthorizationStateStore
 
 
 def bundled_public_key_path() -> Path:
@@ -33,6 +34,9 @@ class CloudLicenseService:
                 raise ValueError("服务器许可证公钥类型错误")
             signing_public_key = loaded
         self.signing_public_key = signing_public_key
+        self.authorization_states = AuthorizationStateStore(
+            self.store.data_dir, signing_public_key
+        )
 
     def install(self, blob: bytes) -> Path:
         """验证许可证后将其保存到程序运行目录。"""
@@ -74,6 +78,10 @@ class CloudLicenseService:
         if str(legacy_payload.get("username") or "").casefold() == username.strip().casefold():
             self.store.remove_legacy_license()
 
+    def apply_authorization_state(self, envelope: dict) -> dict:
+        """保存服务器签名状态；只更新对应账号，不删除任何许可证。"""
+        return self.authorization_states.apply(envelope, self.keys.machine_id)
+
     def offline_login(
         self, username: str, password: str, license_path: Path | None = None
     ) -> CloudAuthSession:
@@ -83,6 +91,7 @@ class CloudLicenseService:
             if license_path else self.store.read_license(username)
         )
         payload = self._decode(blob)
+        self.authorization_states.require_current(payload, self.keys.machine_id)
         encoded = str(payload.get("offline_password_hash") or "")
         if not encoded:
             raise ValueError("许可证版本过旧，请联网重新下载许可证")
@@ -105,3 +114,7 @@ class CloudLicenseService:
             authorization_end_utc=payload["expires_at"],
             login_mode="OFFLINE",
         )
+
+    def close(self) -> None:
+        """释放内部授权状态数据库。"""
+        self.authorization_states.close()

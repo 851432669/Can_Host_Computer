@@ -17,6 +17,7 @@ from app.services.errors import BusinessError
 from app.services.registration_tokens import create_claim_token, verify_claim_token
 from app.services.license_issuer import LicenseIssuer
 from app.services.roles import license_role
+from app.services.authorization_state import signed_authorization_state
 
 
 class PasswordResetService:
@@ -101,6 +102,9 @@ class PasswordResetService:
                 license_record.encrypted_blob
             ).decode("ascii")
             result.license_expires_at = license_record.expires_at
+            result.authorization_state = signed_authorization_state(
+                user, item.machine_id, license_record
+            )
         return result
 
 

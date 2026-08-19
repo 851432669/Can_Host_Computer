@@ -35,6 +35,7 @@ class TokenResponse(BaseModel):
     expires_at: datetime
     user: UserView
     license_base64: str | None = None
+    authorization_state: dict | None = None
 
 
 class HeartbeatResponse(BaseModel):
@@ -42,3 +43,4 @@ class HeartbeatResponse(BaseModel):
 
     user: UserView
     license_base64: str | None = None
+    authorization_state: dict | None = None

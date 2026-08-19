@@ -39,6 +39,10 @@ class User(Base, TimestampMixin):
     authorization_revision: Mapped[int] = mapped_column(
         Integer, nullable=False, default=0, server_default="0"
     )
+    # 全局授权代数只增不减；旧许可证中的较低代数因此永久失效。
+    authorization_generation: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0"
+    )
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # 逻辑注销保留账号唯一性与历史审计关系，不做物理级联删除。
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

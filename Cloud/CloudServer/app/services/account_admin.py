@@ -101,6 +101,7 @@ class AccountAdminService:
             license_record.status = "REVOKED"
             license_record.revoked_at = now
         user.status = "DISABLED"
+        user.authorization_generation += 1
         # 中止授权会使所有已打开的账号编辑页面失效。
         user.authorization_revision += 1
         for reset in self.db.scalars(
@@ -162,6 +163,7 @@ class AccountAdminService:
             session.revoked_at = now
             session.last_seen_at = now
         user.status = "DELETED"
+        user.authorization_generation += 1
         user.deleted_at = now
         user.deleted_by_user_id = admin.id
         user.authorization_revision += 1

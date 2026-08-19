@@ -30,6 +30,8 @@ from app.schemas.auth import LoginRequest, RegisterRequest, TokenResponse
 from app.schemas.users import UserView
 from app.services.errors import BusinessError
 from app.services.roles import USER, account_can_login
+from app.services.authorization_state import signed_authorization_state
+from app.services.license_issuer import LicenseIssuer
 
 
 class AuthService:
@@ -95,7 +97,12 @@ class AuthService:
             self.db.commit()
             raise BusinessError("账号或密码错误", code="INVALID_CREDENTIALS", status_code=401)
         if not account_can_login(user.status, user.deleted_at):
-            raise BusinessError("账号当前不可登录", code="USER_NOT_ACTIVE", status_code=403)
+            raise BusinessError(
+                "账号当前不可登录", code="USER_NOT_ACTIVE", status_code=403,
+                details={"authorization_state": signed_authorization_state(
+                    user, payload.machine_public_id or ""
+                )},
+            )
         now = utc_now()
         if (
             user.authorization_starts_at
@@ -128,18 +135,29 @@ class AuthService:
         )
         self.db.commit()
         license_blob = None
+        license_record = None
         if payload.machine_public_id:
-            license_record = self.registrations.active_license(
-                user.id, payload.machine_public_id
-            )
-            if license_record:
-                license_blob = base64.b64encode(license_record.encrypted_blob).decode("ascii")
+            application = self.registrations.by_user_id(user.id)
+            if application and application.machine_id == payload.machine_public_id:
+                role = "ADMIN" if user.role == "DEVICE_ADMIN" else "USER"
+                license_record = LicenseIssuer(self.db).issue(
+                    user, application, role,
+                    user.authorization_starts_at or now,
+                    user.authorization_expires_at,
+                )
+                self.db.commit()
+                license_blob = base64.b64encode(
+                    license_record.encrypted_blob
+                ).decode("ascii")
         return TokenResponse(
             access_token=access_token,
             refresh_token=raw_refresh,
             expires_at=access_expires,
             user=UserView.model_validate(user),
             license_base64=license_blob,
+            authorization_state=signed_authorization_state(
+                user, payload.machine_public_id or "", license_record
+            ),
         )
 
     def refresh(self, raw_refresh: str) -> TokenResponse:
@@ -200,6 +218,7 @@ class AuthService:
             )
         login_session.last_seen_at = now
         license_blob = None
+        license_record = None
         if login_session.machine_public_id:
             license_record = self.registrations.active_license(
                 user.id, login_session.machine_public_id
@@ -210,5 +229,8 @@ class AuthService:
                 ).decode("ascii")
         self.db.commit()
         return HeartbeatResponse(
-            user=UserView.model_validate(user), license_base64=license_blob
+            user=UserView.model_validate(user), license_base64=license_blob,
+            authorization_state=signed_authorization_state(
+                user, login_session.machine_public_id or "", license_record
+            ),
         )

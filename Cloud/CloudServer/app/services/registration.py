@@ -29,6 +29,7 @@ from app.schemas.registration import (
 from app.services.errors import BusinessError
 from app.services.registration_tokens import create_claim_token, verify_claim_token
 from app.services.roles import USER
+from app.services.authorization_state import signed_authorization_state
 
 
 class RegistrationService:
@@ -197,4 +198,7 @@ class RegistrationService:
             file_name=f"{license_record.public_id}.canlic",
             license_base64=base64.b64encode(license_record.encrypted_blob).decode("ascii"),
             expires_at=ensure_utc(license_record.expires_at),
+            authorization_state=signed_authorization_state(
+                user, application.machine_id, license_record
+            ),
         )

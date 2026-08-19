@@ -47,3 +47,4 @@ class LicenseDownload(BaseModel):
     file_name: str
     license_base64: str
     expires_at: datetime
+    authorization_state: dict

@@ -34,6 +34,9 @@ class LicenseIssuer:
     ) -> OfflineLicense:
         """生成、加密并签名一份离线许可证。"""
         now = utc_now()
+        # 每次签发新许可证都推进账号全局代数，使此前所有许可证永久失效。
+        user.authorization_generation = int(user.authorization_generation or 0) + 1
+        self.db.flush()
         starts_at, expires_at = ensure_utc(starts_at), ensure_utc(expires_at)
         previous = self.registrations.active_license(user.id, application.machine_id)
         version = (previous.license_version + 1) if previous else 1
@@ -59,6 +62,7 @@ class LicenseIssuer:
             "not_before": starts_at.isoformat().replace("+00:00", "Z"),
             "expires_at": expires_at.isoformat().replace("+00:00", "Z"),
             "license_version": version,
+            "authorization_generation": user.authorization_generation,
             "issued_at": now.isoformat().replace("+00:00", "Z"),
             # 许可证整体已加密签名；独立摘要用于离线校验，不包含密码明文。
             "offline_password_hash": (

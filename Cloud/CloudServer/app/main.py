@@ -32,11 +32,10 @@ def create_app() -> FastAPI:
         """将业务异常转换为统一的 HTTP 错误响应。"""
         return JSONResponse(
             status_code=exc.status_code,
-            content={"code": exc.code, "message": exc.message},
+            content={"code": exc.code, "message": exc.message, **exc.details},
         )
 
     return application
 
 
 app = create_app()
-

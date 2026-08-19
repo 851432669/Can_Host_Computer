@@ -66,6 +66,7 @@ class CloudAuthenticationService:
         blob, result = self.api.claim_license(
             pending.application_id, pending.claim_token, pending.machine_id
         )
+        self.licenses.apply_authorization_state(result["authorization_state"])
         installed_path = self.licenses.install(blob)
         self.licenses.store.clear_pending()
         return {
@@ -81,10 +82,14 @@ class CloudAuthenticationService:
             result = self.api.login(username, password, self.machine_id)
         except CloudServerError as exc:
             if exc.code in {"AUTHORIZATION_EXPIRED", "USER_NOT_ACTIVE"}:
-                self.licenses.remove(username)
+                state = exc.response.get("authorization_state")
+                if state:
+                    self.licenses.apply_authorization_state(state)
             raise
         user = result["user"]
         # 管理员调整授权后，下一次成功在线登录自动安装新版许可证。
+        if result.get("authorization_state"):
+            self.licenses.apply_authorization_state(result["authorization_state"])
         if result.get("license_base64"):
             self.licenses.install_if_changed(
                 base64.b64decode(result["license_base64"], validate=True)
@@ -142,7 +147,10 @@ class CloudAuthenticationService:
             result = self.api.heartbeat(session.access_token)
         except CloudServerError as exc:
             if exc.code in {"AUTHORIZATION_EXPIRED", "USER_NOT_ACTIVE"}:
-                self._invalidate_local_authorization(session.username, str(exc))
+                self._invalidate_local_authorization(
+                    session.username, str(exc),
+                    exc.response.get("authorization_state"),
+                )
             if exc.status != 401 or not session.refresh_token:
                 raise
             try:
@@ -171,9 +179,13 @@ class CloudAuthenticationService:
             pass
         return session
 
-    def _invalidate_local_authorization(self, username: str, message: str) -> None:
-        """清理invalidate local authorization相关数据或处理结果。"""
-        self.licenses.remove(username)
+    def _invalidate_local_authorization(
+        self, username: str, message: str, state: dict | None = None,
+    ) -> None:
+        """保存服务器撤销状态但保留许可证，不影响本机其他账号。"""
+        del username  # 账号包含在服务器签名状态中，不能信任调用方覆盖。
+        if state:
+            self.licenses.apply_authorization_state(state)
         raise CloudAuthorizationLostError(message)
 
     def _apply_server_snapshot(self, session: CloudAuthSession, result: dict) -> None:
@@ -184,6 +196,10 @@ class CloudAuthenticationService:
             session.role = "ADMIN" if user.get("role") == "DEVICE_ADMIN" else "USER"
             session.authorization_end_utc = str(
                 user.get("authorization_expires_at") or ""
+            )
+        if result.get("authorization_state"):
+            self.licenses.apply_authorization_state(
+                result["authorization_state"]
             )
         if result.get("license_base64"):
             self.licenses.install_if_changed(
@@ -220,6 +236,10 @@ class CloudAuthenticationService:
             pending.application_id, pending.claim_token,
             pending.machine_id, new_password,
         )
+        if result.get("authorization_state"):
+            self.licenses.apply_authorization_state(
+                result["authorization_state"]
+            )
         if result.get("license_base64"):
             installed_path = self.licenses.install(
                 base64.b64decode(result["license_base64"], validate=True)
@@ -231,4 +251,4 @@ class CloudAuthenticationService:
     def close(self) -> None:
         """统一生命周期出口；当前HTTP客户端无长连接，方法保持幂等。"""
         # GUI只依赖这个稳定接口。以后若改为连接池，可在此处集中释放资源。
-        return None
+        self.licenses.close()

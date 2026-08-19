@@ -110,6 +110,16 @@ class AccountLifecycleTests(unittest.TestCase):
         result = UserRepository(self.db).by_normalized_username("old_user")
         self.assertEqual(result.status, "DELETED")
 
+    def test_revoke_advances_only_target_account_generation(self) -> None:
+        """全局中止账号A不能改变账号B的授权代数或状态。"""
+        service = AccountAdminService(self.db)
+        service.audit.add = lambda **_kwargs: None
+        before_other = self.disabled.authorization_generation
+        service.revoke_authorization(self.active.public_id, self.super_admin)
+        self.assertEqual(self.active.status, "DISABLED")
+        self.assertEqual(self.active.authorization_generation, 1)
+        self.assertEqual(self.disabled.authorization_generation, before_other)
+
 
 if __name__ == "__main__":
     unittest.main()

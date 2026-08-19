@@ -36,6 +36,7 @@ class PasswordResetStatus(BaseModel):
     rejection_reason: str | None
     license_base64: str | None = None
     license_expires_at: datetime | None = None
+    authorization_state: dict | None = None
 
 
 class PasswordResetView(BaseModel):
