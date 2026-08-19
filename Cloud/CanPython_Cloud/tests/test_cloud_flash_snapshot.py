@@ -37,6 +37,10 @@ class CloudFlashSnapshotTests(unittest.TestCase):
             self.assertEqual(payload["event_id"], upgrade_id)
             self.assertEqual(payload["source_slot"], "A")
             self.assertEqual(payload["target_slot"], "B")
+            self.assertEqual(
+                payload["hardware_info"]["upgrade_strategy"],
+                "PRIMARY_SECONDARY_SWAP",
+            )
             self.assertEqual(payload["app_version_before"], "1.2.3")
             self.assertEqual(payload["app_version_after"], "1.3.0")
             self.assertEqual(payload["status"], "SUCCEEDED")

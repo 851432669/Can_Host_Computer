@@ -68,8 +68,8 @@ class OperationWorker(QObject):
             elif self.operation == "rollback":
                 slot = host.rollback_app()
                 result = {
-                    "message": f"App切换完成，当前运行App {slot}",
-                    "mode": "App", "slot": slot,
+                    "message": f"回滚完成：{slot}",
+                    "mode": "App", "slot": "Primary",
                 }
             else:
                 already_boot = host.reset_app_to_boot()

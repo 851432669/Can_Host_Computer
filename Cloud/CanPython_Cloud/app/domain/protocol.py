@@ -8,7 +8,10 @@ from pathlib import Path
 APP_A_ADDRESS = 0x08008000
 APP_B_ADDRESS = 0x08013000
 APP_ADDRESSES = (APP_A_ADDRESS, APP_B_ADDRESS)
+APP_PRIMARY_ADDRESS = APP_A_ADDRESS
+APP_SECONDARY_ADDRESS = APP_B_ADDRESS
 APP_MAX_SIZE = 0xB000
+DOWNLOAD_CHUNK_SIZE = 0x400
 APP_VERSION_DESCRIPTOR_MAGIC = 0x31565041
 APP_VERSION_DESCRIPTOR_TRAILER = 0xC35AA53C
 
@@ -31,6 +34,19 @@ CMD_PROGRESS = 0x14
 CMD_SEC_NONCE = 0x15
 CMD_AUTH_TAG = 0x16
 CMD_ROLLBACK = 0x17
+
+IMAGE_STATE_TEXT = {
+    1: "旧版App A迁移模式",
+    2: "旧版App B迁移模式",
+    3: "正式版本（无回退镜像）",
+    4: "正式版本（可回退）",
+    5: "待交换",
+    6: "正在交换",
+    7: "新版本试运行，等待确认",
+    8: "正在回滚",
+    9: "迁移版本试运行，等待确认",
+}
+INFO_SWAP_STATE_FLAG = 0x0100
 
 STATUS_TEXT = {
     0x00: "成功", 0x01: "未知命令", 0x02: "当前状态不允许",

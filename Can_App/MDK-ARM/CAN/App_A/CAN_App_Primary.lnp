@@ -1,0 +1,22 @@
+--cpu Cortex-M3
+".\can\app_a\startup_stm32f103xb.o"
+".\can\app_a\main.o"
+".\can\app_a\stm32f1xx_it.o"
+".\can\app_a\stm32f1xx_hal_msp.o"
+".\can\app_a\stm32f1xx_hal_gpio_ex.o"
+".\can\app_a\stm32f1xx_hal_can.o"
+".\can\app_a\stm32f1xx_hal.o"
+".\can\app_a\stm32f1xx_hal_rcc.o"
+".\can\app_a\stm32f1xx_hal_rcc_ex.o"
+".\can\app_a\stm32f1xx_hal_gpio.o"
+".\can\app_a\stm32f1xx_hal_dma.o"
+".\can\app_a\stm32f1xx_hal_cortex.o"
+".\can\app_a\stm32f1xx_hal_pwr.o"
+".\can\app_a\stm32f1xx_hal_flash.o"
+".\can\app_a\stm32f1xx_hal_flash_ex.o"
+".\can\app_a\stm32f1xx_hal_exti.o"
+".\can\app_a\system_stm32f1xx.o"
+--strict --scatter ".\CAN\App_A\CAN_App_Primary.sct"
+--summary_stderr --info summarysizes --map --load_addr_map_info --xref --callgraph --symbols
+--info sizes --info totals --info unused --info veneers
+--list ".\CAN\CAN_App_Primary.map" -o .\CAN\App_A\CAN_App_Primary.axf

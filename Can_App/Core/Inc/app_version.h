@@ -1,7 +1,7 @@
 #ifndef APP_VERSION_H
 #define APP_VERSION_H
 
-/* A/B版本由 app_versions.json 独立维护，Keil构建前调用
+/* 单一Primary App版本由 app_versions.json 维护，Keil构建前调用
  * tools/app_version.py 生成下面的头文件。 */
 #include "app_version_generated.h"
 

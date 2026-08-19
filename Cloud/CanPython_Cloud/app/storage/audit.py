@@ -438,6 +438,8 @@ class LocalAuditStore:
                 "flash_kb": row[17], "hardware_major": row[18],
                 "hardware_minor": row[19],
                 "boot_version": version_text(row[20]),
+                "upgrade_strategy": "PRIMARY_SECONDARY_SWAP",
+                "runtime_partition": "PRIMARY",
             },
             "source_slot": source_slot,
             "target_slot": target_slot,

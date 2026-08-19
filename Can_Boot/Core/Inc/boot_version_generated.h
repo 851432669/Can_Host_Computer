@@ -4,8 +4,8 @@
 /* 此文件由 tools/boot_version.py 生成，请勿手工修改。 */
 #define BOOT_VERSION_MAJOR 1U
 #define BOOT_VERSION_MINOR 0U
-#define BOOT_VERSION_PATCH 2U
-#define BOOT_VERSION_CODE  1000002U
-#define BOOT_VERSION_TEXT  "1.0.2"
+#define BOOT_VERSION_PATCH 0U
+#define BOOT_VERSION_CODE  1000000U
+#define BOOT_VERSION_TEXT  "1.0.0"
 
 #endif /* BOOT_VERSION_GENERATED_H */

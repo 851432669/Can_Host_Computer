@@ -3,11 +3,10 @@
 #include "app_version.h"
 
 /*
- * 与 A/B CAN Bootloader 配套的最小功能演示 App。
+ * 与 Primary/Secondary Swap CAN Bootloader 配套的最小功能演示 App。
  *
- * 负责上报编译槽位和版本、提供 STM32 UID/硬件信息、回显普通 CAN 报文，
- * 并处理上位机返回 Boot 模式的命令。同一份源码由两个 Keil Target 编译，
- * App A 与 App B 通过向量表地址、槽位编号以及 LED14 指示方式进行区分。
+ * App始终链接并运行在Primary，Secondary地址不参与链接。初始化成功后把
+ * TESTING状态确认成CONFIRMED，Boot才能在后续复位时保留新版本。
  */
 
 CAN_HandleTypeDef hcan;
@@ -18,6 +17,7 @@ CAN_HandleTypeDef hcan;
 #define APP_CMD_RESET_BOOT  0x03U
 #define APP_CMD_INFO        0x04U
 #define APP_CMD_DEVICE_INFO 0x05U
+#define APP_CONFIRM_DELAY_MS 3000U
 #define APP_BASE_ADDRESS    APP_VECTOR_ADDRESS
 #define APP_SLOT_NUMBER     APP_COMPILED_SLOT
 #define PARAM_PAGE_ADDRESS  UPGRADE_STATE_ADDRESS
@@ -31,14 +31,13 @@ static uint32_t led5_next_at;
 static uint32_t led6_next_at;
 static volatile uint32_t reset_at;
 static volatile uint8_t upgrade_requested;
-#if defined(APP_SLOT_B)
-/* LED14 为高电平点亮。B 槽运行时保持亮 400 ms、短灭 100 ms。 */
-static uint8_t led14_is_on = 1U;
-#endif
+static uint8_t confirm_pending;
+static uint32_t confirm_at;
 
 static void MX_GPIO_Init(void);
 static void MX_CAN_Init(void);
 void SystemClock_Config(void);
+static uint8_t AppReadBootImageState(void);
 
 static void AppQueueTx(CAN_TxHeaderTypeDef *header, uint8_t *data, uint8_t indicate_led)
 {
@@ -70,14 +69,14 @@ static void AppSendStatus(uint8_t command, uint8_t status)
 
 static void AppSendInfo(void)
 {
-  /* CMD_INFO 使 GUI 无需依赖固件文件名即可区分当前运行 App A 或 App B。 */
+  /* 协议v2上报Primary角色；GUI不再把物理存储区误当成两个独立App。 */
   CAN_TxHeaderTypeDef header = {0};
   const uint32_t version = APP_VERSION_CODE;
   uint8_t data[8] = {
     APP_CMD_INFO,
     0U,
-    APP_SLOT_NUMBER,
-    1U, /* App information protocol version. */
+    AppReadBootImageState(),
+    2U, /* Primary/Secondary Swap information protocol version. */
     (uint8_t)version,
     (uint8_t)(version >> 8),
     (uint8_t)(version >> 16),
@@ -88,6 +87,62 @@ static void AppSendInfo(void)
   header.RTR = CAN_RTR_DATA;
   header.DLC = 8U;
   AppQueueTx(&header, data, 0U);
+}
+
+static uint8_t AppReadBootImageState(void)
+{
+  uint32_t address;
+  uint8_t state = 0U;
+  for (address = BOOT_IMAGE_STATE_ADDRESS;
+       address < BOOT_IMAGE_STATE_ADDRESS + 0x400U; address += 4U)
+  {
+    uint16_t value = *(const uint16_t *)address;
+    uint16_t inverse = *(const uint16_t *)(address + 2U);
+    if ((value == 0xFFFFU) && (inverse == 0xFFFFU))
+      break;
+    if (((value & 0xFFF0U) == BOOT_STATE_PREFIX) &&
+        ((uint16_t)~value == inverse))
+      state = (uint8_t)(value & 0x000FU);
+  }
+  return state;
+}
+
+static uint8_t AppConfirmImage(void)
+{
+  /* App完成时钟、GPIO、CAN初始化后才确认。写入采用值+反码，半条记录不会
+   * 被Boot接受；状态页满时保持未确认，由Boot在下次复位自动回退。 */
+  uint8_t state = AppReadBootImageState();
+  uint8_t confirmed;
+  uint16_t value;
+  uint32_t address;
+
+  if (state == BOOT_IMAGE_STATE_TESTING)
+    confirmed = BOOT_IMAGE_STATE_CONFIRMED_BACKUP;
+  else if (state == BOOT_IMAGE_STATE_MIGRATION_TESTING)
+    confirmed = BOOT_IMAGE_STATE_CONFIRMED_NO_BACKUP;
+  else
+    return 0U;
+
+  value = (uint16_t)(BOOT_STATE_PREFIX | confirmed);
+  for (address = BOOT_IMAGE_STATE_ADDRESS;
+       address < BOOT_IMAGE_STATE_ADDRESS + 0x400U; address += 4U)
+  {
+    if ((*(const uint16_t *)address == 0xFFFFU) &&
+        (*(const uint16_t *)(address + 2U) == 0xFFFFU))
+    {
+      HAL_FLASH_Unlock();
+      if ((HAL_FLASH_Program(FLASH_TYPEPROGRAM_HALFWORD, address, value) != HAL_OK) ||
+          (HAL_FLASH_Program(FLASH_TYPEPROGRAM_HALFWORD, address + 2U,
+                             (uint16_t)~value) != HAL_OK))
+      {
+        HAL_FLASH_Lock();
+        return 4U;
+      }
+      HAL_FLASH_Lock();
+      return 0U;
+    }
+  }
+  return 4U;
 }
 
 static void AppSendDeviceInfo(uint8_t part)
@@ -177,23 +232,24 @@ int main(void)
   if (HAL_CAN_ActivateNotification(&hcan, CAN_IT_RX_FIFO0_MSG_PENDING |
                                           CAN_IT_TX_MAILBOX_EMPTY) != HAL_OK)
     Error_Handler();
+  /* 新镜像至少稳定运行3秒再确认；此窗口内HardFault、看门狗复位或掉电都会
+   * 保留TESTING，Boot下次启动自动REVERT。 */
+  if ((AppReadBootImageState() == BOOT_IMAGE_STATE_TESTING) ||
+      (AppReadBootImageState() == BOOT_IMAGE_STATE_MIGRATION_TESTING))
+  {
+    confirm_pending = 1U;
+    confirm_at = HAL_GetTick() + APP_CONFIRM_DELAY_MS;
+  }
 
   while (1)
   {
-    /* App A 使用 LED14 常亮；App B 每 500 ms 短灭 100 ms。
-     * 这里只在状态变化时操作GPIO，且不使用 HAL_Delay，避免阻塞CAN处理。 */
-#if defined(APP_SLOT_B)
+    if (confirm_pending && ((int32_t)(HAL_GetTick() - confirm_at) >= 0))
     {
-      uint8_t led14_should_on = ((HAL_GetTick() % 500U) < 400U) ? 1U : 0U;
-      if (led14_should_on != led14_is_on)
-      {
-        HAL_GPIO_WritePin(GPIOA, GPIO_PIN_4,
-                          led14_should_on ? GPIO_PIN_SET : GPIO_PIN_RESET);
-        led14_is_on = led14_should_on;
-      }
+      if (AppConfirmImage() == 0U)
+        confirm_pending = 0U;
+      else
+        confirm_at = HAL_GetTick() + 1000U;
     }
-#endif
-
     /* LED5/LED6 每次点亮 100 ms，并限制为每 500 ms 最多触发一次；
      * 间隔内到达的多个事件会合并为一次指示。 */
     if (upgrade_requested)
@@ -292,7 +348,7 @@ static void MX_GPIO_Init(void)
   gpio.Speed = GPIO_SPEED_FREQ_LOW;
   HAL_GPIO_Init(GPIOA, &gpio);
   /* LED5、LED6、LED7 为低电平点亮，LED14 为高电平点亮。
-   * A 槽保持常亮；B 槽先点亮，之后由主循环控制为亮400 ms、灭100 ms。 */
+   * Primary App运行时LED14保持常亮。 */
   HAL_GPIO_WritePin(GPIOA, GPIO_PIN_5 | GPIO_PIN_8 | GPIO_PIN_9, GPIO_PIN_SET);
   HAL_GPIO_WritePin(GPIOA, GPIO_PIN_4, GPIO_PIN_SET);
 }

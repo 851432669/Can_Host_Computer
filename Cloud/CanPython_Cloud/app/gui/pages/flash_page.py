@@ -82,8 +82,8 @@ class FlashPage(QWidget):
         self.flash_button = QPushButton("烧录并运行App")
         self.jump_button = QPushButton("运行App")
         self.reset_button = QPushButton("App复位到Boot")
-        self.rollback_button = QPushButton("App切换")
-        # App切换会改变活动槽，普通用户界面不展示此高风险入口。
+        self.rollback_button = QPushButton("回滚上一版本")
+        # 回滚会交换Primary/Secondary，普通用户界面不展示此高风险入口。
         self.rollback_button.setVisible(permissions.can_switch_app)
         for button, operation in (
             (self.flash_button, "flash"), (self.jump_button, "jump"),

@@ -28,4 +28,5 @@
   ..\Drivers\STM32F1xx_HAL_Driver\Inc\stm32f1xx_hal_pwr.h \
   ..\Core\Inc\boot_config.h ..\Core\Inc\boot_version_generated.h \
   ..\Core\Inc\boot_crypto.h ..\Core\Inc\boot_key.h \
+  ..\Core\Inc\boot_swap.h \
   D:\Keil_v5\ARM\ARMCLANG\Bin\..\include\string.h

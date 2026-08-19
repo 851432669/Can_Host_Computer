@@ -1,4 +1,4 @@
-"""STM32 Boot/App A/B 固件版本管理器。"""
+"""STM32 Boot/Primary App 固件版本管理器。"""
 
 from __future__ import annotations
 
@@ -66,7 +66,7 @@ class VersionManager(QMainWindow):
         grid.addWidget(QLabel("目标"), 0, 0)
         grid.addWidget(QLabel("当前版本"), 0, 1)
         grid.addWidget(QLabel("操作"), 0, 2)
-        for row, target in enumerate(("Bootloader", "App A", "App B"), 1):
+        for row, target in enumerate(("Bootloader", "Primary App"), 1):
             grid.addWidget(QLabel(target), row, 0)
             field = QLineEdit()
             field.setPlaceholderText("major.minor.patch，例如 1.2.3")
@@ -93,10 +93,9 @@ class VersionManager(QMainWindow):
 
     def refresh(self) -> None:
         boot = self.boot_tool.load_version()
-        apps = self.app_tool.load_versions()
+        app_version = self.app_tool.load_version()
         self._fields["Bootloader"].setText(".".join(map(str, boot)))
-        self._fields["App A"].setText(".".join(map(str, apps["A"])))
-        self._fields["App B"].setText(".".join(map(str, apps["B"])))
+        self._fields["Primary App"].setText(".".join(map(str, app_version)))
         self.status.setText(f"项目目录：{self.root}")
 
     def save_target(self, target: str) -> None:
@@ -107,10 +106,9 @@ class VersionManager(QMainWindow):
                 self.boot_tool.save_version(version)
                 self.boot_tool.generate(version)
             else:
-                versions = self.app_tool.load_versions()
-                versions[target[-1]] = self.app_tool.parse_version(text)
-                self.app_tool.save_versions(versions)
-                self.app_tool.generate(versions)
+                version = self.app_tool.parse_version(text)
+                self.app_tool.save_version(version)
+                self.app_tool.generate(version)
             self.refresh()
             self.status.setText(f"已生成 {target} 版本文件")
         except Exception as exc:
@@ -127,14 +125,12 @@ class VersionManager(QMainWindow):
                 self.boot_tool.save_version(new)
                 self.boot_tool.generate(new)
             else:
-                versions = self.app_tool.load_versions()
-                slot = target[-1]
-                major, minor, patch = versions[slot]
-                versions[slot] = ((major + 1, 0, 0) if part == "major" else
-                                  (major, minor + 1, 0) if part == "minor" else
-                                  (major, minor, patch + 1))
-                self.app_tool.save_versions(versions)
-                self.app_tool.generate(versions)
+                major, minor, patch = self.app_tool.load_version()
+                version = ((major + 1, 0, 0) if part == "major" else
+                           (major, minor + 1, 0) if part == "minor" else
+                           (major, minor, patch + 1))
+                self.app_tool.save_version(version)
+                self.app_tool.generate(version)
             self.refresh()
             self.status.setText(f"已递增 {target} 的 {part} 版本")
         except Exception as exc:
@@ -143,8 +139,8 @@ class VersionManager(QMainWindow):
     def generate_all(self) -> None:
         try:
             self.boot_tool.generate(self.boot_tool.load_version())
-            self.app_tool.generate(self.app_tool.load_versions())
-            self.status.setText("已重新生成 Bootloader 和 App A/B 版本头文件")
+            self.app_tool.generate(self.app_tool.load_version())
+            self.status.setText("已重新生成 Bootloader 和 Primary App 版本头文件")
         except Exception as exc:
             QMessageBox.critical(self, "生成失败", str(exc))
 

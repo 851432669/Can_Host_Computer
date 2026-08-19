@@ -1,6 +1,6 @@
 """CAN Bootloader 升级业务服务。
 
-实现命令应答、模式识别、A/B切换、断点续传和安全烧写。硬件创建由 canbus
+实现命令应答、模式识别、Primary/Secondary回滚、断点续传和安全烧写。硬件创建由canbus
 层负责，固件解析和密码算法由 firmware_tools 层负责。
 """
 
@@ -17,9 +17,12 @@ from ..domain.protocol import (
     CAN_ID_DATA, CAN_ID_RESPONSE, CMD_ABORT, CMD_AUTH_TAG, CMD_DATA,
     CMD_DEVICE_INFO, CMD_ENTER_UPDATE, CMD_FINISH, CMD_INFO, CMD_JUMP_APP,
     CMD_PROGRESS, CMD_RESET_BOOT, CMD_ROLLBACK, CMD_SEC_NONCE, CMD_START,
-    DEFAULT_KEY_PATH, STATUS_TEXT, BootloaderError,
+    DEFAULT_KEY_PATH, IMAGE_STATE_TEXT, INFO_SWAP_STATE_FLAG, STATUS_TEXT,
+    BootloaderError,
 )
-from ..firmware_tools import load_firmware, load_firmware_key, make_secure_image
+from ..firmware_tools import (
+    firmware_trace_metadata, load_firmware, load_firmware_key, make_secure_image,
+)
 from ..domain.version import format_version_code
 
 
@@ -94,7 +97,7 @@ class CanBootHost:
         return False
 
     def rollback_app(self) -> str:
-        """切换到另一个合法App槽位，并返回切换后的槽位名称。"""
+        """让Boot把Secondary中的上一正式版本交换回Primary。"""
         mode = self.detect_current_slot(timeout=0.25)
         if not mode.startswith("Boot 模式"):
             self.reset_app_to_boot(timeout=0.7)
@@ -102,13 +105,16 @@ class CanBootHost:
         self._discard_rx()
         sequence, _ = self._check(CMD_ROLLBACK, self._request(
             CAN_ID_COMMAND, bytes((CMD_ROLLBACK, 0xA5)), CMD_ROLLBACK,
-            timeout=2.0, retries=3))
-        if sequence not in (0, 1):
-            raise BootloaderError(f"Bootloader返回非法切换槽位：{sequence}")
-        return "A" if sequence == 0 else "B"
+            timeout=30.0, retries=1))
+        self._wait_app_confirmation()
+        if sequence & INFO_SWAP_STATE_FLAG:
+            return "上一版本已在Primary确认运行"
+        if sequence in (0, 1):
+            return f"旧版App {'A' if sequence == 0 else 'B'}"
+        raise BootloaderError(f"Bootloader返回非法回滚状态：{sequence}")
 
     def get_target_address(self) -> int:
-        """查询本次升级应写入的非活动 App 分区地址。"""
+        """查询本次升级的物理下载地址（通常为Secondary）。"""
         _, target = self._check(CMD_INFO, self._request(
             CAN_ID_COMMAND, bytes((CMD_INFO,)), CMD_INFO))
         if target not in APP_ADDRESSES:
@@ -204,8 +210,10 @@ class CanBootHost:
             msg = self._recv(max(0.0, deadline - time.monotonic()))
             if msg and msg.arbitration_id == CAN_ID_RESPONSE and len(msg.data) == 8:
                 command, status, slot, _ = struct.unpack("<BBHI", bytes(msg.data))
-                if command == CMD_INFO and status == 0 and slot in (0, 1):
-                    result = f"Boot 模式，当前活动 App {'A' if slot == 0 else 'B'}"
+                if (command == CMD_INFO and status == 0 and
+                        (slot & INFO_SWAP_STATE_FLAG)):
+                    state = slot & 0xFF
+                    result = f"Boot 模式，{IMAGE_STATE_TEXT.get(state, f'未知Swap状态{state}')}"
                     try:
                         version_code = self._device_info_part(
                             CAN_ID_COMMAND, 4, timeout=timeout)
@@ -214,6 +222,8 @@ class CanBootHost:
                     except BootloaderError:
                         result += "，版本未知（旧版Boot协议）"
                     return result
+                if command == CMD_INFO and status == 0 and slot in (0, 1):
+                    return f"Boot 模式，当前活动 App {'A' if slot == 0 else 'B'}，版本未知（旧版Boot协议）"
 
         self._discard_rx()
         self.transport.send(CAN_ID_APP_COMMAND, bytes((CMD_INFO,)))
@@ -222,13 +232,15 @@ class CanBootHost:
             msg = self._recv(max(0.0, deadline - time.monotonic()))
             if (msg and msg.arbitration_id == CAN_ID_APP_RESPONSE and
                     len(msg.data) >= 3 and msg.data[0] == CMD_INFO and
-                    msg.data[1] == 0 and msg.data[2] in (0, 1)):
-                slot_name = "A" if msg.data[2] == 0 else "B"
-                if len(msg.data) >= 8 and msg.data[3] == 1:
+                    msg.data[1] == 0):
+                if len(msg.data) >= 8 and msg.data[3] >= 2:
                     version_code = int.from_bytes(msg.data[4:8], "little")
-                    return (f"App 模式，当前运行 App {slot_name}，"
+                    state_text = IMAGE_STATE_TEXT.get(msg.data[2], "Primary正式版本")
+                    return (f"App 模式，当前运行 Primary App（{state_text}），"
                             f"版本 {format_version_code(version_code)}")
-                return f"App 模式，当前运行 App {slot_name}，版本未知（旧版协议）"
+                if msg.data[2] in (0, 1):
+                    slot_name = "A" if msg.data[2] == 0 else "B"
+                    return f"App 模式，当前运行 App {slot_name}，版本未知（旧版协议）"
         return "未识别（请检查 STM32、通道和波特率）"
 
     def reset_app_to_boot(self, timeout: float = 2.0) -> bool:
@@ -247,14 +259,56 @@ class CanBootHost:
                 return False
         raise BootloaderError("等待 App 写入升级标志应答超时")
 
+    def _wait_app_confirmation(self, timeout: float = 10.0,
+                               expected_version_code: int | None = None) -> None:
+        """等待新Primary App结束TESTING并提交CONFIRM。
+
+        CMD_FINISH只证明下载、认证和Swap成功。只有协议v2 App上报正式版本，
+        GUI和云端审计才允许把整次升级记录为成功。
+        """
+        deadline = time.monotonic() + timeout
+        last_mode = "未识别"
+        while time.monotonic() < deadline:
+            time.sleep(0.25)
+            last_mode = self.detect_current_slot(timeout=0.45)
+            if (last_mode.startswith("App 模式") and
+                    "Primary App" in last_mode and
+                    "正式版本" in last_mode):
+                if expected_version_code is not None:
+                    actual = int(self.get_device_info(last_mode).get(
+                        "app_version_code", 0
+                    ))
+                    if actual != expected_version_code:
+                        raise BootloaderError(
+                            "新App未确认，当前Primary版本与所选固件不一致，"
+                            f"期望={format_version_code(expected_version_code)}，"
+                            f"实际={format_version_code(actual)}"
+                        )
+                return
+            if (last_mode.startswith("App 模式") and
+                    "Primary App" not in last_mode):
+                raise BootloaderError(
+                    f"新App未确认，Bootloader已回退到旧版本：{last_mode}"
+                )
+        raise BootloaderError(
+            f"新App未在{timeout:.0f}秒内完成CONFIRM，最后状态：{last_mode}"
+        )
+
     def flash(self, firmware_path: str | Path,
               key_path: str | Path = DEFAULT_KEY_PATH,
               progress: Callable[[int, int], None] = lambda done, total: None
               ) -> None:
-        """安全烧写非活动槽位，并从Boot返回的断点继续传输。"""
+        """安全烧写Secondary，并从Boot返回的1 KiB Chunk断点继续。"""
         self.prepare_update()
         target_address = self.get_target_address()
-        firmware = load_firmware(firmware_path, target_address)
+        firmware = load_firmware(firmware_path)
+        expected_version_code = firmware_trace_metadata(
+            firmware_path
+        ).get("firmware_app_version_code")
+        if expected_version_code is None:
+            raise BootloaderError(
+                "Primary/Secondary Swap固件缺少App版本描述符，无法确认升级结果"
+            )
         aes_key, hmac_key = load_firmware_key(key_path)
         ciphertext, nonce, tag, crc = make_secure_image(
             firmware, target_address, aes_key, hmac_key)
@@ -283,4 +337,6 @@ class CanBootHost:
             progress(written, len(firmware))
 
         self._check(CMD_FINISH, self._request(
-            CAN_ID_COMMAND, bytes((CMD_FINISH,)), CMD_FINISH, timeout=8.0))
+            CAN_ID_COMMAND, bytes((CMD_FINISH,)), CMD_FINISH, timeout=30.0,
+            retries=1))
+        self._wait_app_confirmation(expected_version_code=int(expected_version_code))

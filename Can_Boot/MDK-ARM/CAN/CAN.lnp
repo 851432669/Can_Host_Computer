@@ -2,6 +2,7 @@
 ".\can\startup_stm32f103xb.o"
 ".\can\main.o"
 ".\can\boot_crypto.o"
+".\can\boot_swap.o"
 ".\can\stm32f1xx_it.o"
 ".\can\stm32f1xx_hal_msp.o"
 ".\can\stm32f1xx_hal_gpio_ex.o"

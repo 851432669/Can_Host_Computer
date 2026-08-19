@@ -1,5 +1,10 @@
 # CAN升级上位机代码架构
 
+固件层采用Primary/Secondary Swap。协议常量集中在`app/domain/protocol.py`，
+Primary链接校验与AES/HMAC位于`app/firmware_tools/codec.py`，CAN升级状态机位于
+`app/services/bootloader.py`。GUI不得自行推断A/B地址；服务器兼容字段由
+`app/storage/audit.py`生成。
+
 上位机采用“入口/界面/业务/基础设施/领域定义”分层。上层可以调用下层，底层
 模块不能反向依赖GUI，避免新增功能继续集中到一个大文件。
 

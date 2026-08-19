@@ -3,25 +3,25 @@
 
 #include <stdint.h>
 
-/* 必须与 Bootloader 的 boot_config.h 分区定义完全一致。 */
-#define APP_SLOT_A_ADDRESS    0x08008000U
-#define APP_SLOT_B_ADDRESS    0x08013000U
+/* App只按Primary地址链接；Secondary仅由Bootloader用于下载、交换和回退。 */
+#define APP_PRIMARY_ADDRESS   0x08008000U
+#define APP_SECONDARY_ADDRESS 0x08013000U
 #define APP_SLOT_SIZE         0x0000B000U
 #define UPGRADE_STATE_ADDRESS 0x0801E800U
+#define BOOT_IMAGE_STATE_ADDRESS 0x08007C00U
 #define UPGRADE_MAGIC         0xB00710ADU
 
-/* Keil Target 通过 APP_SLOT_A 或 APP_SLOT_B 选择编译槽位；该宏同时决定
- * VTOR 向量表地址和通过 CAN 上报的槽位编号。 */
-#if defined(APP_SLOT_A) && defined(APP_SLOT_B)
-#error "Only one APP_SLOT_x define may be selected"
-#elif defined(APP_SLOT_A)
-#define APP_COMPILED_SLOT     0U
-#define APP_VECTOR_ADDRESS    APP_SLOT_A_ADDRESS
-#elif defined(APP_SLOT_B)
-#define APP_COMPILED_SLOT     1U
-#define APP_VECTOR_ADDRESS    APP_SLOT_B_ADDRESS
-#else
-#error "Select CAN_App_A or CAN_App_B so APP_SLOT_A/APP_SLOT_B is defined"
+/* 暂时兼容旧Keil的APP_SLOT_A宏，APP_SLOT_B目标已不属于Swap生产构建。 */
+#if defined(APP_SLOT_B)
+#error "Primary/Secondary Swap requires the Primary-linked App target"
 #endif
+#define APP_COMPILED_SLOT     0U
+#define APP_VECTOR_ADDRESS    APP_PRIMARY_ADDRESS
+
+#define BOOT_STATE_PREFIX                    0xB500U
+#define BOOT_IMAGE_STATE_CONFIRMED_NO_BACKUP 3U
+#define BOOT_IMAGE_STATE_CONFIRMED_BACKUP    4U
+#define BOOT_IMAGE_STATE_TESTING             7U
+#define BOOT_IMAGE_STATE_MIGRATION_TESTING   9U
 
 #endif

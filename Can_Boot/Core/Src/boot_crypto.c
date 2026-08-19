@@ -6,8 +6,8 @@
  * 为减小 Boot 镜像，不使用动态内存和大型查找表。对外接口包括
  * BootAes128Init()、BootAes128Ctr() 以及三个 BootHmac256*() 流式函数。
  *
- * AES-CTR 只提供机密性，完整性和真实性由 HMAC-SHA256 保证；新 App 槽位
- * 必须通过 HMAC 校验后才能切换为活动槽位。
+ * AES-CTR只提供机密性，完整性和真实性由HMAC-SHA256保证；Secondary镜像
+ * 必须通过HMAC校验后才能进入PENDING并交换到Primary。
  */
 
 static uint8_t gm(uint8_t a,uint8_t b){uint8_t r=0;while(b){if(b&1)r^=a;a=(uint8_t)((a<<1)^((a&0x80)?0x1b:0));b>>=1;}return r;}

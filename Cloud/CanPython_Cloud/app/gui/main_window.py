@@ -438,7 +438,7 @@ class MainWindow(QMainWindow):
             "flash": "烧录并运行App",
             "jump": "运行App",
             "reset": "App复位到Boot",
-            "rollback": "App切换",
+            "rollback": "回滚上一版本",
         }.get(operation, operation)
 
     def _set_connection_selectors_enabled(self, enabled: bool) -> None:
@@ -510,11 +510,16 @@ class MainWindow(QMainWindow):
         self.log.appendPlainText("CAN已断开")
 
     def update_progress(self, done: int, total: int) -> None:
-        """刷新固件分包序号、总包数和进度条。"""
+        """同时显示CAN帧分包和1 KiB持久化断点Chunk。"""
         total_packets = (total + 3) // 4
         current_packet = (done + 3) // 4 if done else 0
+        total_chunks = (total + 1023) // 1024
+        committed_chunks = min(done // 1024, total_chunks)
+        if done == total:
+            committed_chunks = total_chunks
         self.progress.setText(
-            f"分包进度：{current_packet}/{total_packets}包（{done}/{total}字节）"
+            f"断点块：{committed_chunks}/{total_chunks}（1KB/块）；"
+            f"分包：{current_packet}/{total_packets}包（{done}/{total}字节）"
         )
         self.progress_bar.setRange(0, max(total, 1))
         self.progress_bar.setValue(min(done, total))
@@ -529,7 +534,7 @@ class MainWindow(QMainWindow):
         """校验前置条件并启动升级控制操作。"""
         if operation == "rollback" and not self._permissions.can_switch_app:
             # 页面隐藏是交互层限制，此处再做一次控制器校验，防止脚本或误调用绕过。
-            QMessageBox.warning(self, "权限不足", "普通用户不能使用App切换功能")
+            QMessageBox.warning(self, "权限不足", "普通用户不能使用固件回滚功能")
             return
         if not self._connected:
             QMessageBox.warning(self, "CAN状态", "请先连接CAN硬件")
@@ -550,15 +555,15 @@ class MainWindow(QMainWindow):
             return
         if operation == "rollback" and self._last_flash_failed:
             QMessageBox.warning(
-                self, "禁止App切换",
-                "最近一次烧录未成功，另一App槽尚未通过完整校验，不能执行App切换。\n"
-                "请先重新烧录成功，或重新连接后由新版Bootloader再次校验。",
+                self, "禁止固件回滚",
+                "最近一次烧录未成功，Secondary中的镜像可能不完整，不能执行回滚。\n"
+                "请先重新烧录成功，再由Bootloader建立可回退版本。",
             )
             return
         if operation == "rollback":
             answer = QMessageBox.question(
-                self, "确认App切换",
-                "将切换到另一个合法App槽位，并放弃当前未完成的升级断点。确定继续吗？",
+                self, "确认回滚上一版本",
+                "Bootloader将把Secondary中的上一正式版本交换回Primary，并放弃当前未完成的下载断点。确定继续吗？",
                 QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
                 QMessageBox.StandardButton.No,
             )
@@ -752,7 +757,7 @@ class MainWindow(QMainWindow):
         mode_hint = str(result_data.get("mode", ""))
         if mode_hint:
             self._set_mode_hint(mode_hint, str(result_data.get("slot", "")))
-        # Boot/App切换后给STM32短暂的稳定时间，再执行用户已排队的下一条命令。
+        # Boot/App状态变化后给STM32短暂的稳定时间，再执行已排队的下一条命令。
         if self._pending_operation:
             self._run_pending_operation(350)
         else:

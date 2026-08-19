@@ -405,6 +405,11 @@
               <FilePath>../Core/Src/boot_crypto.c</FilePath>
             </File>
             <File>
+              <FileName>boot_swap.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../Core/Src/boot_swap.c</FilePath>
+            </File>
+            <File>
               <FileName>stm32f1xx_it.c</FileName>
               <FileType>1</FileType>
               <FilePath>../Core/Src/stm32f1xx_it.c</FilePath>

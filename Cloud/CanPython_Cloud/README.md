@@ -1,5 +1,9 @@
 # STM32F103 CAN Bootloader 上位机
 
+> 固件升级架构已切换为Primary/Secondary Swap：App只编译
+> `CAN_App_Primary`，上位机自动写Secondary；下载断点按1 KiB Chunk提交，
+> Boot交换按Page+Step恢复。旧A/B设备由Boot自动执行一次性迁移。
+
 ## 启动
 
 ```powershell

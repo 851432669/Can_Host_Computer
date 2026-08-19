@@ -2,16 +2,18 @@
 #include "boot_config.h"
 #include "boot_crypto.h"
 #include "boot_key.h"
+#include "boot_swap.h"
 #include <string.h>
 
 /*
  * CAN Bootloader 执行流程概述：
- *   1. 读取带备份的活动槽位记录和升级请求标志。
+ *   1. 读取 Primary/Secondary 镜像状态和升级请求标志。
  *   2. 有升级请求时进入升级模式；35 秒没有升级报文且活动 App 有效时，
  *      清除请求标志并返回活动 App。普通复位保留 500 ms CAN 恢复窗口。
- *   3. 接收每包 4 字节的密文，用 AES-CTR 解密后写入非活动 App 槽位。
- *   4. 依次校验 HMAC-SHA256、CRC32 和 Cortex-M3 向量表，全部通过后
- *      才切换活动槽位记录。
+ *   3. 接收每包 4 字节的密文，用 AES-CTR 解密后写入 Secondary；下载断点
+ *      只在每个 1 KiB Chunk 完整落盘后提交。
+ *   4. 校验通过后按“Page + Step”交换 Primary/Secondary。新 App 未确认即
+ *      复位时，Boot 使用同一交换算法自动 REVERT。
  *
  * Flash 写操作只允许在主循环中执行。CAN 中断只复制报文并设置事件标志，
  * 以缩短中断执行时间，同时避免 Flash 操作与接收回调产生竞争。
@@ -30,9 +32,8 @@ CAN_HandleTypeDef hcan;
 #define SLOT_B_MARK_2      0xA55AU
 #define SLOT_STATE_BASE    0x6A50U
 #define RESUME_MAGIC       0x52534D31U
-/* 44 KiB / 每包 4 字节 = 11264 包。1 KiB 状态页可保存 126 条进度记录，
-   因此每 128 包保存一次断点即可覆盖完整槽位。 */
-#define RESUME_INTERVAL    128U
+/* 每个包4字节，256包正好组成1 KiB下载Chunk。只有完整Chunk才写断点记录。 */
+#define RESUME_INTERVAL    (FLASH_PAGE_BYTES / 4U)
 #define BOOT_RECOVERY_WINDOW_MS 500U
 #define BOOT_UPDATE_IDLE_TIMEOUT_MS 35000U
 #define BOOT_LED_PERIOD_MS      500U
@@ -54,6 +55,7 @@ CAN_HandleTypeDef hcan;
 #define CMD_SEC_NONCE     0x15U
 #define CMD_AUTH_TAG      0x16U
 #define CMD_ROLLBACK      0x17U
+#define INFO_SWAP_STATE_FLAG 0x0100U
 
 #define STATUS_OK         0x00U
 #define STATUS_BAD_CMD    0x01U
@@ -96,12 +98,15 @@ static uint32_t image_crc;
 static uint32_t received_size;
 static uint16_t expected_sequence;
 static uint8_t active_slot;
+static uint8_t image_state;
 static uint32_t target_address;
 static uint8_t image_nonce[16];
 static uint8_t expected_hmac[32];
 static uint32_t nonce_received_mask;
 static uint32_t tag_received_mask;
 static Aes128Ctx aes_context;
+
+static uint32_t Crc32Flash(uint32_t address, uint32_t length);
 
 /* 每次只擦除一个物理 1 KiB 页，返回值可直接作为 CAN 协议状态码。 */
 static uint8_t ErasePage(uint32_t page)
@@ -159,17 +164,24 @@ static uint8_t SaveResumeHeader(void)
 
 static uint8_t SaveResumeProgress(void)
 {
-  /* 进度记录采用只追加格式（字节数、序号、序号反码），利用反码识别掉电造成的
-   * 半写入记录。 */
+  /* 每条记录对应一个已提交Chunk，保存字节数、序号反码及本Chunk CRC。
+   * Chunk CRC最后写入；掉电产生的半记录或Flash内容不一致都不会被恢复。 */
   uint32_t address;
+  uint32_t chunk_start;
+  uint32_t chunk_length;
+  uint32_t chunk_crc;
   for (address = RESUME_STATE_ADDRESS + 64U;
-       address < RESUME_STATE_ADDRESS + FLASH_PAGE_BYTES; address += 8U)
+       address + 12U <= RESUME_STATE_ADDRESS + FLASH_PAGE_BYTES; address += 12U)
     if (*(const uint32_t *)address == 0xFFFFFFFFU) break;
-  if (address >= RESUME_STATE_ADDRESS + FLASH_PAGE_BYTES) return STATUS_FLASH;
+  if (address + 12U > RESUME_STATE_ADDRESS + FLASH_PAGE_BYTES) return STATUS_FLASH;
+  chunk_start = ((received_size - 1U) / FLASH_PAGE_BYTES) * FLASH_PAGE_BYTES;
+  chunk_length = received_size - chunk_start;
+  chunk_crc = Crc32Flash(target_address + chunk_start, chunk_length);
   HAL_FLASH_Unlock();
   if (ResumeWrite32(address, received_size) != STATUS_OK ||
       HAL_FLASH_Program(FLASH_TYPEPROGRAM_HALFWORD, address + 4U, expected_sequence) != HAL_OK ||
-      HAL_FLASH_Program(FLASH_TYPEPROGRAM_HALFWORD, address + 6U, (uint16_t)~expected_sequence) != HAL_OK)
+      HAL_FLASH_Program(FLASH_TYPEPROGRAM_HALFWORD, address + 6U, (uint16_t)~expected_sequence) != HAL_OK ||
+      ResumeWrite32(address + 8U, chunk_crc) != STATUS_OK)
   { HAL_FLASH_Lock(); return STATUS_FLASH; }
   HAL_FLASH_Lock();
   return STATUS_OK;
@@ -179,6 +191,9 @@ static void RestoreResumeState(void)
 {
   /* 扫描到第一个擦除态或半写入断点为止，只信任最后一条完整记录。 */
   uint32_t address;
+  uint32_t saved_size;
+  uint32_t chunk_start;
+  uint32_t chunk_length;
   uint16_t seq, inv;
   if (*(const uint32_t *)RESUME_STATE_ADDRESS != RESUME_MAGIC) return;
   image_size = *(const uint32_t *)(RESUME_STATE_ADDRESS + 4U);
@@ -191,11 +206,24 @@ static void RestoreResumeState(void)
   tag_received_mask = 0xFFFFFFFFU;
   received_size = 0U; expected_sequence = 0U;
   for (address = RESUME_STATE_ADDRESS + 64U;
-       address < RESUME_STATE_ADDRESS + FLASH_PAGE_BYTES; address += 8U)
+       address + 12U <= RESUME_STATE_ADDRESS + FLASH_PAGE_BYTES; address += 12U)
   {
+    saved_size = *(const uint32_t *)address;
+    if (saved_size == 0xFFFFFFFFU)
+      break;
     seq = *(const uint16_t *)(address + 4U); inv = *(const uint16_t *)(address + 6U);
-    if ((uint16_t)~seq != inv) break;
-    received_size = *(const uint32_t *)address; expected_sequence = seq;
+    if ((uint16_t)~seq != inv)
+      continue;
+    if ((saved_size == 0U) || (saved_size > image_size) ||
+        (seq != (uint16_t)((saved_size + 3U) / 4U)))
+      break;
+    chunk_start = ((saved_size - 1U) / FLASH_PAGE_BYTES) * FLASH_PAGE_BYTES;
+    chunk_length = saved_size - chunk_start;
+    if (Crc32Flash(target_address + chunk_start, chunk_length) !=
+        *(const uint32_t *)(address + 8U))
+      break;
+    received_size = saved_size;
+    expected_sequence = seq;
   }
   transfer_active = 1U;
 }
@@ -296,6 +324,76 @@ static uint32_t AppInvalidVector(uint32_t address)
   if ((stack < 0x20000000U) || (stack > 0x20005000U) || ((stack & 3U) != 0U))
     return stack;
   return *(const uint32_t *)(address + 4U);
+}
+
+static uint8_t PrimaryLinkedImageIsValid(uint32_t storage_address)
+{
+  /* Secondary中的镜像按Primary地址链接，因此不能用“复位入口位于存储区”判断。
+   * 交换完成后它会位于Primary，复位入口必须落入Primary范围。 */
+  uint32_t stack = *(const uint32_t *)storage_address;
+  uint32_t reset = *(const uint32_t *)(storage_address + 4U);
+  uint32_t reset_address = reset & ~1U;
+  if ((stack < 0x20000000U) || (stack > 0x20005000U) || ((stack & 3U) != 0U))
+    return 0U;
+  if ((reset & 1U) == 0U)
+    return 0U;
+  return ((reset_address >= APP_PRIMARY_ADDRESS) &&
+          (reset_address < APP_PRIMARY_ADDRESS + APP_SLOT_SIZE)) ? 1U : 0U;
+}
+
+static uint32_t CurrentAppAddress(void)
+{
+  /* 仅首次迁移阶段允许继续运行按旧B地址链接的固件。确认新固件后，运行地址
+   * 永远固定为Primary。 */
+  return (image_state == BOOT_IMAGE_STATE_LEGACY_B) ?
+         APP_SECONDARY_ADDRESS : APP_PRIMARY_ADDRESS;
+}
+
+static uint8_t CurrentAppIsBootable(void)
+{
+  uint32_t address = CurrentAppAddress();
+  if ((image_state == BOOT_IMAGE_STATE_EMPTY) ||
+      (image_state == BOOT_IMAGE_STATE_PENDING) ||
+      (image_state == BOOT_IMAGE_STATE_SWAPPING) ||
+      (image_state == BOOT_IMAGE_STATE_REVERTING))
+    return 0U;
+  return AppIsValid(address);
+}
+
+static uint8_t CompleteForwardSwap(void)
+{
+  uint8_t status;
+  if (image_state == BOOT_IMAGE_STATE_PENDING)
+  {
+    status = BootSwapAppendState(BOOT_IMAGE_STATE_SWAPPING);
+    if (status != STATUS_OK) return status;
+    image_state = BOOT_IMAGE_STATE_SWAPPING;
+  }
+  status = BootSwapRun(0U);
+  if (status != STATUS_OK) return status;
+  status = BootSwapAppendState(BOOT_IMAGE_STATE_TESTING);
+  if (status != STATUS_OK) return status;
+  image_state = BOOT_IMAGE_STATE_TESTING;
+  (void)BootSwapClearJournal();
+  return STATUS_OK;
+}
+
+static uint8_t CompleteRevertSwap(void)
+{
+  uint8_t status;
+  if (image_state != BOOT_IMAGE_STATE_REVERTING)
+  {
+    status = BootSwapAppendState(BOOT_IMAGE_STATE_REVERTING);
+    if (status != STATUS_OK) return status;
+    image_state = BOOT_IMAGE_STATE_REVERTING;
+  }
+  status = BootSwapRun(1U);
+  if (status != STATUS_OK) return status;
+  status = BootSwapAppendState(BOOT_IMAGE_STATE_CONFIRMED_BACKUP);
+  if (status != STATUS_OK) return status;
+  image_state = BOOT_IMAGE_STATE_CONFIRMED_BACKUP;
+  (void)BootSwapClearJournal();
+  return STATUS_OK;
 }
 
 static uint8_t ReadSlotValidation(uint8_t slot, uint8_t *found)
@@ -439,7 +537,7 @@ static uint32_t ReadDeviceInfoPart(uint8_t part)
   if ((part >= 1U) && (part <= 3U))
     return *(const uint32_t *)(STM32_UID_BASE_ADDRESS + ((uint32_t)(part - 1U) * 4U));
   if (part == 4U)
-    return ReadAppVersion(SlotAddress(active_slot));
+    return ReadAppVersion(CurrentAppAddress());
   if (part == 5U)
     return BOOT_VERSION_CODE;
   return 0U;
@@ -655,8 +753,8 @@ static void SendResponse(uint8_t command, uint8_t status, uint16_t sequence, uin
 
 static uint8_t EraseAppArea(void)
 {
-  /* 只擦除非活动目标槽位；完整镜像通过结束阶段全部校验前，当前活动 App
-   * 始终保持不变。 */
+  /* 正常模式只擦除Secondary；旧B迁移模式擦除空闲Primary。无论哪种情况，
+   * 当前正在运行的旧App在下载校验完成前始终保持不变。 */
   FLASH_EraseInitTypeDef erase = {0};
   uint32_t page_error = 0U;
 
@@ -734,7 +832,7 @@ static void ProcessFrame(const BootRxFrame *frame)
   {
     if ((command == CMD_JUMP_APP) && (frame->header.DLC >= 2U) && (frame->data[1] == 0xA5U))
     {
-      if (!AppSlotIsBootable(active_slot))
+      if (!CurrentAppIsBootable())
       {
         SendResponse(command, STATUS_NO_APP, 0U, 0U);
         return;
@@ -755,39 +853,45 @@ static void ProcessFrame(const BootRxFrame *frame)
       SendResponse(command, STATUS_OK, 0U, 0U);
       HAL_Delay(50U);
       /* 升级请求已经清除，可直接跳转活动App，不再复位并重复等待8秒。 */
-      JumpToApp(SlotAddress(active_slot));
+      JumpToApp(CurrentAppAddress());
     }
     else if ((command == CMD_ROLLBACK) && (frame->header.DLC >= 2U) &&
              (frame->data[1] == 0xA5U))
     {
-      uint8_t rollback_slot = (uint8_t)(active_slot ^ 1U);
-      if (!AppSlotIsBootable(rollback_slot))
+      if ((image_state != BOOT_IMAGE_STATE_CONFIRMED_BACKUP) ||
+          !PrimaryLinkedImageIsValid(APP_SECONDARY_ADDRESS))
       {
-        SendResponse(command, STATUS_NO_APP, rollback_slot,
-                     AppInvalidVector(SlotAddress(rollback_slot)));
+        SendResponse(command, STATUS_NO_APP, image_state,
+                     AppInvalidVector(APP_SECONDARY_ADDRESS));
         return;
       }
 
-      /* 回退表示明确放弃当前升级任务。先清除断点和升级请求，再切换活动槽；
-       * 任一步失败都不会跳转到未经验证的镜像。 */
+      /* 管理员手动回滚复用掉电安全Swap。旧镜像先进入TESTING，只有App自检
+       * 确认后才成为新的正式Primary。 */
       status = ErasePage(RESUME_STATE_ADDRESS);
       if ((status == STATUS_OK) && UpgradeRequested())
         status = EraseUpgradeRequest();
       if (status == STATUS_OK)
-        status = AppendActiveSlot(rollback_slot);
+        status = BootSwapAppendState(BOOT_IMAGE_STATE_PENDING);
+      if (status == STATUS_OK)
+      {
+        image_state = BOOT_IMAGE_STATE_PENDING;
+        status = CompleteForwardSwap();
+      }
       if (status != STATUS_OK)
       {
-        SendResponse(command, status, rollback_slot, 0U);
+        SendResponse(command, status, image_state, 0U);
         return;
       }
 
-      active_slot = rollback_slot;
       update_selected = 0U;
       transfer_active = 0U;
       update_idle_at = 0U;
-      SendResponse(command, STATUS_OK, active_slot, SlotAddress(active_slot));
+      SendResponse(command, STATUS_OK,
+                   (uint16_t)(INFO_SWAP_STATE_FLAG | image_state),
+                   APP_PRIMARY_ADDRESS);
       HAL_Delay(50U);
-      JumpToApp(SlotAddress(active_slot));
+      JumpToApp(APP_PRIMARY_ADDRESS);
     }
     else if ((command == CMD_ENTER_UPDATE) && (frame->header.DLC >= 2U) && (frame->data[1] == 0xA5U))
     {
@@ -795,7 +899,8 @@ static void ProcessFrame(const BootRxFrame *frame)
       if (status == STATUS_OK)
       {
         update_selected = 1U;
-        target_address = SlotAddress((uint8_t)(active_slot ^ 1U));
+        target_address = (image_state == BOOT_IMAGE_STATE_LEGACY_B) ?
+                         APP_PRIMARY_ADDRESS : APP_SECONDARY_ADDRESS;
         update_idle_at = HAL_GetTick() + BOOT_UPDATE_IDLE_TIMEOUT_MS;
         boot_led_off_at = 0U;
         HAL_GPIO_WritePin(GPIOA, GPIO_PIN_9, GPIO_PIN_RESET);
@@ -804,7 +909,9 @@ static void ProcessFrame(const BootRxFrame *frame)
     }
     else if (command == CMD_INFO)
     {
-      SendResponse(command, STATUS_OK, active_slot, target_address);
+      SendResponse(command, STATUS_OK,
+                   (uint16_t)(INFO_SWAP_STATE_FLAG | image_state),
+                   target_address);
     }
     else if ((command == CMD_DEVICE_INFO) && (frame->header.DLC >= 2U))
     {
@@ -882,9 +989,19 @@ static void ProcessFrame(const BootRxFrame *frame)
       {
         image_size = requested_size;
         image_crc = requested_crc;
-        /* 擦除非活动槽之前先持久化“未认证”。即使写完向量表后断电，
-         * App切换也不会把半成品误认为可启动镜像。 */
-        status = AppendSlotValidation((uint8_t)(active_slot ^ 1U), 0U);
+        /* 开始新下载即意味着Secondary中的上一回退版本会被覆盖，先把
+         * “存在可回退镜像”降级为无备份状态，避免管理员切换到半成品。 */
+        status = STATUS_OK;
+        if (image_state == BOOT_IMAGE_STATE_CONFIRMED_BACKUP)
+        {
+          status = BootSwapAppendState(BOOT_IMAGE_STATE_CONFIRMED_NO_BACKUP);
+          if (status == STATUS_OK)
+            image_state = BOOT_IMAGE_STATE_CONFIRMED_NO_BACKUP;
+        }
+        /* 先作废旧任务身份，再擦目标区。若擦除中途掉电，下次启动因没有有效
+         * Header只能重新完整擦除，绝不会把旧进度套到半擦除的Flash上。 */
+        if (status == STATUS_OK)
+          status = ErasePage(RESUME_STATE_ADDRESS);
         if (status == STATUS_OK)
           status = EraseAppArea();
         received_size = 0U;
@@ -911,24 +1028,36 @@ static void ProcessFrame(const BootRxFrame *frame)
         transfer_active = 0U;
         SendResponse(command, STATUS_CRC, expected_sequence, Crc32Flash(target_address, image_size));
       }
-      else if (!AppIsValid(target_address))
+      else if (!PrimaryLinkedImageIsValid(target_address))
       {
         transfer_active = 0U;
         SendResponse(command, STATUS_NO_APP, expected_sequence, AppInvalidVector(target_address));
       }
       else
       {
-        /* 只有HMAC、CRC和向量表全部通过后才恢复目标槽的认证状态。 */
-        status = AppendSlotValidation((uint8_t)(active_slot ^ 1U), 1U);
-        if (status == STATUS_OK)
-          status = AppendActiveSlot((uint8_t)(active_slot ^ 1U));
+        /* 旧B固件的首次升级直接把按Primary链接的新镜像写到Primary，旧B仍可
+         * 作为迁移失败回退。正常模式则先写PENDING，再按Page+Step执行Swap。 */
+        if (image_state == BOOT_IMAGE_STATE_LEGACY_B)
+        {
+          status = BootSwapAppendState(BOOT_IMAGE_STATE_MIGRATION_TESTING);
+          if (status == STATUS_OK)
+            image_state = BOOT_IMAGE_STATE_MIGRATION_TESTING;
+        }
+        else
+        {
+          status = BootSwapAppendState(BOOT_IMAGE_STATE_PENDING);
+          if (status == STATUS_OK)
+          {
+            image_state = BOOT_IMAGE_STATE_PENDING;
+            status = CompleteForwardSwap();
+          }
+        }
         if (status != STATUS_OK)
         {
           SendResponse(command, status, expected_sequence, 0U);
         }
         else
         {
-          active_slot ^= 1U;
           status = EraseUpgradeRequest();
           if (status != STATUS_OK)
           {
@@ -940,7 +1069,7 @@ static void ProcessFrame(const BootRxFrame *frame)
           (void)ErasePage(RESUME_STATE_ADDRESS);
           SendResponse(command, STATUS_OK, expected_sequence, image_crc);
           HAL_Delay(50U);
-          JumpToApp(SlotAddress(active_slot));
+          JumpToApp(APP_PRIMARY_ADDRESS);
         }
       }
     }
@@ -999,6 +1128,8 @@ static void ProcessFrame(const BootRxFrame *frame)
 int main(void)
 {
   BootRxFrame frame;
+  uint8_t startup_status;
+  uint8_t swap_completed_on_boot = 0U;
 
   HAL_Init();
   SystemClock_Config();
@@ -1011,14 +1142,62 @@ int main(void)
                                           CAN_IT_TX_MAILBOX_EMPTY) != HAL_OK)
     Error_Handler();
 
+  /* 首次安装新版Boot时，先读取旧A/B活动记录，再把0x08007C00重建为Swap
+   * 状态页。后续启动完全由Primary/Secondary状态机决定。 */
   active_slot = ReadActiveSlot();
-  (void)InitializeSlotValidation(active_slot);
-  if (!AppSlotIsBootable(active_slot) && AppSlotIsBootable((uint8_t)(active_slot ^ 1U)))
+  startup_status = BootSwapInitialize(active_slot,
+                                      AppIsValid(APP_PRIMARY_ADDRESS),
+                                      AppIsValid(APP_SECONDARY_ADDRESS));
+  if (startup_status != STATUS_OK)
+    Error_Handler();
+  startup_status = BootSwapNormalizeState();
+  if (startup_status != STATUS_OK)
+    Error_Handler();
+  image_state = BootSwapReadState();
+
+  /* Swap中任意Page/Step掉电，先完成原方向；新App在TESTING期间复位则立即
+   * 反向交换恢复旧版本。迁移测试失败无需交换，直接恢复旧B运行状态。 */
+  if ((image_state == BOOT_IMAGE_STATE_PENDING) ||
+      (image_state == BOOT_IMAGE_STATE_SWAPPING))
   {
-    active_slot ^= 1U;
-    (void)AppendActiveSlot(active_slot);
+    startup_status = CompleteForwardSwap();
+    if (startup_status != STATUS_OK)
+      Error_Handler();
+    swap_completed_on_boot = 1U;
   }
-  target_address = SlotAddress((uint8_t)(active_slot ^ 1U));
+  else if (image_state == BOOT_IMAGE_STATE_TESTING)
+  {
+    startup_status = CompleteRevertSwap();
+    if (startup_status != STATUS_OK)
+      Error_Handler();
+    swap_completed_on_boot = 1U;
+  }
+  else if (image_state == BOOT_IMAGE_STATE_REVERTING)
+  {
+    startup_status = CompleteRevertSwap();
+    if (startup_status != STATUS_OK)
+      Error_Handler();
+    swap_completed_on_boot = 1U;
+  }
+  else if (image_state == BOOT_IMAGE_STATE_MIGRATION_TESTING)
+  {
+    startup_status = BootSwapAppendState(BOOT_IMAGE_STATE_LEGACY_B);
+    if (startup_status != STATUS_OK)
+      Error_Handler();
+    image_state = BOOT_IMAGE_STATE_LEGACY_B;
+    swap_completed_on_boot = 1U;
+  }
+
+  target_address = (image_state == BOOT_IMAGE_STATE_LEGACY_B) ?
+                   APP_PRIMARY_ADDRESS : APP_SECONDARY_ADDRESS;
+  if (swap_completed_on_boot)
+  {
+    /* FINISH后的交换若中途掉电，恢复完成后必须启动新App等待CONFIRM，不能
+     * 因旧升级请求标志再次停留在下载模式。 */
+    if ((EraseUpgradeRequest() != STATUS_OK) ||
+        (ErasePage(RESUME_STATE_ADDRESS) != STATUS_OK))
+      Error_Handler();
+  }
   if (UpgradeRequested())
     RestoreResumeState();
 
@@ -1028,7 +1207,7 @@ int main(void)
     update_idle_at = HAL_GetTick() + BOOT_UPDATE_IDLE_TIMEOUT_MS;
     HAL_GPIO_WritePin(GPIOA, GPIO_PIN_9, GPIO_PIN_RESET);
   }
-  else if (AppSlotIsBootable(active_slot))
+  else if (CurrentAppIsBootable())
   {
     /* 普通上电/复位后保留 500 ms CAN 恢复窗口，既可安装首个支持升级标志的
        App，也能在旧 App 仍存在时返回 Boot；存在待处理升级标志时不会启动此超时。 */
@@ -1049,19 +1228,19 @@ int main(void)
         ((int32_t)(HAL_GetTick() - app_jump_at) >= 0))
     {
       app_jump_at = 0U;
-      JumpToApp(SlotAddress(active_slot));
+      JumpToApp(CurrentAppAddress());
     }
     if (update_selected && (update_idle_at != 0U) &&
-        AppSlotIsBootable(active_slot) &&
+        CurrentAppIsBootable() &&
         ((int32_t)(HAL_GetTick() - update_idle_at) >= 0))
     {
-      /* 活动槽从未在升级过程中擦除，因此超时后可安全返回旧App。只清除升级
+      /* 当前正式App在下载过程中不会被擦除，因此超时后可安全返回。只清除升级
        * 请求，保留RESUME_STATE断点；下次App再次请求升级时仍可继续传输。 */
       if (EraseUpgradeRequest() == STATUS_OK)
       {
         update_selected = 0U;
         update_idle_at = 0U;
-        JumpToApp(SlotAddress(active_slot));
+        JumpToApp(CurrentAppAddress());
       }
       else
       {

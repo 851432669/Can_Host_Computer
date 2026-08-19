@@ -1,4 +1,4 @@
-"""App A/B独立版本管理和C头文件生成工具。"""
+"""Primary固定链接App的版本管理和C头文件生成工具。"""
 
 from __future__ import annotations
 
@@ -34,17 +34,18 @@ def parse_version(text: str) -> tuple[int, int, int]:
     return values
 
 
-def load_versions() -> dict[str, tuple[int, int, int]]:
+def load_version() -> tuple[int, int, int]:
     data = json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
-    return {slot: parse_version(str(data[slot])) for slot in ("A", "B")}
+    # 自动兼容旧A/B配置：迁移时以Primary旧A版本作为新单App版本。
+    return parse_version(str(data.get("version", data.get("A", "0.0.0"))))
 
 
-def save_versions(versions: dict[str, tuple[int, int, int]]) -> None:
-    data = {slot: ".".join(map(str, versions[slot])) for slot in ("A", "B")}
+def save_version(version: tuple[int, int, int]) -> None:
+    data = {"version": ".".join(map(str, version))}
     write_text_if_changed(CONFIG_PATH, json.dumps(data, indent=2) + "\n")
 
 
-def version_defines(prefix: str, version: tuple[int, int, int]) -> str:
+def version_defines(version: tuple[int, int, int]) -> str:
     major, minor, patch = version
     code = major * 1_000_000 + minor * 1_000 + patch
     return "\n".join((
@@ -53,22 +54,16 @@ def version_defines(prefix: str, version: tuple[int, int, int]) -> str:
         f"#define APP_VERSION_PATCH {patch}U",
         f"#define APP_VERSION_CODE  {code}U",
         f'#define APP_VERSION_TEXT  "{major}.{minor}.{patch}"',
-        f'#define APP_VERSION_SLOT  "{prefix}"',
+        '#define APP_VERSION_SLOT  "PRIMARY"',
     ))
 
 
-def generate(versions: dict[str, tuple[int, int, int]]) -> None:
+def generate(version: tuple[int, int, int]) -> None:
     content = f"""#ifndef APP_VERSION_GENERATED_H
 #define APP_VERSION_GENERATED_H
 
 /* 此文件由 tools/app_version.py 生成，请勿手工修改。 */
-#if defined(APP_SLOT_A)
-{version_defines("A", versions["A"])}
-#elif defined(APP_SLOT_B)
-{version_defines("B", versions["B"])}
-#else
-#error \"APP_SLOT_A or APP_SLOT_B must be defined\"
-#endif
+{version_defines(version)}
 
 #endif /* APP_VERSION_GENERATED_H */
 """
@@ -81,30 +76,27 @@ def main() -> None:
     subparsers.add_parser("show")
     subparsers.add_parser("generate")
     set_parser = subparsers.add_parser("set")
-    set_parser.add_argument("slot", choices=("A", "B"), type=str.upper)
     set_parser.add_argument("version")
     bump_parser = subparsers.add_parser("bump")
-    bump_parser.add_argument("slot", choices=("A", "B"), type=str.upper)
     bump_parser.add_argument("part", choices=("major", "minor", "patch"))
     args = parser.parse_args()
 
-    versions = load_versions()
+    version = load_version()
     if args.command == "set":
-        versions[args.slot] = parse_version(args.version)
-        save_versions(versions)
+        version = parse_version(args.version)
+        save_version(version)
     elif args.command == "bump":
-        major, minor, patch = versions[args.slot]
+        major, minor, patch = version
         if args.part == "major":
-            versions[args.slot] = (major + 1, 0, 0)
+            version = (major + 1, 0, 0)
         elif args.part == "minor":
-            versions[args.slot] = (major, minor + 1, 0)
+            version = (major, minor + 1, 0)
         else:
-            versions[args.slot] = (major, minor, patch + 1)
-        save_versions(versions)
+            version = (major, minor, patch + 1)
+        save_version(version)
     if args.command != "show":
-        generate(versions)
-    print(f"App A版本：{'.'.join(map(str, versions['A']))}")
-    print(f"App B版本：{'.'.join(map(str, versions['B']))}")
+        generate(version)
+    print(f"Primary App版本：{'.'.join(map(str, version))}")
 
 
 if __name__ == "__main__":

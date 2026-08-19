@@ -8,30 +8,34 @@
  * STM32F103CBT6 Flash 分区（总容量 128 KiB，擦除页大小 1 KiB）。
  *
  * 0x08000000..0x08007BFF  Boot 可执行代码（31 KiB）
- * 0x08007C00..0x08007FFF  A/B 主启动记录页（1 KiB）
- * 0x08008000..0x08012FFF  App A（44 KiB）
- * 0x08013000..0x0801DFFF  App B（44 KiB）
+ * 0x08007C00..0x08007FFF  Primary/Secondary 镜像状态页（1 KiB）
+ * 0x08008000..0x08012FFF  Primary：唯一 App 运行地址（44 KiB）
+ * 0x08013000..0x0801DFFF  Secondary：新固件及回退固件暂存区（44 KiB）
  * 0x0801E000..0x0801FFFF  安全、断点续传及系统记录区（8 KiB）
  *
- * 这些地址必须与 Keil Target 的 IROM 配置及 CanPython/main.py 保持一致。
- * 只修改其中一处会导致向量表校验或 A/B 固件选择失败。
+ * 这些地址必须与Keil Primary Target和上位机protocol.py保持一致。
+ * 只修改其中一处会导致向量表校验或Secondary下载地址错误。
  */
 #define BOOT_CODE_ADDRESS          0x08000000U
 #define BOOT_CODE_SIZE             0x00007C00U
 #define BOOT_RECORD_ADDRESS        0x08007C00U
 
-#define APP_SLOT_A_ADDRESS         0x08008000U
-#define APP_SLOT_B_ADDRESS         0x08013000U
+#define APP_PRIMARY_ADDRESS        0x08008000U
+#define APP_SECONDARY_ADDRESS      0x08013000U
 #define APP_SLOT_SIZE              0x0000B000U
 
-#define SECURITY_PRIMARY_ADDRESS   0x0801E000U
-#define SECURITY_BACKUP_ADDRESS    0x0801E400U
-#define UPGRADE_STATE_ADDRESS      0x0801E800U
-#define RESUME_STATE_ADDRESS       0x0801EC00U
-#define BOOT_RECORD_BACKUP_ADDRESS 0x0801F000U
-#define ROLLBACK_STATE_ADDRESS     0x0801F400U
-#define SYSTEM_PARAM_ADDRESS       0x0801F800U
-#define RESERVED_PAGE_ADDRESS      0x0801FC00U
+/* 旧名称只用于首次从双Target A/B布局迁移，新增代码必须使用Primary/Secondary。 */
+#define APP_SLOT_A_ADDRESS         APP_PRIMARY_ADDRESS
+#define APP_SLOT_B_ADDRESS         APP_SECONDARY_ADDRESS
+
+#define SECURITY_PRIMARY_ADDRESS   0x0801E000U /* 安全参数主页面 */
+#define SECURITY_BACKUP_ADDRESS    0x0801E400U /* 安全参数备份页 */
+#define UPGRADE_STATE_ADDRESS      0x0801E800U /* App请求进入Boot的标志页 */
+#define RESUME_STATE_ADDRESS       0x0801EC00U /* 1 KiB Chunk下载断点 */
+#define BOOT_RECORD_BACKUP_ADDRESS 0x0801F000U /* 镜像状态页压缩备份 */
+#define ROLLBACK_STATE_ADDRESS     0x0801F400U /* Swap Page+Step日志 */
+#define SYSTEM_PARAM_ADDRESS       0x0801F800U /* 系统参数与后续扩展 */
+#define RESERVED_PAGE_ADDRESS      0x0801FC00U /* Swap Scratch临时页 */
 
 /* 写入 Flash 的标志值特意避开全零和擦除态，防止半字写入中断后被误认为
  * 一条完整有效的升级请求。 */
@@ -53,7 +57,7 @@
 
 static inline uint32_t BootSlotAddress(uint8_t slot)
 {
-  /* 非 B 值默认返回 A；来自外部报文的槽位值必须在调用本函数前完成校验。 */
+  /* 仅供读取旧A/B固件的首次迁移辅助逻辑使用。 */
   return (slot == SLOT_B) ? APP_SLOT_B_ADDRESS : APP_SLOT_A_ADDRESS;
 }
 
