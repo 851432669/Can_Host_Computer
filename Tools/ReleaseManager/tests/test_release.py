@@ -5,6 +5,8 @@ import sys
 import tempfile
 import unittest
 import json
+import os
+import shutil
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -56,6 +58,15 @@ class ReleaseTests(unittest.TestCase):
             major, minor, patch_number = parse_version(assert_consistent())
             self.assertEqual(info.ffi.fileVersionMS, (major << 16) | minor)
             self.assertEqual(info.ffi.fileVersionLS, patch_number << 16)
+
+    def test_isolated_build_git(self):
+        """DLL 隔离环境清空 PATH 后仍以传入的 Git 绝对路径读取提交号。"""
+        binary = shutil.which("git")
+        self.assertIsNotNone(binary)
+        with tempfile.TemporaryDirectory() as folder, patch.dict(
+                os.environ, {"PATH": "", "CAN_RELEASE_GIT": binary}):
+            name, resource = build_metadata.spec_metadata("local", folder)
+            self.assertTrue(Path(resource).is_file())
 
     def test_scoped_git_commit(self):
         """真实执行 commit --only 后，原有暂存文档及其未暂存变化均保留。"""

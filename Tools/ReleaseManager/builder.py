@@ -24,6 +24,11 @@ def build_product(product):
     if exe.exists():
         raise FileExistsError(f"禁止覆盖已有发行文件：{exe}")
     env = os.environ.copy()
+    # 先解析 Git 绝对路径，再隔离 PATH；spec 读取提交号时仍能找到 Git。
+    git_executable = shutil.which("git")
+    if not git_executable:
+        raise FileNotFoundError("发布构建需要先安装 Git 并将其加入 PATH")
+    env["CAN_RELEASE_GIT"] = git_executable
     # 保留 Python 与系统 DLL，避免其他软件 PATH 的 Qt/ICU 同名库污染。
     system = Path(env.get("SystemRoot", "C:/Windows"))
     env["PATH"] = os.pathsep.join(map(str, [Path(sys.executable).parent,

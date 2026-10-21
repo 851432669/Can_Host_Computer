@@ -1,5 +1,6 @@
 """供三个 spec 调用：生成 Windows 文件版本、产品版本和源码提交标识。"""
 import subprocess
+import os
 from pathlib import Path
 from .config import ROOT, PROJECTS
 from .versioning import assert_consistent, parse_version
@@ -9,7 +10,8 @@ def spec_metadata(product, spec_path):
     """构建层调用；只在 build 目录生成资源，不把 Git 私有路径或密钥打包。"""
     version = assert_consistent()
     sha = subprocess.check_output(
-        ["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
+        [os.environ.get("CAN_RELEASE_GIT", "git"), "rev-parse", "HEAD"],
+        cwd=ROOT, text=True).strip()
     name = f"{PROJECTS[product][1]}_v{version}"
     numbers = (*parse_version(version), 0)
     info = {
