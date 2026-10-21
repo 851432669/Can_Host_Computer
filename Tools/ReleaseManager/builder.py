@@ -8,8 +8,7 @@ import subprocess
 import sys
 import importlib.metadata
 from datetime import datetime
-from zoneinfo import ZoneInfo
-from .config import ROOT, PROJECTS
+from .config import ROOT, PROJECTS, BEIJING
 from .versioning import assert_consistent
 from .git_release import commit_id
 
@@ -80,7 +79,7 @@ def write_manifest(executables, version, sha, tagged):
     """仅记录非敏感发布信息，私钥不计入公共文件清单。"""
     manifest = {
         "version": version, "git_commit": sha, "git_tag": f"v{version}" if tagged else None,
-        "built_at_beijing": datetime.now(ZoneInfo("Asia/Shanghai")).isoformat(timespec="seconds"),
+        "built_at_beijing": datetime.now(BEIJING).isoformat(timespec="seconds"),
         "scope": "Local / Cloud / CanAuditViewer 桌面源码；不含服务器和 STM32 固件源码变更",
         "python": sys.version,
         "build_dependencies": {name: importlib.metadata.version(name) for name in

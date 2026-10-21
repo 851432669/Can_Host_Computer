@@ -1,7 +1,10 @@
 """发布范围声明；不包含服务器、固件、用户数据库和管理员私钥。"""
 from pathlib import Path
+from datetime import timezone, timedelta
 
 ROOT = Path(__file__).resolve().parents[2]
+# 北京时间固定 UTC+8；不依赖 Windows 默认未安装的 tzdata 数据包。
+BEIJING = timezone(timedelta(hours=8))
 PROJECTS = {
     "local": ("Local/CanPython_Local", "CAN升级上位机_Local", "CAN升级上位机.spec"),
     "cloud": ("Cloud/CanPython_Cloud", "CAN升级上位机_Cloud", "CAN升级上位机.spec"),

@@ -10,7 +10,7 @@ if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
     __package__ = "Tools.ReleaseManager"
 
-from .config import ROOT, PROJECTS, runtime_paths
+from .config import ROOT, PROJECTS, runtime_paths, BEIJING
 from .versioning import current_version, bumped, assert_consistent
 from .git_release import commit_sources, ensure_new_tag, tag_release
 from .builder import build_product, write_manifest
@@ -29,7 +29,7 @@ def prepare(kind, message):
     log = ROOT / "CHANGELOG.md"
     previous = log.read_text(encoding="utf-8")
     header, content = previous.split("\n", 1)
-    entry = f"\n## {version} — {datetime.now():%Y-%m-%d}\n\n- {message}\n"
+    entry = f"\n## {version} — {datetime.now(BEIJING):%Y-%m-%d}\n\n- {message}\n"
     log.write_text(header + "\n" + entry + content, encoding="utf-8")
     print(f"版本已准备：{version}；尚未提交、打标签或构建")
 
@@ -39,6 +39,13 @@ def test_all():
     for directory in [item[0] for item in PROJECTS.values()] + ["Tools/ReleaseManager"]:
         subprocess.run([sys.executable, "-m", "unittest", "discover", "-s", "tests"],
                        cwd=ROOT / directory, check=True)
+
+
+def finalize_release(executables, version, sha):
+    """先确保清单可以生成，再创建正式标签，防止清单阶段失败却留下发布标签。"""
+    write_manifest(executables, version, sha, False)
+    tag_release(version, sha)
+    return write_manifest(executables, version, sha, True)
 
 
 def main():
@@ -73,8 +80,7 @@ def main():
         sha = commit_sources(version, args.message)
         executables = [build_product(product) for product in PROJECTS]
         # 源码发生并发修改或构建失败时，不创建正式标签。
-        tag_release(version, sha)
-        print(json.dumps(write_manifest(executables, version, sha, True), ensure_ascii=False, indent=2))
+        print(json.dumps(finalize_release(executables, version, sha), ensure_ascii=False, indent=2))
 
 
 if __name__ == "__main__":

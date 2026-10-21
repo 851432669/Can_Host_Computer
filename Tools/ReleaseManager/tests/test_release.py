@@ -13,6 +13,7 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 from Tools.ReleaseManager import git_release, build_metadata
 from Tools.ReleaseManager import builder
+from Tools.ReleaseManager import cli
 from Tools.ReleaseManager.source_scope import allowed, source_files
 from Tools.ReleaseManager.versioning import bumped, parse_version, assert_consistent
 
@@ -114,6 +115,27 @@ class ReleaseTests(unittest.TestCase):
                     "PyInstaller.archive.readers.CArchiveReader", return_value=archive), patch.object(
                     builder, "commit_id", return_value="abc"):
                 builder.verify_exe(Path("test.exe"), version)
+
+    def test_manifest_beijing_without_tzdata(self):
+        """没有第三方时区库也能生成北京时间及 EXE 校验清单。"""
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            exe = root / "test.exe"
+            exe.write_bytes(b"synthetic build")
+            with patch.object(builder, "ROOT", root):
+                data = builder.write_manifest([exe], "1.0.0", "abc", False)
+            self.assertTrue(data["built_at_beijing"].endswith("+08:00"))
+            self.assertIsNone(data["git_tag"])
+            self.assertEqual(json.loads((root / "release-manifest.json").read_text(
+                encoding="utf-8"))["git_commit"], "abc")
+
+    def test_manifest_failure_does_not_tag(self):
+        """清单写入异常时，不创建正式发布标签。"""
+        with patch.object(cli, "write_manifest", side_effect=OSError("test")), patch.object(
+                cli, "tag_release") as tag:
+            with self.assertRaises(OSError):
+                cli.finalize_release([], "1.0.0", "abc")
+            tag.assert_not_called()
 
 
 if __name__ == "__main__":
