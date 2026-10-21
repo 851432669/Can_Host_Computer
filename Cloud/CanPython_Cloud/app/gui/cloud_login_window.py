@@ -6,10 +6,10 @@ from pathlib import Path
 from typing import Callable
 
 from PyQt6.QtCore import QPoint, QThread, Qt
-from PyQt6.QtGui import QIcon, QPixmap
+from PyQt6.QtGui import QIcon
 from PyQt6.QtWidgets import (
     QFileDialog, QFormLayout, QFrame, QHBoxLayout, QLabel, QLineEdit,
-    QMainWindow, QPushButton, QStackedWidget, QStyle, QVBoxLayout, QWidget,
+    QMainWindow, QPushButton, QStackedWidget, QVBoxLayout, QWidget,
 )
 
 from ..cloud_auth.display import beijing_text
@@ -22,8 +22,11 @@ from ..cloud_auth.remembered_account import RememberedAccountStore
 from .dialogs import show_notice
 from .animated_background import AnimatedGradientWidget
 from .auth_worker import OnlineLoginWorker
-from .resources import icon_path as resource_icon_path
 from .login_memory import LoginMemory
+from .login_layout import configure_login_layout
+from .login_style import LOGIN_STYLE
+from .widgets.login_logo import LoginLogo
+from .widgets.login_window_button import LoginWindowButton
 from ..preferences.paths import login_preferences
 
 
@@ -53,7 +56,6 @@ class CloudLoginWindow(QMainWindow):
             | Qt.WindowType.WindowCloseButtonHint
         )
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
-        self.setFixedSize(410, 590)
         self.pages = QStackedWidget()
         self.setCentralWidget(self._shell(icon_path))
         # 新偏好按服务器隔离密码；原账号文件只作无密码迁移来源。
@@ -79,43 +81,25 @@ class CloudLoginWindow(QMainWindow):
         title_buttons = QHBoxLayout()
         title_buttons.setContentsMargins(12, 6, 6, 0)
         title_buttons.addStretch(1)
-        minimize = QPushButton()
-        minimize.setObjectName("windowButton")
-        minimize.setIcon(self.style().standardIcon(QStyle.StandardPixmap.SP_TitleBarMinButton))
-        minimize.clicked.connect(self.showMinimized)
-        close = QPushButton()
-        close.setObjectName("closeButton")
-        close.setIcon(self.style().standardIcon(QStyle.StandardPixmap.SP_TitleBarCloseButton))
-        close.clicked.connect(self.close)
+        minimize = LoginWindowButton("minimize", self.showMinimized)
+        close = LoginWindowButton("close", self.close)
         title_buttons.addWidget(minimize)
         title_buttons.addWidget(close)
         layout.addLayout(title_buttons)
 
-        logo = QLabel()
-        logo.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        # 窗口图标使用多尺寸ICO；登录页中央展示必须使用高清PNG，避免放大ICO发糊。
-        pixmap = QPixmap(str(resource_icon_path("logo_420x420.png")))
-        if not pixmap.isNull():
-            logo.setPixmap(pixmap.scaled(
-                74, 74, Qt.AspectRatioMode.KeepAspectRatio,
-                Qt.TransformationMode.SmoothTransformation,
-            ))
-        logo.setFixedHeight(92)
-        title = QLabel("STM32 CAN 云端升级工具")
-        title.setObjectName("title")
-        title.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        layout.addWidget(logo)
-        layout.addWidget(title)
+        self.logo = LoginLogo()
+        layout.addWidget(self.logo)
         page_host = QFrame()
         page_host.setObjectName("card")
         page_layout = QVBoxLayout(page_host)
-        page_layout.setContentsMargins(38, 8, 38, 24)
+        page_layout.setContentsMargins(32, 16, 32, 20)
         page_layout.setSpacing(0)
         self.pages.addWidget(self._login_page())
         self.pages.addWidget(self._register_page())
         self.pages.addWidget(self._password_reset_page())
         page_layout.addWidget(self.pages)
         layout.addWidget(page_host, 1)
+        configure_login_layout(self, self.pages, self.logo)
         return root
 
     @staticmethod
@@ -139,17 +123,21 @@ class CloudLoginWindow(QMainWindow):
         """执行login page内部辅助逻辑。"""
         page = QWidget()
         layout = QVBoxLayout(page)
-        layout.setContentsMargins(8, 4, 8, 0)
+        layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(10)
         self.username = self._edit("账号")
         self.password = self._edit("密码", True)
+        self.username.setFixedHeight(40)
+        self.password.setFixedHeight(40)
         self.password.returnPressed.connect(self.online_login)
 
         self.online_button = QPushButton("在线登录")
         self.online_button.setObjectName("primary")
+        self.online_button.setFixedHeight(40)
         self.online_button.clicked.connect(self.online_login)
         offline = QPushButton("离线登录")
         offline.setObjectName("secondary")
+        offline.setFixedHeight(40)
         offline.clicked.connect(self.offline_login)
 
         login_buttons = QHBoxLayout()
@@ -181,10 +169,11 @@ class CloudLoginWindow(QMainWindow):
         layout.addWidget(self.password)
         self.memory_options = QHBoxLayout()
         layout.addLayout(self.memory_options)
+        layout.addSpacing(8)
         layout.addLayout(login_buttons)
+        layout.addStretch(1)
         layout.addWidget(self.registration_status)
         layout.addLayout(actions)
-        layout.addStretch(1)
         return page
 
     def _action_button(self, title: str, callback) -> QPushButton:
@@ -445,35 +434,7 @@ class CloudLoginWindow(QMainWindow):
 
     def _style(self) -> None:
         """执行style内部辅助逻辑。"""
-        self.setStyleSheet("""
-            #background { border-radius: 12px; border: 1px solid #b9c9dc; }
-            QFrame#card { background: rgba(255, 255, 255, 42); border: none; }
-            QLabel { color: #40516a; font-size: 13px; }
-            QLabel#title { color: #243d61; font-size: 21px; font-weight: 600;
-                           margin: 3px 0 13px; }
-            QLabel#heading { font-size: 17px; font-weight: 600; margin-bottom: 5px; }
-            QLabel#statusText { padding: 5px 2px; color: #566b84; }
-            QLineEdit { min-height: 40px; padding: 0 12px; border: 1px solid #cad8e8;
-                        border-radius: 8px; background: white; font-size: 14px; }
-            QLineEdit:focus { border-color: #2584df; }
-            QPushButton { min-height: 38px; border-radius: 8px; font-size: 13px; }
-            QPushButton#primary { color: white; background: #2584df; border: none; }
-            QPushButton#primary:hover { background: #1374ce; }
-            QPushButton#secondary { color: #236ca8; background: white;
-                                    border: 1px solid #75aee0; }
-            QPushButton#secondary:hover { background: #e9f4fd; }
-            QPushButton#action { min-height: 32px; padding: 0 6px; color: #217ac0;
-                                 background: white; border: 1px solid #b8d3ec;
-                                 border-radius: 7px; font-size: 12px; }
-            QPushButton#action:hover { background: #e1effc; }
-            QFrame#separator { color: #d4e0ec; margin: 2px 0; }
-            QPushButton#windowButton, QPushButton#closeButton {
-                width: 34px; height: 28px; border: none; border-radius: 5px;
-                background: transparent;
-            }
-            QPushButton#windowButton:hover { background: rgba(255,255,255,120); }
-            QPushButton#closeButton:hover { background: #e95b64; }
-        """)
+        self.setStyleSheet(LOGIN_STYLE)
 
     def mousePressEvent(self, event) -> None:  # noqa: N802 - Qt接口命名
         """仅允许从顶部标题区域拖动无边框窗口。"""

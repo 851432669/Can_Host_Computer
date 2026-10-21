@@ -1,7 +1,7 @@
 """可复用的登录记忆控件控制器；只处理输入回填，不能替代认证服务。"""
 import logging
 import os
-from PyQt6.QtWidgets import QCheckBox
+from .widgets.remember_password_checkbox import RememberPasswordCheckBox
 
 
 class LoginMemory:
@@ -12,9 +12,8 @@ class LoginMemory:
         self.username_edit = username_edit
         self.password_edit = password_edit
         self.store = store
-        self.checkbox = QCheckBox("记住密码")
+        self.checkbox = RememberPasswordCheckBox()
         self.checkbox.setToolTip("使用Windows本机用户加密保存；公用电脑请勿勾选。不会自动登录。")
-        self.checkbox.setStyleSheet("QCheckBox {color:#718095;font-size:12px;spacing:7px;}")
         self.checkbox.setEnabled(os.name == "nt")
         saved = store.load()
         self._username = saved.username or fallback_username

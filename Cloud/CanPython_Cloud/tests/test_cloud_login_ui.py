@@ -31,7 +31,7 @@ class CloudLoginUiTests(unittest.TestCase):
                 "下载许可证", "导入许可证",
             }.issubset(texts))
             self.assertEqual(window.pages.count(), 3)
-            self.assertEqual((window.width(), window.height()), (410, 590))
+            self.assertEqual((window.width(), window.height()), (320, 460))
             self.assertTrue(window.windowFlags() & Qt.WindowType.FramelessWindowHint)
             self.assertIsInstance(window.centralWidget(), AnimatedGradientWidget)
             window.close()

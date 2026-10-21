@@ -83,3 +83,10 @@ app/
 - 已读版本存入原界面设置的 `release_notes/local/` 或 `release_notes/cloud/`，只保存软件版本号。
 - 更新日志仍以根目录 `CHANGELOG.md` 为唯一来源；修改后重新发布，不需要额外分发日志文件。
 
+## 1.1.1 紧凑登录窗口
+
+- `gui/login_layout.py` 与 `gui/login_style.py` 管理 320×460 布局及控件尺寸；子表单隐藏顶部标识，但不删减功能。
+- `gui/widgets/login_logo.py` 每次按真实 DPI 从原始高清 PNG 生成图像，不压缩源文件，不使用 ICO 小帧放大。
+- `gui/widgets/remember_password_checkbox.py` 只绘制圆形勾选框，原 `LoginMemory` 仍负责加密记忆和清除密码。
+- `gui/widgets/login_window_button.py` 绘制清晰的窗口按钮；两版继续使用原登录、注册、找回密码和许可证服务。
+

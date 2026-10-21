@@ -8,7 +8,6 @@ from typing import Callable
 from PyQt6.QtCore import QPoint, Qt
 from PyQt6.QtGui import (
     QIcon,
-    QPixmap,
 )
 from PyQt6.QtWidgets import (
     QFileDialog,
@@ -20,16 +19,18 @@ from PyQt6.QtWidgets import (
     QMessageBox,
     QPushButton,
     QStackedWidget,
-    QStyle,
     QVBoxLayout,
     QWidget,
 )
 
 from ..auth import AuthSession, LocalAuthorizationService
-from .resources import icon_path as resource_icon_path
 from .gradient_mesh import animation_timing  # 兼容原有动画参数导入入口。
 from .widgets.animated_background import AnimatedGradientWidget
 from .login_memory import LoginMemory
+from .login_layout import configure_login_layout
+from .login_style import LOGIN_STYLE
+from .widgets.login_logo import LoginLogo
+from .widgets.login_window_button import LoginWindowButton
 from ..preferences.paths import login_preferences
 
 
@@ -55,7 +56,6 @@ class LoginWindow(QMainWindow):
             Qt.WindowType.WindowCloseButtonHint
         )
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
-        self.setFixedSize(410, 590)
         self._build_ui()
 
     def _build_ui(self) -> None:
@@ -69,41 +69,14 @@ class LoginWindow(QMainWindow):
         top = QHBoxLayout()
         top.setContentsMargins(12, 6, 6, 0)
         top.addStretch(1)
-        minimize = QPushButton("—")
-        minimize.setObjectName("windowButton")
-        minimize.setText("")
-        minimize.setIcon(self.style().standardIcon(QStyle.StandardPixmap.SP_TitleBarMinButton))
-        minimize.clicked.connect(self.showMinimized)
-        close = QPushButton("×")
-        close.setObjectName("closeButton")
-        close.setText("")
-        close.setIcon(self.style().standardIcon(QStyle.StandardPixmap.SP_TitleBarCloseButton))
-        close.clicked.connect(self.close)
+        minimize = LoginWindowButton("minimize", self.showMinimized)
+        close = LoginWindowButton("close", self.close)
         top.addWidget(minimize)
         top.addWidget(close)
         root.addLayout(top)
 
-        logo = QLabel()
-        logo.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        # 页面使用高清 PNG，窗口仍使用 ICO，避免放大 ICO 默认的小尺寸帧。
-        pixmap = QPixmap(str(resource_icon_path("logo_420x420.png")))
-        if not pixmap.isNull():
-            # 由登录页调用资源层，按屏幕像素比缩放，保持高 DPI 下的清晰度。
-            ratio = self.devicePixelRatioF()
-            scaled_logo = pixmap.scaled(
-                round(74 * ratio), round(74 * ratio),
-                Qt.AspectRatioMode.KeepAspectRatio,
-                Qt.TransformationMode.SmoothTransformation,
-            )
-            scaled_logo.setDevicePixelRatio(ratio)
-            logo.setPixmap(scaled_logo)
-        logo.setFixedHeight(92)
-        root.addWidget(logo)
-
-        title = QLabel("STM32 CAN 升级工具")
-        title.setObjectName("title")
-        title.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        root.addWidget(title)
+        self.logo = LoginLogo()
+        root.addWidget(self.logo)
 
         self.pages = QStackedWidget()
         self.pages.addWidget(self._login_page())
@@ -111,37 +84,9 @@ class LoginWindow(QMainWindow):
         self.pages.addWidget(self._reset_page())
         self.pages.addWidget(self._extend_page())
         root.addWidget(self.pages, 1)
+        configure_login_layout(self, self.pages, self.logo)
 
-        self.setStyleSheet("""
-            #background { border-radius: 12px; border: 1px solid #b9c9dc; }
-            QLabel { color: #36445a; font-size: 14px; }
-            QLabel#title { color: #253753; font-size: 21px; font-weight: 600; margin-bottom: 16px; }
-            QFrame#card { background: rgba(255, 255, 255, 42); border: none; }
-            QLineEdit {
-                background: rgba(255, 255, 255, 225); border: 1px solid rgba(255,255,255,180);
-                border-radius: 10px; padding: 0 16px; min-height: 46px;
-                color: #26364f; font-size: 15px;
-            }
-            QLineEdit:focus { border: 1px solid #70b9f4; }
-            QPushButton#primary {
-                min-height: 44px; border: none; border-radius: 10px;
-                background: #80c5f5; color: white; font-size: 16px;
-            }
-            QPushButton#primary:hover { background: #62b7f1; }
-            QPushButton#primary:pressed { background: #4ca8e6; }
-            QPushButton#link { border: none; background: transparent; color: #238fe5; font-size: 14px; }
-            QPushButton#link:hover { color: #0874c8; text-decoration: underline; }
-            QPushButton#secondary {
-                min-height: 38px; border: 1px solid #87bde4; border-radius: 9px;
-                background: rgba(255,255,255,150); color: #2778ad;
-            }
-            QPushButton#windowButton, QPushButton#closeButton {
-                width: 34px; height: 28px; border: none; border-radius: 5px;
-                background: transparent; color: #2e3a4c; font-size: 18px;
-            }
-            QPushButton#windowButton:hover { background: rgba(255,255,255,120); }
-            QPushButton#closeButton:hover { background: #e95b64; color: white; }
-        """)
+        self.setStyleSheet(LOGIN_STYLE)
 
     @staticmethod
     def _password_edit(placeholder: str) -> QLineEdit:
@@ -157,18 +102,21 @@ class LoginWindow(QMainWindow):
         return edit
 
     @staticmethod
-    def _page_frame() -> tuple[QFrame, QVBoxLayout]:
+    def _page_frame(compact: bool = True) -> tuple[QFrame, QVBoxLayout]:
+        """表单页面用紧凑间距；登录页保留与 QQ 近似的输入宽度和底部入口。"""
         frame = QFrame()
         frame.setObjectName("card")
         layout = QVBoxLayout(frame)
-        layout.setContentsMargins(46, 20, 46, 26)
-        layout.setSpacing(13)
+        layout.setContentsMargins(32, 12 if compact else 16, 32, 18 if compact else 20)
+        layout.setSpacing(8 if compact else 10)
         return frame, layout
 
     def _login_page(self) -> QWidget:
-        page, layout = self._page_frame()
+        page, layout = self._page_frame(compact=False)
         self.login_username = self._text_edit("输入账号")
         self.login_password = self._password_edit("输入密码")
+        self.login_username.setFixedHeight(40)
+        self.login_password.setFixedHeight(40)
         self.login_password.returnPressed.connect(self.login)
         layout.addWidget(self.login_username)
         layout.addWidget(self.login_password)
@@ -185,6 +133,7 @@ class LoginWindow(QMainWindow):
         layout.addSpacing(8)
         login_button = QPushButton("登录")
         login_button.setObjectName("primary")
+        login_button.setFixedHeight(40)
         login_button.clicked.connect(self.login)
         layout.addWidget(login_button)
         layout.addStretch(1)
