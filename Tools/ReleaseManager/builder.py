@@ -8,7 +8,7 @@ import subprocess
 import sys
 import importlib.metadata
 from datetime import datetime
-from .config import ROOT, PROJECTS, BEIJING
+from .config import ROOT, PROJECTS, BEIJING, RELEASE_AUTHOR
 from .versioning import assert_consistent
 from .git_release import commit_id
 
@@ -61,7 +61,9 @@ def verify_exe(path, version):
               for table in item.StringTable for key, value in table.entries.items()}
     pe.close()
     if (fields.get("ProductVersion") != version or fields.get("FileVersion") != version
-            or fields.get("Comments") != f"Git {commit_id()}"):
+            or fields.get("Comments") != f"Git {commit_id()}"
+            or fields.get("Author") != RELEASE_AUTHOR
+            or fields.get("CompanyName") != RELEASE_AUTHOR):
         raise ValueError(f"EXE 文件属性版本不一致：{path}")
     archive = CArchiveReader(str(path))
     # Windows TOC 使用反斜杠；逻辑资源名先归一化再查找，避免打包成功但校验误报。
@@ -78,6 +80,7 @@ def verify_exe(path, version):
 def write_manifest(executables, version, sha, tagged):
     """仅记录非敏感发布信息，私钥不计入公共文件清单。"""
     manifest = {
+        "author": RELEASE_AUTHOR,
         "version": version, "git_commit": sha, "git_tag": f"v{version}" if tagged else None,
         "built_at_beijing": datetime.now(BEIJING).isoformat(timespec="seconds"),
         "scope": "Local / Cloud / CanAuditViewer 桌面源码；不含服务器和 STM32 固件源码变更",

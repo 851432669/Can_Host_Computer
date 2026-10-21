@@ -16,9 +16,7 @@ class DeviceStatusCard(QFrame):
         """页面创建卡片；保留旧状态接口，实际硬件快照由设备控制器注入。"""
         super().__init__()
         self.setObjectName("deviceStatusCard")
-        self.setStyleSheet(
-            "QFrame#deviceStatusCard {background:white;border:1px solid #dbe3ec;border-radius:8px;}"
-        )
+        # 颜色统一由窗口主题维护，卡片本身只负责字段布局和状态桥接。
         self._info = {}
         self._mode_version = "--"
         self._raw_mode = "未知"

@@ -7,6 +7,7 @@ release_name, release_resource = spec_metadata('cloud', SPECPATH)
 from build_support import prune_windows_platform_dlls
 
 datas = [
+    (str(Path(SPECPATH).resolve().parents[1] / 'CHANGELOG.md'), 'release'),
     ('app/software_release.json', 'app'),
     ('app/storage/audit_admin_public.pem', 'app/storage'),
     ('icons', 'icons'),

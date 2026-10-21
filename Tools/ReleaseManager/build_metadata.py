@@ -2,7 +2,8 @@
 import subprocess
 import os
 from pathlib import Path
-from .config import ROOT, PROJECTS
+from .config import ROOT, PROJECTS, RELEASE_AUTHOR, BEIJING
+from datetime import datetime
 from .versioning import assert_consistent, parse_version
 
 
@@ -15,6 +16,8 @@ def spec_metadata(product, spec_path):
     name = f"{PROJECTS[product][1]}_v{version}"
     numbers = (*parse_version(version), 0)
     info = {
+        "Author": RELEASE_AUTHOR, "CompanyName": RELEASE_AUTHOR,
+        "LegalCopyright": f"Copyright (c) {datetime.now(BEIJING).year} {RELEASE_AUTHOR}",
         "FileDescription": PROJECTS[product][1], "FileVersion": version,
         "ProductName": PROJECTS[product][1], "ProductVersion": version,
         "OriginalFilename": name + ".exe", "Comments": f"Git {sha}",

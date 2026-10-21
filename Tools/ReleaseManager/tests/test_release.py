@@ -14,6 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 from Tools.ReleaseManager import git_release, build_metadata
 from Tools.ReleaseManager import builder
 from Tools.ReleaseManager import cli
+from Tools.ReleaseManager.config import RELEASE_AUTHOR
 from Tools.ReleaseManager.source_scope import allowed, source_files
 from Tools.ReleaseManager.versioning import bumped, parse_version, assert_consistent
 
@@ -59,6 +60,9 @@ class ReleaseTests(unittest.TestCase):
             major, minor, patch_number = parse_version(assert_consistent())
             self.assertEqual(info.ffi.fileVersionMS, (major << 16) | minor)
             self.assertEqual(info.ffi.fileVersionLS, patch_number << 16)
+            strings = Path(resource).read_text(encoding="utf-8")
+            self.assertIn(f"'Author', '{RELEASE_AUTHOR}'", strings)
+            self.assertIn(f"'CompanyName', '{RELEASE_AUTHOR}'", strings)
 
     def test_isolated_build_git(self):
         """DLL 隔离环境清空 PATH 后仍以传入的 Git 绝对路径读取提交号。"""
@@ -97,12 +101,17 @@ class ReleaseTests(unittest.TestCase):
             self.assertEqual(run("show", ":manual.docx"), b"staged")
             self.assertEqual((root / "manual.docx").read_bytes(), b"unstaged")
             self.assertEqual(run("rev-parse", "v1.0.0^{}").decode().strip(), sha)
+            self.assertEqual(run("show", "-s", "--format=%an|%cn", "HEAD").decode().strip(),
+                             f"{RELEASE_AUTHOR}|{RELEASE_AUTHOR}")
+            self.assertEqual(run("for-each-ref", "--format=%(taggername)",
+                                 "refs/tags/v1.0.0").decode().strip(), RELEASE_AUTHOR)
 
     def test_archive_paths(self):
         """Windows 与其他平台的 TOC 路径分隔符均可定位运行版本元数据。"""
         version = assert_consistent()
         fields = {b"FileVersion": version.encode(), b"ProductVersion": version.encode(),
-                  b"Comments": b"Git abc"}
+                  b"Comments": b"Git abc", b"Author": RELEASE_AUTHOR.encode(),
+                  b"CompanyName": RELEASE_AUTHOR.encode()}
         pe = SimpleNamespace(FileInfo=[[SimpleNamespace(StringTable=[
             SimpleNamespace(entries=fields)])]], close=lambda: None)
         for separator in ("/", "\\"):
@@ -125,6 +134,7 @@ class ReleaseTests(unittest.TestCase):
             with patch.object(builder, "ROOT", root):
                 data = builder.write_manifest([exe], "1.0.0", "abc", False)
             self.assertTrue(data["built_at_beijing"].endswith("+08:00"))
+            self.assertEqual(data["author"], RELEASE_AUTHOR)
             self.assertIsNone(data["git_tag"])
             self.assertEqual(json.loads((root / "release-manifest.json").read_text(
                 encoding="utf-8"))["git_commit"], "abc")

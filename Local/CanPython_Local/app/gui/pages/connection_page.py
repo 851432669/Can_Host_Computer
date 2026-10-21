@@ -5,7 +5,6 @@ from __future__ import annotations
 from collections.abc import Callable
 
 from PyQt6.QtWidgets import (
-    QComboBox,
     QGridLayout,
     QGroupBox,
     QLabel,
@@ -17,6 +16,7 @@ from PyQt6.QtWidgets import (
 from ..config import BITRATE_OPTIONS_KBPS, bitrate_label, gui_interface_names
 from ..widgets import UsageHistoryWidget
 from ..widgets.device_status_card import DeviceStatusCard
+from ..widgets.flat_combo_box import FlatComboBox
 from ...devices.targets import TARGET_OPTIONS
 
 
@@ -40,15 +40,15 @@ class ConnectionPage(QWidget):
 
         connection = QGroupBox("连接参数")
         grid = QGridLayout(connection)
-        self.interface = QComboBox()
+        self.interface = FlatComboBox()
         self.interface.addItems(gui_interface_names())
-        self.channel = QComboBox()
+        self.channel = FlatComboBox()
         self.channel.setEditable(False)
-        self.bitrate = QComboBox()
+        self.bitrate = FlatComboBox()
         self.bitrate.addItems([bitrate_label(value) for value in BITRATE_OPTIONS_KBPS])
         self.bitrate.setCurrentText("125 kbps")
         # 目标配置由设备目录提供；未完成Boot/App适配的型号仅展示，不允许选择。
-        self.target_device = QComboBox()
+        self.target_device = FlatComboBox()
         for option in TARGET_OPTIONS:
             self.target_device.addItem(option.label, option.key)
             self.target_device.model().item(self.target_device.count() - 1).setEnabled(option.supported)

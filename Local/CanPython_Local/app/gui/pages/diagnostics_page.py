@@ -18,7 +18,7 @@ class DiagnosticsPage(QWidget):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(24, 20, 24, 20)
         title = QLabel("设备诊断")
-        title.setStyleSheet("font-size:22px;font-weight:600;")
+        title.setObjectName("pageTitle")
         layout.addWidget(title)
         summary = QGroupBox("CAN与STM32状态")
         summary_layout = QVBoxLayout(summary)

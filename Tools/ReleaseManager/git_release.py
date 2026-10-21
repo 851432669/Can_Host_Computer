@@ -1,16 +1,20 @@
 """Git 发布边界：仅提交白名单文件，并保留用户原有的其他暂存内容。"""
 import subprocess
 import tempfile
+import os
 from pathlib import Path
-from .config import ROOT
+from .config import ROOT, RELEASE_AUTHOR
 from .source_scope import source_files, allowed
 
 
 def git(*args, input=None):
     """不经 shell 执行 Git；失败即停止，不重置、不推送。"""
     # 仅对当前发布命令禁用自动历史压缩；不修改仓库配置或干预已运行的维护任务。
+    environment = dict(os.environ, GIT_AUTHOR_NAME=RELEASE_AUTHOR,
+                       GIT_COMMITTER_NAME=RELEASE_AUTHOR)
     return subprocess.check_output(
-        ["git", "-c", "maintenance.auto=false", "-c", "gc.auto=0", *args], cwd=ROOT, input=input)
+        ["git", "-c", "maintenance.auto=false", "-c", "gc.auto=0", *args],
+        cwd=ROOT, input=input, env=environment)
 
 
 def commit_id():

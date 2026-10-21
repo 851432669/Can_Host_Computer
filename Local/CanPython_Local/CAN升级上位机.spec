@@ -8,6 +8,8 @@ release_name, release_resource = spec_metadata('local', SPECPATH)
 from build_support import prune_pyinstaller_entries
 
 datas = [
+    (str(Path(SPECPATH).resolve().parents[1] / 'CHANGELOG.md'), 'release'),
+    ('icons/cil-bell.png', 'icons'),
     ('app/software_release.json', 'app'),
     ('app/storage/audit_admin_public.pem', 'app/storage'),
     ('icons/cil-arrow-circle-bottom.png', 'icons'),

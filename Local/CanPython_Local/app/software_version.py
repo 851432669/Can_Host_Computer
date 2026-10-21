@@ -2,9 +2,11 @@
 import json
 from pathlib import Path
 
-SOFTWARE_VERSION = json.loads(
+_release = json.loads(
     Path(__file__).with_name("software_release.json").read_text(encoding="utf-8")
-)["version"]
+)
+SOFTWARE_VERSION = _release["version"]
+SOFTWARE_AUTHOR = _release.get("author", "Zeng_weibo")
 
 
 def software_title(name):

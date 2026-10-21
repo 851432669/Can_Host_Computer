@@ -70,6 +70,10 @@ class NonserverAlignmentTests(unittest.TestCase):
             "app/storage/trace_export.py", "app/storage/trace_policy.py",
             "app/storage/connection_trace.py", "app/gui/trace_dialog.py",
             "app/gui/trace_frames_dialog.py",
+            "app/software_version.py", "app/release_notes.py",
+            "app/gui/window_shell.py", "app/gui/theme.py", "app/gui/theme_icons.py",
+            "app/gui/release_notes_dialog.py", "app/gui/widgets/workspace_header.py",
+            "app/gui/widgets/flat_combo_box.py",
         ):
             with self.subTest(module=relative):
                 self.assertEqual(ast.dump(_tree(LOCAL_ROOT / relative)),

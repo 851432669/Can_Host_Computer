@@ -71,3 +71,15 @@ app/
 - 管理网页的 `js/pages/tickets.js`：工单查询和回复页面。
 
 云版主程序已经解除对旧本地签发授权模块和旧兼容入口的引用；这些文件不会再进入新版EXE。
+
+## 1.1.0 工作台外壳与版本动态
+
+- `app/gui/window_shell.py`：只组装浅色导航、公共顶栏与四页布局，不负责连接、烧录或授权。
+- `app/gui/theme.py`：集中维护主题；Windows 标题栏只着色，不取消原生拖动、缩放和系统按钮。
+- `app/gui/theme_icons.py`：复用 icons 图标按透明度着色；`widgets/flat_combo_box.py` 保留原 Qt 选择行为，仅绘制平面箭头。
+- `app/gui/widgets/workspace_header.py`：各页共用右上角“版本动态”入口，与 Cloud 工单消息中心互不混用。
+- `app/release_notes.py`：从根目录 CHANGELOG 或 EXE 内置副本读取软件发布记录，不访问网络或用户数据库。
+- `app/gui/release_notes_dialog.py`：非模态历史列表与纯文本说明，打开时不阻塞 CAN 工作线程。
+- 已读版本存入原界面设置的 `release_notes/local/` 或 `release_notes/cloud/`，只保存软件版本号。
+- 更新日志仍以根目录 `CHANGELOG.md` 为唯一来源；修改后重新发布，不需要额外分发日志文件。
+

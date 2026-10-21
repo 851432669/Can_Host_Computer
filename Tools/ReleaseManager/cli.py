@@ -10,7 +10,7 @@ if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
     __package__ = "Tools.ReleaseManager"
 
-from .config import ROOT, PROJECTS, runtime_paths, BEIJING
+from .config import ROOT, PROJECTS, runtime_paths, BEIJING, RELEASE_AUTHOR
 from .versioning import current_version, bumped, assert_consistent
 from .git_release import commit_sources, ensure_new_tag, tag_release
 from .builder import build_product, write_manifest
@@ -25,7 +25,7 @@ def prepare(kind, message):
             raise ValueError("目标版本已有输出目录，请检查，不自动覆盖")
     (ROOT / "VERSION").write_text(version + "\n", encoding="utf-8")
     for path in runtime_paths():
-        path.write_text(json.dumps({"version": version}) + "\n", encoding="utf-8")
+        path.write_text(json.dumps({"version": version, "author": RELEASE_AUTHOR}) + "\n", encoding="utf-8")
     log = ROOT / "CHANGELOG.md"
     previous = log.read_text(encoding="utf-8")
     header, content = previous.split("\n", 1)

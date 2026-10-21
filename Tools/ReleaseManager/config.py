@@ -5,6 +5,7 @@ from datetime import timezone, timedelta
 ROOT = Path(__file__).resolve().parents[2]
 # 北京时间固定 UTC+8；不依赖 Windows 默认未安装的 tzdata 数据包。
 BEIJING = timezone(timedelta(hours=8))
+RELEASE_AUTHOR = "Zeng_weibo"
 PROJECTS = {
     "local": ("Local/CanPython_Local", "CAN升级上位机_Local", "CAN升级上位机.spec"),
     "cloud": ("Cloud/CanPython_Cloud", "CAN升级上位机_Cloud", "CAN升级上位机.spec"),

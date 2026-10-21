@@ -9,7 +9,7 @@ import sys
 from pathlib import Path
 from ..software_version import SOFTWARE_VERSION, software_title
 
-from PyQt6.QtCore import QObject, QSize, QSettings, QThread, QTimer, pyqtSignal
+from PyQt6.QtCore import QObject, QSettings, QThread, QTimer, pyqtSignal
 from PyQt6.QtGui import QIcon
 from PyQt6.QtWidgets import (
     QApplication,
@@ -17,10 +17,7 @@ from PyQt6.QtWidgets import (
     QLabel,
     QMainWindow,
     QMessageBox,
-    QPushButton,
-    QHBoxLayout,
     QStackedWidget,
-    QVBoxLayout,
     QWidget,
 )
 
@@ -39,7 +36,6 @@ from .config import (
 )
 from .workers import OperationWorker
 from .pages import ConnectionPage, FlashPage, UserPage
-from .resources import icon_path
 from ..presentation.can_failures import can_failure_message
 from ..presentation.device_status import device_status_text
 from .upgrade_progress import UpgradeProgressView
@@ -47,6 +43,8 @@ from .pages.diagnostics_page import DiagnosticsPage
 from .diagnostics_controller import DiagnosticsController
 from .device_controller import DeviceController
 from .flash_audit_controller import FlashAuditController
+from .window_shell import WindowShell
+from .theme import WORKSPACE_STYLE, style_native_title_bar
 
 
 def application_icon_path() -> Path:
@@ -163,20 +161,6 @@ class MainWindow(FlashAuditController, DeviceController, DiagnosticsController, 
 
     def _build_ui(self) -> None:
         """组装四页式外壳；诊断、烧录、连接及用户页面分别维护。"""
-        root = QWidget()
-        self.setCentralWidget(root)
-        layout = QHBoxLayout(root)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(0)
-
-        navigation = QWidget()
-        navigation.setObjectName("navigation")
-        navigation.setFixedWidth(178)
-        navigation_layout = QVBoxLayout(navigation)
-        navigation_layout.setContentsMargins(14, 22, 14, 18)
-        brand = QLabel("STM32 CAN\n升级工具")
-        brand.setObjectName("brand")
-        navigation_layout.addWidget(brand)
 
         self.connection_page = ConnectionPage(
             self.connect_can, self._query_usage_history
@@ -195,27 +179,11 @@ class MainWindow(FlashAuditController, DeviceController, DiagnosticsController, 
         for page in (self.connection_page, self.flash_page, self.diagnostics_page, self.user_page):
             self.page_stack.addWidget(page)
 
-        nav_items = (
-            ("CAN连接", "cil-link.png", 0),
-            ("固件烧录", "cil-arrow-circle-bottom.png", 1),
-            ("设备诊断", "cil-power-standby.png", 2),
-            ("用户中心", "cil-user.png", 3),
+        self._shell = WindowShell(
+            self.page_stack, self._settings, "cloud", self._show_page,
         )
-        self.navigation_buttons: list[QPushButton] = []
-        for text, asset, index in nav_items:
-            button = QPushButton(text)
-            button.setObjectName("navButton")
-            button.setCheckable(True)
-            button.setIcon(QIcon(str(icon_path(asset))))
-            button.setIconSize(QSize(20, 20))
-            button.clicked.connect(
-                lambda checked=False, page_index=index: self._show_page(page_index)
-            )
-            navigation_layout.addWidget(button)
-            self.navigation_buttons.append(button)
-        navigation_layout.addStretch(1)
-        layout.addWidget(navigation)
-        layout.addWidget(self.page_stack, 1)
+        self.setCentralWidget(self._shell)
+        self.navigation_buttons = self._shell.navigation_buttons
 
         # 为现有控制逻辑提供稳定控件接口，避免页面重构改变CAN协议行为。
         self.interface = self.connection_page.interface
@@ -326,39 +294,9 @@ class MainWindow(FlashAuditController, DeviceController, DiagnosticsController, 
             self._perform_logout()
 
     def _apply_style(self) -> None:
-        """创建或保存apply style相关数据或处理结果。"""
-        self.setStyleSheet("""
-            QMainWindow { background: #f4f7fb; }
-            QWidget#navigation { background: #1f2d3d; }
-            QLabel#brand { color: white; font-size: 20px; font-weight: 600; padding: 8px; }
-            QPushButton#navButton {
-                color: #dce6f2; text-align: left; padding: 12px 14px;
-                border: none; border-radius: 8px; font-size: 15px;
-            }
-            QPushButton#navButton:hover { background: #30465f; }
-            QPushButton#navButton:checked { background: #2f80ed; color: white; }
-            QLabel#pageTitle { color: #24364b; font-size: 22px; font-weight: 600; }
-            QGroupBox {
-                background: white; border: 1px solid #dbe3ec; border-radius: 8px;
-                margin-top: 12px; padding-top: 10px; font-weight: 600;
-            }
-            QGroupBox::title { subcontrol-origin: margin; left: 12px; padding: 0 5px; }
-            QLineEdit, QComboBox, QPushButton { min-height: 30px; }
-            QPushButton#dateRangeButton {
-                background: white; border: 1px solid #cfd9e5; border-radius: 6px;
-                padding: 0 10px; text-align: left; color: #33465d;
-            }
-            QPushButton#dateRangeButton:hover { border-color: #2f80ed; }
-            QFrame#dateRangePopup {
-                background: white; border: 1px solid #cfd9e5; border-radius: 7px;
-            }
-            QPushButton#primaryButton {
-                color: white; background: #2f80ed; border: none;
-                border-radius: 6px; padding: 0 18px;
-            }
-            QFrame#userCard { background: white; border: 1px solid #dbe3ec; border-radius: 12px; }
-            QPushButton#dangerButton { color: white; background: #d9534f; border: none; border-radius: 6px; }
-        """)
+        """仅将统一主题应用到窗口；外观与业务控制代码分开维护。"""
+        self.setStyleSheet(WORKSPACE_STYLE)
+        style_native_title_bar(self)
 
     def _restore_last_selections(self) -> None:
         """恢复上次使用的适配器、通道、波特率和固件文件。"""

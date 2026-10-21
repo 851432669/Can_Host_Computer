@@ -1,7 +1,7 @@
 """纯版本规则与配置同步；不读写 STM32 固件版本。"""
 import json
 import re
-from .config import ROOT, runtime_paths
+from .config import ROOT, runtime_paths, RELEASE_AUTHOR
 
 
 def parse_version(value):
@@ -36,6 +36,7 @@ def assert_consistent():
     """阻止中央版本与内置运行版本不一致的 EXE 被打包。"""
     version = current_version()
     for path in runtime_paths():
-        if json.loads(path.read_text(encoding="utf-8"))["version"] != version:
+        release = json.loads(path.read_text(encoding="utf-8"))
+        if release["version"] != version or release.get("author") != RELEASE_AUTHOR:
             raise ValueError(f"运行时版本未同步：{path}")
     return version
