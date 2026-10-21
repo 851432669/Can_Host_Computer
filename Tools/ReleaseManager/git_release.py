@@ -8,7 +8,9 @@ from .source_scope import source_files, allowed
 
 def git(*args, input=None):
     """不经 shell 执行 Git；失败即停止，不重置、不推送。"""
-    return subprocess.check_output(["git", *args], cwd=ROOT, input=input)
+    # 仅对当前发布命令禁用自动历史压缩；不修改仓库配置或干预已运行的维护任务。
+    return subprocess.check_output(
+        ["git", "-c", "maintenance.auto=false", "-c", "gc.auto=0", *args], cwd=ROOT, input=input)
 
 
 def commit_id():

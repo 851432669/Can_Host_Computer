@@ -60,7 +60,10 @@ def verify_exe(path, version):
             or fields.get("Comments") != f"Git {commit_id()}"):
         raise ValueError(f"EXE 文件属性版本不一致：{path}")
     archive = CArchiveReader(str(path))
-    embedded = json.loads(archive.extract("app/software_release.json"))
+    # Windows TOC 使用反斜杠；逻辑资源名先归一化再查找，避免打包成功但校验误报。
+    resource = next(name for name in archive.toc
+                    if name.replace("\\", "/") == "app/software_release.json")
+    embedded = json.loads(archive.extract(resource))
     if embedded["version"] != version:
         raise ValueError("EXE 内置运行版本不一致")
     forbidden = ("private.dpapi", ".db", ".canlic", ".canauth.json")

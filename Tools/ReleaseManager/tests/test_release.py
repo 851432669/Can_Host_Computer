@@ -4,10 +4,13 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import json
+from types import SimpleNamespace
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 from Tools.ReleaseManager import git_release, build_metadata
+from Tools.ReleaseManager import builder
 from Tools.ReleaseManager.source_scope import allowed, source_files
 from Tools.ReleaseManager.versioning import bumped, parse_version, assert_consistent
 
@@ -82,6 +85,24 @@ class ReleaseTests(unittest.TestCase):
             self.assertEqual(run("show", ":manual.docx"), b"staged")
             self.assertEqual((root / "manual.docx").read_bytes(), b"unstaged")
             self.assertEqual(run("rev-parse", "v1.0.0^{}").decode().strip(), sha)
+
+    def test_archive_paths(self):
+        """Windows 与其他平台的 TOC 路径分隔符均可定位运行版本元数据。"""
+        version = assert_consistent()
+        fields = {b"FileVersion": version.encode(), b"ProductVersion": version.encode(),
+                  b"Comments": b"Git abc"}
+        pe = SimpleNamespace(FileInfo=[[SimpleNamespace(StringTable=[
+            SimpleNamespace(entries=fields)])]], close=lambda: None)
+        for separator in ("/", "\\"):
+            name = separator.join(("app", "software_release.json"))
+            def extract(requested):
+                self.assertEqual(requested, name)
+                return json.dumps({"version": version}).encode()
+            archive = SimpleNamespace(toc={name: None}, extract=extract)
+            with patch("pefile.PE", return_value=pe), patch(
+                    "PyInstaller.archive.readers.CArchiveReader", return_value=archive), patch.object(
+                    builder, "commit_id", return_value="abc"):
+                builder.verify_exe(Path("test.exe"), version)
 
 
 if __name__ == "__main__":
