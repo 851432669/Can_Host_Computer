@@ -1,0 +1,3 @@
+# 源码模式与上位机复用相同的已验证依赖；发行EXE无需安装Python。
+-r ../../Local/CanPython_Local/requirements.txt
+pyinstaller>=6.21,<7

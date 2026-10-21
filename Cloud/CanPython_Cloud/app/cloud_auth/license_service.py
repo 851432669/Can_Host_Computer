@@ -113,6 +113,7 @@ class CloudLicenseService:
             machine_id=self.keys.machine_id,
             authorization_end_utc=payload["expires_at"],
             login_mode="OFFLINE",
+            user_id=str(payload.get("user_id") or ""),
         )
 
     def close(self) -> None:

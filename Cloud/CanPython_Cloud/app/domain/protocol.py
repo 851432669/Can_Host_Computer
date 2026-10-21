@@ -3,7 +3,6 @@
 本模块只保存协议数据，不依赖 python-can、Qt 或服务器，便于固件协议测试。
 """
 
-from pathlib import Path
 
 APP_A_ADDRESS = 0x08008000
 APP_B_ADDRESS = 0x08013000
@@ -38,8 +37,8 @@ CMD_ROLLBACK = 0x17
 IMAGE_STATE_TEXT = {
     1: "旧版App A迁移模式",
     2: "旧版App B迁移模式",
-    3: "正式版本（无回退镜像）",
-    4: "正式版本（可回退）",
+    3: "无回退镜像",
+    4: "可回退",
     5: "待交换",
     6: "正在交换",
     7: "新版本试运行，等待确认",
@@ -56,7 +55,6 @@ STATUS_TEXT = {
     0x09: "安全升级参数错误",
 }
 
-DEFAULT_KEY_PATH = Path(__file__).resolve().parents[2] / "firmware_key.hex"
 
 INTERFACES = {
     "PEAK PCAN": "pcan",

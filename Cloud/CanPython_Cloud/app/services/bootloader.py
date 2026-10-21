@@ -17,13 +17,20 @@ from ..domain.protocol import (
     CAN_ID_DATA, CAN_ID_RESPONSE, CMD_ABORT, CMD_AUTH_TAG, CMD_DATA,
     CMD_DEVICE_INFO, CMD_ENTER_UPDATE, CMD_FINISH, CMD_INFO, CMD_JUMP_APP,
     CMD_PROGRESS, CMD_RESET_BOOT, CMD_ROLLBACK, CMD_SEC_NONCE, CMD_START,
-    DEFAULT_KEY_PATH, IMAGE_STATE_TEXT, INFO_SWAP_STATE_FLAG, STATUS_TEXT,
+    IMAGE_STATE_TEXT, INFO_SWAP_STATE_FLAG, STATUS_TEXT,
     BootloaderError,
 )
 from ..firmware_tools import (
-    firmware_trace_metadata, load_firmware, load_firmware_key, make_secure_image,
+    firmware_trace_metadata, load_firmware, make_secure_image,
 )
+from ..security.firmware_keys import get_firmware_keys
 from ..domain.version import format_version_code
+
+
+# 0x17 应答只作“命令已执行”的快速确认。应答因回退中下电而丢失时，
+# 改为轮询持久化状态，避免 STM32 已恢复但 GUI 仍阻塞数十秒。
+ROLLBACK_RESPONSE_TIMEOUT = 2.0
+ROLLBACK_RECOVERY_TIMEOUT = 15.0
 
 
 class CanBootHost:
@@ -37,6 +44,12 @@ class CanBootHost:
         """初始化 CanBootHost，保存依赖并建立默认状态。"""
         self.transport = CanTransport(interface, channel, bitrate)
         self.bus = self.transport.bus
+        self.trace = None
+
+    def _trace_step(self, name, detail=""):
+        """升级业务层向审计层报告真实执行步骤；未启用采集时不改变原协议。"""
+        if getattr(self, "trace", None) is not None:
+            self.trace.step(name, detail)
 
     def close(self) -> None:
         """释放当前对象持有的连接和运行资源。"""
@@ -89,23 +102,52 @@ class CanBootHost:
 
     def jump_app(self) -> bool:
         """进入App；返回True表示调用前已经处于App模式。"""
+        self._trace_step("查询运行模式")
         if self.detect_current_slot(timeout=0.25).startswith("App 模式"):
             return True
         self._discard_rx()
+        self._trace_step("请求运行App")
         self._check(CMD_JUMP_APP, self._request(
             CAN_ID_COMMAND, bytes((CMD_JUMP_APP, 0xA5)), CMD_JUMP_APP))
         return False
 
     def rollback_app(self) -> str:
         """让Boot把Secondary中的上一正式版本交换回Primary。"""
+        self._trace_step("查询回滚前模式")
         mode = self.detect_current_slot(timeout=0.25)
         if not mode.startswith("Boot 模式"):
             self.reset_app_to_boot(timeout=0.7)
             time.sleep(0.35)
         self._discard_rx()
-        sequence, _ = self._check(CMD_ROLLBACK, self._request(
-            CAN_ID_COMMAND, bytes((CMD_ROLLBACK, 0xA5)), CMD_ROLLBACK,
-            timeout=30.0, retries=1))
+        self._trace_step("请求回滚并交换分区")
+        try:
+            sequence, _ = self._check(CMD_ROLLBACK, self._request(
+                CAN_ID_COMMAND, bytes((CMD_ROLLBACK, 0xA5)), CMD_ROLLBACK,
+                timeout=ROLLBACK_RESPONSE_TIMEOUT, retries=1))
+        except BootloaderError as exc:
+            # 回退包含整片Flash交换，掉电、总线重启或适配器暂时丢帧时，
+            # 0x17应答可能已经丢失。持久化状态不会丢失，因此重新轮询可以
+            # 判断回退是否已完成，避免把“结果已完成”误报成“命令失败”。
+            deadline = time.monotonic() + ROLLBACK_RECOVERY_TIMEOUT
+            self._trace_step("回滚恢复检查", "首个应答未收到，查询设备持久化状态")
+            recovered = "未识别（等待 STM32 重新上电）"
+            while time.monotonic() < deadline:
+                recovered = self.detect_current_slot(timeout=0.35)
+                if (recovered.startswith("App 模式") and
+                        "Primary App" in recovered):
+                    if ("可回退" in recovered or "正式版本" in recovered):
+                        return "上一版本已在Primary确认运行"
+                    if "等待确认" in recovered:
+                        # 新Primary已经启动，剩余时间只等待App写入CONFIRM。
+                        self._wait_app_confirmation(
+                            timeout=max(1.0, deadline - time.monotonic())
+                        )
+                        return "上一版本已在Primary确认运行"
+                time.sleep(0.15)
+            raise BootloaderError(
+                f"等待命令 0x{CMD_ROLLBACK:02X} 应答超时；最后状态：{recovered}"
+            ) from exc
+        self._trace_step("等待回滚App确认")
         self._wait_app_confirmation()
         if sequence & INFO_SWAP_STATE_FLAG:
             return "上一版本已在Primary确认运行"
@@ -142,7 +184,7 @@ class CanBootHost:
         return value
 
     def get_device_info(self, mode_hint: str = "") -> dict[str, object]:
-        """读取UID、Flash、硬件版本、Boot版本及当前App版本。"""
+        """读取 UID、Flash、硬件版本及当前 App 版本，不查询 Boot 自身版本。"""
         if mode_hint.startswith("App 模式"):
             first = self._device_info_part(CAN_ID_APP_COMMAND, 0)
             request_id = CAN_ID_APP_COMMAND
@@ -161,8 +203,6 @@ class CanBootHost:
             for part in (1, 2, 3)
         ).hex().upper()
         app_version = self._device_info_part(request_id, 4)
-        boot_version = (self._device_info_part(request_id, 5)
-                        if request_id == CAN_ID_COMMAND else 0)
         return {
             "source": source,
             "protocol_version": first & 0xFF,
@@ -171,7 +211,6 @@ class CanBootHost:
             "flash_kb": (first >> 24) & 0xFF,
             "uid": uid,
             "app_version_code": app_version,
-            "boot_version_code": boot_version,
         }
 
     def _send_secure_blob(self, command: int, blob: bytes) -> bool:
@@ -245,9 +284,11 @@ class CanBootHost:
 
     def reset_app_to_boot(self, timeout: float = 2.0) -> bool:
         """请求App复位到Boot；返回True表示调用前已经处于Boot。"""
+        self._trace_step("查询复位前模式")
         if self.detect_current_slot(timeout=0.25).startswith("Boot 模式"):
             return True
         self._discard_rx()
+        self._trace_step("请求App写入升级标志")
         self.transport.send(CAN_ID_APP_COMMAND, bytes((CMD_RESET_BOOT, 0xA5)))
         deadline = time.monotonic() + timeout
         while time.monotonic() < deadline:
@@ -263,17 +304,20 @@ class CanBootHost:
                                expected_version_code: int | None = None) -> None:
         """等待新Primary App结束TESTING并提交CONFIRM。
 
-        CMD_FINISH只证明下载、认证和Swap成功。只有协议v2 App上报正式版本，
-        GUI和云端审计才允许把整次升级记录为成功。
+        CMD_FINISH只证明下载、认证和Swap成功。协议v2 App上报“可回退”
+        （或旧协议的“正式版本”）后，GUI和云端审计才把升级记录为成功。
         """
         deadline = time.monotonic() + timeout
         last_mode = "未识别"
         while time.monotonic() < deadline:
             time.sleep(0.25)
             last_mode = self.detect_current_slot(timeout=0.45)
+            # Primary/Secondary Swap 中，Boot 将 CONFIRM 后的状态报告为
+            # “可回退”（状态码 4）：这表示新镜像已经正式确认，同时旧镜像
+            # 仍保存在 Secondary，可用于回滚。旧版协议仍使用“正式版本”文字。
             if (last_mode.startswith("App 模式") and
                     "Primary App" in last_mode and
-                    "正式版本" in last_mode):
+                    ("可回退" in last_mode or "正式版本" in last_mode)):
                 if expected_version_code is not None:
                     actual = int(self.get_device_info(last_mode).get(
                         "app_version_code", 0
@@ -295,12 +339,10 @@ class CanBootHost:
         )
 
     def flash(self, firmware_path: str | Path,
-              key_path: str | Path = DEFAULT_KEY_PATH,
               progress: Callable[[int, int], None] = lambda done, total: None
               ) -> None:
         """安全烧写Secondary，并从Boot返回的1 KiB Chunk断点继续。"""
-        self.prepare_update()
-        target_address = self.get_target_address()
+        self._trace_step("检查固件")
         firmware = load_firmware(firmware_path)
         expected_version_code = firmware_trace_metadata(
             firmware_path
@@ -309,20 +351,28 @@ class CanBootHost:
             raise BootloaderError(
                 "Primary/Secondary Swap固件缺少App版本描述符，无法确认升级结果"
             )
-        aes_key, hmac_key = load_firmware_key(key_path)
+        aes_key, hmac_key = get_firmware_keys()
+        # 本地格式、版本与密钥检查通过后才要求设备进入升级模式。
+        self._trace_step("进入Boot")
+        self.prepare_update()
+        self._trace_step("获取目标分区")
+        target_address = self.get_target_address()
         ciphertext, nonce, tag, crc = make_secure_image(
             firmware, target_address, aes_key, hmac_key)
+        self._trace_step("下发安全元数据")
         self.send_security_metadata(nonce, tag)
         try:
             self.get_progress()
         except BootloaderError:
             pass
+        self._trace_step("协商断点")
         start = bytes((CMD_START,)) + struct.pack("<HI", len(firmware), crc)
         resume_sequence, written = self._check(CMD_START, self._request(
             CAN_ID_COMMAND, start, CMD_START, timeout=8.0, retries=2))
         if written > len(firmware) or resume_sequence != (written + 3) // 4:
             raise BootloaderError(
                 f"Bootloader断点无效：下一个包={resume_sequence}，已写字节={written}")
+        self._trace_step("传输固件", f"resume_bytes={written}, total_bytes={len(firmware)}")
         progress(written, len(firmware))
 
         for sequence, offset in enumerate(range(written, len(firmware), 4),
@@ -336,7 +386,10 @@ class CanBootHost:
                 raise BootloaderError("Bootloader返回的序号或已写字节数不匹配")
             progress(written, len(firmware))
 
+        self._trace_step("完整校验与分区交换", "由Boot执行，是否完成以应答和后续状态为准")
         self._check(CMD_FINISH, self._request(
             CAN_ID_COMMAND, bytes((CMD_FINISH,)), CMD_FINISH, timeout=30.0,
             retries=1))
+        self._trace_step("等待App确认")
         self._wait_app_confirmation(expected_version_code=int(expected_version_code))
+        self._trace_step("升级完成")

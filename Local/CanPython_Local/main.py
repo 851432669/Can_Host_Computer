@@ -1,52 +1,27 @@
-"""CAN升级上位机入口。
-
-默认启动离线PyQt界面，不依赖MySQL或FastAPI。命令行模式继续保留，便于自动化测试。
-"""
+"""Local 上位机正式入口：所有设备操作必须经过登录后的图形界面。"""
 
 from __future__ import annotations
 
 import argparse
-
-from app.can_host import CanBootHost
-from app.firmware import DEFAULT_KEY_PATH
-from app.gui_pyqt import run_gui
+import os
+from app.software_version import SOFTWARE_VERSION
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="STM32 CAN Bootloader 上位机")
-    parser.add_argument("action", nargs="?", choices=("gui", "flash", "jump", "reset", "rollback"), default="gui")
-    parser.add_argument("firmware", nargs="?", help=".bin/.hex/.ihx 固件路径")
-    parser.add_argument(
-        "--interface", default="pcan",
-        help=("CAN接口：pcan，或zlg_usbcan_i/zlg_usbcan_ii/"
-              "zlg_usbcan_e_u/zlg_usbcan_2e_u/zlg_usbcan_4e_u/"
-              "zlg_usbcan_8e_u"),
+    """仅启动 GUI；旧烧写命令在加载界面、打开 CAN 之前即被拒绝。"""
+    parser = argparse.ArgumentParser(
+        description="STM32 CAN 升级上位机（请登录图形界面执行设备操作）",
     )
-    parser.add_argument("--channel", default="PCAN_USBBUS1")
-    parser.add_argument("--bitrate", type=int, default=125000)
-    parser.add_argument("--key", default=str(DEFAULT_KEY_PATH), help="48字节AES/HMAC密钥文件")
-    args = parser.parse_args()
+    # 保留旧快捷方式中的 gui 参数，不再提供绕过登录和审计的设备命令。
+    parser.add_argument("--version", action="version", version=SOFTWARE_VERSION)
+    parser.add_argument("action", nargs="?", choices=("gui",), default="gui")
+    parser.parse_args()
+    os.environ["CAN_VIRTUAL_EDITION"] = "LOCAL"
 
-    if args.action == "gui":
-        raise SystemExit(run_gui())
+    # 解析成功后才加载 Qt，非法命令不会初始化 GUI 或 CAN 硬件。
+    from app.gui_pyqt import run_gui
 
-    host = CanBootHost(args.interface, args.channel, args.bitrate)
-    try:
-        if args.action == "flash":
-            if not args.firmware:
-                parser.error("flash操作需要BIN或HEX文件路径")
-            host.flash(args.firmware, args.key,
-                       lambda done, total: print(f"\r{done}/{total}", end="", flush=True))
-            print("\n安全刷写及HMAC校验完成，已跳转App")
-        elif args.action == "jump":
-            host.jump_app()
-        elif args.action == "reset":
-            host.reset_app_to_boot()
-        else:
-            slot = host.rollback_app()
-            print(f"App切换完成，当前运行App {slot}")
-    finally:
-        host.close()
+    raise SystemExit(run_gui())
 
 
 if __name__ == "__main__":

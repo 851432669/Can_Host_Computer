@@ -23,6 +23,8 @@ from .dialogs import show_notice
 from .animated_background import AnimatedGradientWidget
 from .auth_worker import OnlineLoginWorker
 from .resources import icon_path as resource_icon_path
+from .login_memory import LoginMemory
+from ..preferences.paths import login_preferences
 
 
 class CloudLoginWindow(QMainWindow):
@@ -42,6 +44,7 @@ class CloudLoginWindow(QMainWindow):
         self._server_environment = server_environment_text(service.api.server_url)
         self._login_thread: QThread | None = None
         self._login_worker: OnlineLoginWorker | None = None
+        self._submitted_login: tuple[str, str] | None = None
         self.setWindowTitle(f"STM32 CAN升级工具 - {self._server_environment}")
         self.setWindowIcon(QIcon(str(icon_path)))
         self.setWindowFlags(
@@ -53,15 +56,20 @@ class CloudLoginWindow(QMainWindow):
         self.setFixedSize(410, 590)
         self.pages = QStackedWidget()
         self.setCentralWidget(self._shell(icon_path))
-        self._remembered_account = RememberedAccountStore()
-        self.username.setText(self._remembered_account.load())
-        # 密码始终保持空白，避免本地配置泄露认证凭据。
-        self.password.clear()
+        # 新偏好按服务器隔离密码；原账号文件只作无密码迁移来源。
+        data_dir = service.licenses.store.data_dir
+        previous = RememberedAccountStore(data_dir / "remembered_account.json").load()
+        self._login_memory = LoginMemory(
+            self.username, self.password,
+            login_preferences("cloud", data_dir, service.api.server_url), previous)
+        self.remember_password = self._login_memory.checkbox
+        self.memory_options.addStretch(1)
+        self.memory_options.addWidget(self.remember_password)
         self._style()
 
     def _shell(self, icon_path: Path) -> QWidget:
         """执行shell内部辅助逻辑。"""
-        root = AnimatedGradientWidget()
+        root = AnimatedGradientWidget(corner_radius=12.0)
         root.setObjectName("background")
         layout = QVBoxLayout(root)
         layout.setContentsMargins(1, 1, 1, 1)
@@ -171,6 +179,8 @@ class CloudLoginWindow(QMainWindow):
 
         layout.addWidget(self.username)
         layout.addWidget(self.password)
+        self.memory_options = QHBoxLayout()
+        layout.addLayout(self.memory_options)
         layout.addLayout(login_buttons)
         layout.addWidget(self.registration_status)
         layout.addLayout(actions)
@@ -293,6 +303,7 @@ class CloudLoginWindow(QMainWindow):
             return
         try:
             result = self.service.complete_password_reset(self.reset_password.text())
+            self._login_memory.forget_password()
             self.pages.setCurrentIndex(0)
             installed = (
                 Path(result["installed_path"])
@@ -361,6 +372,8 @@ class CloudLoginWindow(QMainWindow):
             return
 
         self.online_button.setEnabled(False)
+        # 保存本次真实提交值；后台返回时即使输入框已改动，也不能记成其他账号密码。
+        self._submitted_login = (username, password)
         self.online_button.setText("正在连接…")
         self._login_thread = QThread(self)
         self._login_worker = OnlineLoginWorker(
@@ -378,7 +391,10 @@ class CloudLoginWindow(QMainWindow):
 
     def _online_login_succeeded(self, session: CloudAuthSession) -> None:
         """认证成功后回到GUI线程进入主界面。"""
-        self._complete_login(session)
+        submitted = self._submitted_login
+        password = (submitted[1] if submitted and
+                    submitted[0].strip().casefold() == session.username.strip().casefold() else "")
+        self._complete_login(session, password)
 
     def _online_login_failed(self, message: str) -> None:
         """以统一提示框展示网络或账号错误。"""
@@ -387,6 +403,7 @@ class CloudLoginWindow(QMainWindow):
     def _login_finished(self) -> None:
         """回收认证线程并恢复登录按钮，允许用户再次尝试。"""
         self._login_worker = None
+        self._submitted_login = None
         self._login_thread = None
         self.online_button.setEnabled(True)
         self.online_button.setText("在线登录")
@@ -420,9 +437,10 @@ class CloudLoginWindow(QMainWindow):
         except Exception as exc:
             show_notice(self, "许可证无效", str(exc), level="warning")
 
-    def _complete_login(self, session: CloudAuthSession) -> None:
-        """成功认证后只记住账号，并进入主界面。"""
-        self._remembered_account.save(session.username)
+    def _complete_login(self, session: CloudAuthSession, password: str | None = None) -> None:
+        """在线、离线及导入认证成功后统一记忆；密码始终由Windows加密，不绕过授权。"""
+        self._login_memory.authenticated(
+            session.username, self.password.text() if password is None else password)
         self.authenticated(session)
 
     def _style(self) -> None:

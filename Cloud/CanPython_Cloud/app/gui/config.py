@@ -7,6 +7,7 @@ INTERFACES = {
     "USBCAN-E-U": "zlg_usbcan_e_u",
     "USBCAN-2E-U": "zlg_usbcan_2e_u",
     "USBCAN-4E-U": "zlg_usbcan_4e_u",
+    "Virtual CAN": "virtual",
 }
 
 CHANNEL_OPTIONS = {
@@ -16,10 +17,16 @@ CHANNEL_OPTIONS = {
     "zlg_usbcan_e_u": ["CAN1"],
     "zlg_usbcan_2e_u": ["CAN1", "CAN2"],
     "zlg_usbcan_4e_u": [f"CAN{i}" for i in range(1, 5)],
+    "virtual": ["CAN1"],
 }
 
 BITRATE_OPTIONS_KBPS = (100, 125, 250, 500, 800, 1000)
 BOOT_AUTO_RECOVERY_SECONDS = 35
+
+
+def gui_interface_names() -> list[str]:
+    """普通连接页直接列出真实适配器及 Virtual CAN。"""
+    return list(INTERFACES)
 
 
 def bitrate_label(value_kbps: int) -> str:

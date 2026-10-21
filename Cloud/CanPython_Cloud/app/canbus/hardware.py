@@ -19,6 +19,10 @@ def open_can_bus(interface: str, channel: str, bitrate: int) -> can.BusABC:
         {"can_id": CAN_ID_APP_RESPONSE, "can_mask": 0x7FF, "extended": False},
     ]
     try:
+        if interface == "virtual":
+            # Virtual CAN 和真实适配器共用业务流程，但只把帧交给软件设备模型。
+            from ..simulation.bus import SimulatedCanBus
+            return SimulatedCanBus(channel, can_filters=filters)
         if interface in ZLG_DEVICE_TYPES:
             return ZlgZCanBus(
                 interface=interface,

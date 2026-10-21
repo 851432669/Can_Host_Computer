@@ -75,7 +75,7 @@ class AuditHistoryTest(unittest.TestCase):
             }, "tester")
             store.finish_upgrade(failed, False, "命令 0x12 失败")
             rows = store.recent_usage_logs("tester")
-            self.assertEqual(rows[0]["duration_seconds"], "-1")
+            self.assertEqual(rows[0]["duration_seconds"], "失败")
             self.assertEqual(rows[1]["duration_seconds"], "12.346")
             self.assertEqual(rows[1]["hardware_id"], "001122")
             self.assertNotIn("T", rows[1]["time"])

@@ -3,7 +3,7 @@
 import base64
 import json
 from urllib.error import HTTPError, URLError
-from urllib.request import Request, urlopen
+from urllib.request import Request, ProxyHandler, build_opener, urlopen
 
 from .connectivity import internet_is_available
 from .server_config import cloud_server_url
@@ -29,6 +29,19 @@ class CloudAccountApi:
     def __init__(self, server_url: str | None = None):
         """初始化 CloudAccountApi，保存依赖并建立默认状态。"""
         self.server_url = (server_url or cloud_server_url()).rstrip("/")
+        # 本地测试地址必须绕过系统代理，否则代理软件关闭时，
+        # 127.0.0.1 请求也会被错误转发到代理端口。
+        self._opener = (
+            build_opener(ProxyHandler({}))
+            if self.server_url.casefold().startswith(("http://127.0.0.1", "http://localhost"))
+            else None
+        )
+
+    def _open(self, request: Request, timeout: float):
+        """按服务器环境发送请求：本地直连，公网遵循系统代理。"""
+        if self._opener is not None:
+            return self._opener.open(request, timeout=timeout)
+        return urlopen(request, timeout=timeout)
 
     def _request(
         self, path: str, payload: dict, access_token: str | None = None,
@@ -45,7 +58,7 @@ class CloudAccountApi:
             method="POST",
         )
         try:
-            with urlopen(request, timeout=timeout_seconds) as response:
+            with self._open(request, timeout_seconds) as response:
                 body = response.read()
                 return json.loads(body.decode("utf-8")) if body else {}
         except HTTPError as exc:
@@ -80,7 +93,7 @@ class CloudAccountApi:
             method="GET",
         )
         try:
-            with urlopen(request, timeout=timeout_seconds) as response:
+            with self._open(request, timeout_seconds) as response:
                 body = response.read()
                 return json.loads(body.decode("utf-8")) if body else {}
         except HTTPError as exc:

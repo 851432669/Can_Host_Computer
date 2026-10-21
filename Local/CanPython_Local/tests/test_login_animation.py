@@ -12,14 +12,15 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PyQt6.QtCore import Qt  # noqa: E402
 from PyQt6.QtGui import QImage, QPainter  # noqa: E402
-from PyQt6.QtWidgets import QApplication, QPushButton  # noqa: E402
+from PyQt6.QtTest import QTest  # noqa: E402
+from PyQt6.QtWidgets import QApplication, QLabel, QMainWindow, QPushButton  # noqa: E402
 
 from app.gui.login_window import (  # noqa: E402
     AnimatedGradientWidget,
     LoginWindow,
     animation_timing,
-    light_layer_centers,
 )
+from app.gui.gradient_mesh import load_gradient_mesh  # noqa: E402
 
 
 class LoginAnimationTest(unittest.TestCase):
@@ -63,25 +64,34 @@ class LoginAnimationTest(unittest.TestCase):
         self.assertFalse(widget.timer.isActive())
         widget.deleteLater()
 
-    def test_soft_light_layers_are_cached_between_frames(self) -> None:
+    def test_background_resource_has_expected_recording_duration(self) -> None:
+        """缺少打包资源时不能让静态降级背景冒充正常动画。"""
+        mesh = load_gradient_mesh()
+        self.assertEqual((mesh.width, mesh.height), (13, 19))
+        self.assertEqual(mesh.duration, 30.0)
+        self.assertEqual(mesh.step, .5)
+
+    def test_child_background_pauses_when_parent_window_is_minimized(self) -> None:
+        """登录页把背景放在子控件中，不能只验证顶层背景。"""
+        window = QMainWindow()
         widget = AnimatedGradientWidget()
+        window.setCentralWidget(widget)
         widget.resize(410, 590)
         widget._on_application_state_changed(Qt.ApplicationState.ApplicationActive)
-        widget.show()
+        window.show()
         self.application.processEvents()
-
-        self.assertEqual(len(widget._light_layers), 4)
-        self.assertTrue(all(not layer.isNull() for layer in widget._light_layers))
-        cache_keys = [layer.cacheKey() for layer in widget._light_layers]
-
-        widget._advance()
+        self.assertTrue(widget.timer.isActive())
+        window.showMinimized()
         self.application.processEvents()
-        self.assertEqual(
-            [layer.cacheKey() for layer in widget._light_layers],
-            cache_keys,
-        )
-        widget.close()
-        widget.deleteLater()
+        self.assertFalse(widget.timer.isActive())
+        paused_position = widget._position_seconds
+        QTest.qWait(100)
+        window.showNormal()
+        self.application.processEvents()
+        self.assertTrue(widget.timer.isActive())
+        self.assertAlmostEqual(widget._position_seconds, paused_position, delta=.05)
+        window.close()
+        window.deleteLater()
 
     def test_animation_stops_while_window_is_minimized(self) -> None:
         widget = AnimatedGradientWidget()
@@ -98,56 +108,50 @@ class LoginAnimationTest(unittest.TestCase):
         widget.close()
         widget.deleteLater()
 
-    def test_background_contains_visible_ice_blue_and_soft_pink_regions(self) -> None:
+    @staticmethod
+    def _render_background(seconds: float) -> QImage:
         widget = AnimatedGradientWidget()
-        widget.resize(410, 590)
-        widget._elapsed.restart()
-
+        widget.resize(320, 460)
+        widget.set_animation_time(seconds)
         rendered = QImage(
             widget.size(), QImage.Format.Format_ARGB32_Premultiplied,
         )
         painter = QPainter(rendered)
         widget.render(painter)
         painter.end()
+        widget.deleteLater()
+        return rendered
 
-        sample_points = tuple(
-            (x, y)
-            for y in (25, 100, 200, 300, 400, 500, 550)
-            for x in (15, 95, 175, 255, 335, 395)
+    def test_palette_matches_recorded_pale_cyan_and_white_regions(self) -> None:
+        """检查录屏第六秒的可见背景，不再接受旧版的浓粉色光晕。"""
+        rendered = self._render_background(6.0)
+        samples = (
+            ((20, 35), (223, 242, 254)),
+            ((160, 20), (230, 248, 255)),
+            ((280, 80), (230, 242, 255)),
+            ((20, 180), (234, 242, 255)),
+            ((300, 240), (241, 243, 255)),
+            ((20, 360), (255, 252, 255)),
+            ((160, 440), (255, 255, 255)),
         )
-        red_minus_blue = []
-        for x, y in sample_points:
+        for (x, y), expected in samples:
             color = rendered.pixelColor(x, y)
-            red_minus_blue.append(color.red() - color.blue())
+            actual = (color.red(), color.green(), color.blue())
+            with self.subTest(point=(x, y)):
+                self.assertLessEqual(max(abs(a - b) for a, b in zip(actual, expected)), 7)
 
-        self.assertLessEqual(min(red_minus_blue), -25)
-        self.assertGreaterEqual(max(red_minus_blue), -5)
-        self.assertGreaterEqual(
-            max(red_minus_blue) - min(red_minus_blue), 20,
-        )
-        widget.deleteLater()
-
-    def test_primary_pink_region_moves_visibly_within_one_second(self) -> None:
-        start = light_layer_centers(410, 590, 0.0)[0]
-        after_one_second = light_layer_centers(410, 590, 1.0)[0]
-        displacement = math.hypot(
-            after_one_second[0] - start[0],
-            after_one_second[1] - start[1],
-        )
-        self.assertGreaterEqual(displacement, 80.0)
-
-    def test_pink_halo_is_larger_and_tracks_the_pink_core(self) -> None:
-        widget = AnimatedGradientWidget()
-        widget.resize(410, 590)
-        widget.render(QImage(410, 590, QImage.Format.Format_ARGB32_Premultiplied))
-
-        centers = light_layer_centers(410, 590, 2.0)
-        self.assertEqual(centers[0], centers[1])
-        self.assertGreater(
-            widget._light_layers[0].width(),
-            widget._light_layers[1].width(),
-        )
-        widget.deleteLater()
+    def test_color_field_moves_and_loop_transition_is_continuous(self) -> None:
+        """背景必须随时间改变，但循环边界不能出现一次明显闪烁。"""
+        start = self._render_background(0.0)
+        later = self._render_background(1.0)
+        differences = []
+        for y in range(20, 450, 40):
+            for x in range(20, 310, 40):
+                differences.append(abs(start.pixelColor(x, y).red() - later.pixelColor(x, y).red()))
+        self.assertGreater(sum(differences) / len(differences), 2.0)
+        mesh = load_gradient_mesh()
+        before, after = mesh.rgba_at(mesh.cycle_seconds - .001), mesh.rgba_at(.001)
+        self.assertLessEqual(max(abs(a - b) for a, b in zip(before, after)), 1)
 
     def test_login_page_only_offers_authorization_file_import(self) -> None:
         window = LoginWindow(object(), lambda _session: None, Path("missing.ico"))
@@ -158,6 +162,17 @@ class LoginAnimationTest(unittest.TestCase):
 
         self.assertNotIn("生成授权登录申请", button_texts)
         self.assertEqual(button_texts.count("导入授权文件"), 1)
+        window.close()
+        window.deleteLater()
+
+    def test_logo_uses_high_resolution_png_even_when_window_icon_is_missing(self) -> None:
+        """页面标识不依赖 ICO 默认帧，高清资源缺失或缩放回退应被测试发现。"""
+        window = LoginWindow(object(), lambda _session: None, Path("missing.ico"))
+        logos = [label.pixmap() for label in window.findChildren(QLabel)
+                 if label.pixmap() is not None and not label.pixmap().isNull()]
+        self.assertTrue(logos)
+        self.assertGreaterEqual(logos[0].width(), 74)
+        self.assertEqual(round(logos[0].width() / logos[0].devicePixelRatio()), 74)
         window.close()
         window.deleteLater()
 

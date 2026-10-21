@@ -40,6 +40,7 @@ ZLG_BIT_TIMINGS = {
 
 
 class VciInitConfig(ctypes.Structure):
+    """定义 VciInitConfig 对应的底层 C 数据结构映射。"""
     _fields_ = [
         ("AccCode", ctypes.c_uint32),
         ("AccMask", ctypes.c_uint32),
@@ -52,6 +53,7 @@ class VciInitConfig(ctypes.Structure):
 
 
 class VciCanObject(ctypes.Structure):
+    """定义 VciCanObject 对应的底层 C 数据结构映射。"""
     _fields_ = [
         ("ID", ctypes.c_uint32),
         ("TimeStamp", ctypes.c_uint32),
@@ -99,6 +101,7 @@ def _pe_bitness(path: Path) -> int | None:
 
 
 def _load_controlcan(interface: str):
+    """定位并加载 ControlCAN 动态链接库。"""
     errors: list[str] = []
     checked_paths: set[Path] = set()
     process_bits = ctypes.sizeof(ctypes.c_void_p) * 8
@@ -136,6 +139,7 @@ def _load_controlcan(interface: str):
 
 
 def _configure_api(library) -> None:
+    """声明动态库函数签名，保证 ctypes 参数正确转换。"""
     uint = ctypes.c_uint32
     library.VCI_OpenDevice.argtypes = (uint, uint, uint)
     library.VCI_OpenDevice.restype = uint
@@ -178,6 +182,7 @@ class ZlgControlCanBus(can.BusABC):
 
     def __init__(self, interface: str, channel: str, bitrate: int,
                  can_filters=None, device_index: int = 0, **kwargs) -> None:
+        """初始化 ZlgControlCanBus，保存依赖并建立默认状态。"""
         del kwargs
         try:
             device_type, model, channel_count = ZLG_DEVICE_TYPES[interface]
@@ -236,6 +241,7 @@ class ZlgControlCanBus(can.BusABC):
         )
 
     def send(self, msg: can.Message, timeout: float | None = None) -> None:
+        """发送一帧 CAN 报文并返回发送结果。"""
         del timeout  # ControlCAN的VCI_Transmit接口没有独立超时参数。
         if self._is_shutdown:
             raise can.CanOperationError("ZLG CAN设备已经关闭")
@@ -260,6 +266,7 @@ class ZlgControlCanBus(can.BusABC):
             )
 
     def _recv_internal(self, timeout: float | None):
+        """调用驱动接口读取并转换底层 CAN 帧。"""
         if self._is_shutdown:
             raise can.CanOperationError("ZLG CAN设备已经关闭")
         wait_ms = 1000 if timeout is None else max(
@@ -287,6 +294,7 @@ class ZlgControlCanBus(can.BusABC):
         return message, False
 
     def shutdown(self) -> None:
+        """停止底层 CAN 通道并安全释放设备句柄。"""
         if self._is_shutdown:
             return
         try:

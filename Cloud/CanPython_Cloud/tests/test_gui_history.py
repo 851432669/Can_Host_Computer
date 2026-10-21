@@ -52,7 +52,7 @@ class GuiHistoryTest(unittest.TestCase):
             os.environ["CAN_UPGRADE_DATA_DIR"] = directory
             try:
                 window = MainWindow()
-                self.assertEqual(window.page_stack.count(), 3)
+                self.assertEqual(window.page_stack.count(), 4)
                 self.assertTrue(window.rollback_button.isHidden())
                 window._operation_name = "flash"
                 window._active_upgrade_started_at = time.monotonic() - 1.25

@@ -28,9 +28,17 @@ app/
   sync/qt_worker.py             不阻塞界面的Qt补传线程
   gui/config.py                 GUI的硬件、通道、波特率配置
   gui/workers.py                Qt后台CAN任务
-  gui/main_window.py            三页外壳与CAN操作调度
+  gui/main_window.py            四页外壳与CAN操作调度
+  gui/diagnostics_controller.py 诊断页与原CAN任务队列衔接
+  gui/pages/diagnostics_page.py 模块诊断独立页面
+  services/diagnostics.py       App模式校验、快照查询、显式EEPROM测试
+  domain/diagnostics.py         协议字段和中文数据显示
+  simulation/diagnostics.py     明确标注的Virtual CAN模块模型
   gui/pages/                    连接、固件烧录和用户中心页面
   gui/widgets/                  日期弹层、历史筛选和20条分页等复用控件
+  gui/widgets/animated_background.py  登录页动态背景的绘制与生命周期
+  gui/gradient_mesh.py           与Local一致的纯背景颜色时间插值
+  gui/assets/qq_background_mesh.json  背景颜色网格，源码及EXE统一打包
 ```
 
 根目录下的 `app/can_host.py`、`app/firmware.py`、`app/protocol.py`、

@@ -16,6 +16,7 @@ class CloudAuthSession:
     refresh_token: str | None = None
     server_url: str = ""
     unread_ticket_count: int = 0
+    user_id: str = ""
 
 
 @dataclass(frozen=True)

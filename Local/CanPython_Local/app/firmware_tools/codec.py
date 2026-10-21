@@ -10,30 +10,12 @@ from pathlib import Path
 
 from ..domain.protocol import (
     APP_ADDRESSES,
-    APP_A_ADDRESS,
-    APP_B_ADDRESS,
+    APP_PRIMARY_ADDRESS,
     APP_MAX_SIZE,
     APP_VERSION_DESCRIPTOR_MAGIC,
     APP_VERSION_DESCRIPTOR_TRAILER,
     BootloaderError,
 )
-
-def load_firmware_key(path_value: str | Path) -> tuple[bytes, bytes]:
-    """读取48字节密钥：前16字节AES，后32字节HMAC。"""
-    path = Path(path_value)
-    try:
-        raw = path.read_bytes()
-    except OSError as exc:
-        raise BootloaderError(f"无法读取密钥文件：{exc}") from exc
-    if len(raw) != 48:
-        try:
-            raw = bytes.fromhex(raw.decode("ascii"))
-        except (UnicodeError, ValueError) as exc:
-            raise BootloaderError("密钥必须是48字节二进制或96位十六进制") from exc
-    if len(raw) != 48:
-        raise BootloaderError(f"密钥必须为48字节，当前为{len(raw)}字节")
-    return raw[:16], raw[16:]
-
 
 def _gf_mul(a: int, b: int) -> int:
     """在 AES 使用的 GF(2^8) 有限域中完成两个字节的乘法。"""
@@ -47,6 +29,7 @@ def _gf_mul(a: int, b: int) -> int:
 
 
 def _gf_pow(value: int, power: int) -> int:
+    """执行gf pow内部辅助逻辑。"""
     result = 1
     while power:
         if power & 1:
@@ -57,6 +40,7 @@ def _gf_pow(value: int, power: int) -> int:
 
 
 def _rotl8(value: int, count: int) -> int:
+    """执行rotl8内部辅助逻辑。"""
     return ((value << count) | (value >> (8 - count))) & 0xFF
 
 
@@ -88,6 +72,7 @@ def _aes_round_keys(key: bytes) -> list[bytes]:
 
 
 def _aes_encrypt_block(block: bytes, round_keys: list[bytes]) -> bytes:
+    """执行aes encrypt block内部辅助逻辑。"""
     state = bytearray(a ^ b for a, b in zip(block, round_keys[0]))
     for round_number in range(1, 11):
         state = bytearray(AES_SBOX[value] for value in state)
@@ -142,7 +127,7 @@ def make_secure_image(firmware: bytes, target_address: int,
 
 
 def load_intel_hex(path: Path, target_address: int | None = None) -> bytes:
-    """将 A/B 槽 Intel HEX 转换为从槽起始地址开始的字节流。"""
+    """将Primary链接的Intel HEX转换为从Primary起始地址开始的字节流。"""
     memory: dict[int, int] = {}
     address_base = 0
     eof_seen = False
@@ -208,8 +193,8 @@ def load_intel_hex(path: Path, target_address: int | None = None) -> bytes:
     if image_base is None:
         image_base = next((base for base in APP_ADDRESSES
                            if first >= base and last < base + APP_MAX_SIZE), None)
-    if image_base not in APP_ADDRESSES:
-        raise BootloaderError("HEX 不属于 App A 或 App B 地址范围")
+    if image_base != APP_PRIMARY_ADDRESS:
+        raise BootloaderError("HEX 必须链接到Primary地址 0x08008000")
     app_end = image_base + APP_MAX_SIZE
     if first < image_base or last >= app_end:
         raise BootloaderError(
@@ -224,30 +209,24 @@ def load_intel_hex(path: Path, target_address: int | None = None) -> bytes:
 
 
 def load_firmware(path_value: str | Path, target_address: int | None = None) -> bytes:
-    """读取 BIN/HEX，校验向量表，并确认固件链接地址属于指定 A/B 槽位。"""
+    """只读取 HEX 并确认镜像固定链接到 Primary，供 GUI 和命令行共同调用。
+
+    ``target_address``仅为兼容旧调用保留；Swap模式的实际下载地址可能是
+    Secondary，但固件复位入口始终必须属于Primary。
+    """
     path = Path(path_value)
     suffix = path.suffix.lower()
-    if suffix == ".bin":
-        try:
-            firmware = path.read_bytes()
-        except OSError as exc:
-            raise BootloaderError(f"无法读取 BIN 文件：{exc}") from exc
-    elif suffix in (".hex", ".ihx"):
-        firmware = load_intel_hex(path, target_address)
-    else:
-        raise BootloaderError("固件格式必须是 .bin、.hex 或 .ihx")
+    # 在底层统一限制格式，避免手动路径、旧记忆路径或命令行绕过界面限制。
+    if suffix != ".hex":
+        raise BootloaderError("仅支持 HEX 固件文件（.hex），请选择重新编译生成的 HEX 文件")
+    firmware = load_intel_hex(path, APP_PRIMARY_ADDRESS)
     if not 8 <= len(firmware) <= APP_MAX_SIZE:
         raise BootloaderError(f"固件大小必须为 8..45056 字节，当前为 {len(firmware)}")
     reset_handler = struct.unpack_from("<I", firmware, 4)[0] & ~1
-    linked_base = next((base for base in APP_ADDRESSES
-                        if base <= reset_handler < base + APP_MAX_SIZE), None)
-    if linked_base is None:
-        raise BootloaderError(f"固件复位入口 0x{reset_handler:08X} 不属于 App A/B")
-    if target_address is not None and linked_base != target_address:
-        target_name = "A" if target_address == APP_A_ADDRESS else "B"
-        actual_name = "A" if linked_base == APP_A_ADDRESS else "B"
+    if not (APP_PRIMARY_ADDRESS <= reset_handler <
+            APP_PRIMARY_ADDRESS + APP_MAX_SIZE):
         raise BootloaderError(
-            f"当前应升级 App {target_name}，但所选固件链接为 App {actual_name}；请换文件"
+            f"固件复位入口 0x{reset_handler:08X} 不属于Primary地址范围"
         )
     return firmware
 
@@ -273,5 +252,3 @@ def firmware_trace_metadata(path_value: str | Path) -> dict[str, object]:
         "firmware_crc32": binascii.crc32(firmware) & 0xFFFFFFFF,
         "firmware_app_version_code": version_code,
     }
-
-

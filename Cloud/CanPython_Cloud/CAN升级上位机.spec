@@ -1,13 +1,25 @@
 # -*- mode: python ; coding: utf-8 -*-
 from pathlib import Path
+import sys
+sys.path.insert(0, str(Path(SPECPATH).resolve().parents[1]))
+from Tools.ReleaseManager.build_metadata import spec_metadata
+release_name, release_resource = spec_metadata('cloud', SPECPATH)
+from build_support import prune_windows_platform_dlls
 
 datas = [
-    ('firmware_key.hex', '.'),
+    ('app/software_release.json', 'app'),
+    ('app/storage/audit_admin_public.pem', 'app/storage'),
     ('icons', 'icons'),
+    ('app/gui/assets/qq_background_mesh.json', 'app/gui/assets'),
     ('app/cloud_auth/license_public_key.pem', 'app/cloud_auth'),
 ]
 binaries = []
-hiddenimports = ['can.interfaces.pcan']
+samples_root = Path('../../Can_App/MDK-ARM/CAN')
+for sample in (samples_root / 'Primary/CAN_App_Primary.hex',
+               samples_root / 'Primary_Blink/CAN_App_Primary_Blink.hex'):
+    if sample.is_file():
+        datas.append((str(sample), 'simulation_samples'))
+hiddenimports = ['can.interfaces.pcan', 'sqlcipher3.dbapi2']
 # ZCAN主库会按相对路径读取kerneldlls内的DLL、INI和设备属性XML，必须完整收集。
 zcan_root = Path('drivers/zlg/zlgcan_x64')
 if zcan_root.is_dir():
@@ -32,6 +44,7 @@ a = Analysis(
     noarchive=False,
     optimize=0,
 )
+a.binaries = prune_windows_platform_dlls(a.binaries)
 pyz = PYZ(a.pure)
 
 exe = EXE(
@@ -40,7 +53,8 @@ exe = EXE(
     a.binaries,
     a.datas,
     [],
-    name='CAN升级上位机',
+    name=release_name,
+    version=release_resource,
     icon='icons/logo_app.ico',
     debug=False,
     bootloader_ignore_signals=False,

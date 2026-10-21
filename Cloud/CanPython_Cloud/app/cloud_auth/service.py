@@ -102,13 +102,16 @@ class CloudAuthenticationService:
             login_mode="ONLINE", access_token=result["access_token"],
             refresh_token=result.get("refresh_token"),
             server_url=self.api.server_url,
+            user_id=str(user.get("public_id") or ""),
         )
 
     def offline_login(
         self, username: str, password: str, path: Path | None = None
     ) -> CloudAuthSession:
         """校验账号、密码、本机标识和离线许可证。"""
-        return self.licenses.offline_login(username, password, path)
+        session = self.licenses.offline_login(username, password, path)
+        session.server_url = self.api.server_url
+        return session
 
     @staticmethod
     def _online_token(session: CloudAuthSession) -> str:

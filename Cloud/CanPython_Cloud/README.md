@@ -83,27 +83,34 @@ py main.py --server-url http://192.168.1.20:8080
 
 ## 本地优先审计与断网补传
 
-无论在线还是离线，连接、烧录和断开记录都先保存在：
+无论在线还是离线，连接、烧录和断开记录都先按服务器和账号隔离保存：
 
 ```text
-%LOCALAPPDATA%\STM32CANUpgrade\data\upgrade_history.db
-%LOCALAPPDATA%\STM32CANUpgrade\logs\app.log
+%LOCALAPPDATA%\STM32CANUpgrade\audit_v2\cloud\<账号域摘要>\audit.db
+%LOCALAPPDATA%\STM32CANUpgrade\audit_v2\cloud\<账号域摘要>\traces\<任务ID>\frames.enc
 ```
 
-SQLite数据库以一次CAN连接作为`connection_sessions`，并关联
+SQLCipher加密数据库以一次CAN连接作为`connection_sessions`，并关联
 `upgrade_records`和`operation_events`。数据库保存CAN硬件、通道、波特率、STM32
 UID、固件文件摘要、大小、版本、结果、命令码、北京时间和密钥指纹；不保存密钥
 原文。程序异常退出后，下次启动会把未闭合会话和RUNNING烧录标记为INTERRUPTED。
 
-在线登录后，已结束烧录会按 `event_id` 进入：
+账号随机密钥由Windows用户级DPAPI保护；轨迹压缩后按块认证加密。
+双击/右键使用日志可查看步骤、分页读取CAN帧，或导出ASC＋CSV＋JSON诊断ZIP。
+失败耗时显示“失败”，中断显示“中断”。旧明文库只读兼容，不改写、不自动补传。
+
+新烧录摘要按 `event_id` 幂等补传，详细轨迹按任务ID及块序号补传；加密队列位于：
 
 ```text
-%LOCALAPPDATA%\STM32CANUpgrade\cloud_sync\outbox.db
+%LOCALAPPDATA%\STM32CANUpgrade\audit_v2\cloud\<账号域摘要>\outbox.db
 ```
 
 后台线程每15秒尝试补传，不阻塞GUI和CAN线程。服务器用同一 `event_id` 幂等去重；
 因此网络中断、程序退出和重复重试不会产生两条相同记录。离线登录期间只积累本地数据，
-以后在线登录会扫描历史记录并继续补传。AES/HMAC密钥原文与固件内容不会上传。
+以后在线登录会扫描本账号新库的待同步任务并继续补传，不扫描旧共享队列。
+AES/HMAC密钥原文、账号数据密钥不会上传；CAN轨迹包含本次观察到的加密升级帧。
+服务器独立加密详细数据，网页提供受权限保护的诊断包导出；导出ZIP为明文。
+详细说明见仓库`docs/20261020_账号隔离加密审计与ASC导出.md`。
 
 ## 代码结构
 
@@ -172,13 +179,11 @@ GUI以`100 kbps`、`125 kbps`、`250 kbps`、`500 kbps`、`800 kbps`、
 
 当前 Keil 工程生成的 `CAN.hex` 已验证可转换为与 `CAN.bin` 完全相同的字节流。
 
-## 命令行
+## 启动入口限制
 
-```powershell
-py main.py flash ..\Can_App\MDK-ARM\CAN\CAN_App_B.bin --key firmware_key.hex --interface pcan --channel PCAN_USBBUS1 --bitrate 125000
-py main.py jump --interface pcan --channel PCAN_USBBUS1 --bitrate 125000
-py main.py reset --interface pcan --channel PCAN_USBBUS1 --bitrate 125000
-```
+仅支持`py main.py`或`py main.py gui`启动登录界面。
+`--local-server`、`--server-url`仍可选择GUI服务器，但不绕过登录。
+旧`flash/jump/reset/rollback`命令及CAN参数已停用；设备操作和Virtual CAN测试均在登录后的GUI中执行。
 
 ## CAN 升级协议
 
@@ -213,6 +218,15 @@ py main.py reset --interface pcan --channel PCAN_USBBUS1 --bitrate 125000
 - “不升级，运行App”会放弃非活动槽的续传记录，只跳转仍然有效的活动槽。
 # 2026-08-14 Cloud 登录界面说明
 
-Cloud 版登录窗口与冻结的 Local 版保持统一尺寸和视觉语言，但业务实现完全独立：动态背景位于 `app/gui/animated_background.py`，登录窗口位于 `app/gui/cloud_login_window.py`，认证、许可证和联网补传仍由 `app/cloud_auth/` 各模块负责。
+Cloud 登录页使用与 Local 相同的浅青蓝/淡紫动态背景，仅登录界面使用此效果，主窗口保持原样。配色和运动依据 QQ 登录录屏的纯背景区域拟合，是画面复现而非 QQ 原始代码。`app/gui/animated_background.py` 保留兼容入口，绘制组件位于 `app/gui/widgets/animated_background.py`，颜色插值位于 `app/gui/gradient_mesh.py`，打包数据为 `app/gui/assets/qq_background_mesh.json`。窗口隐藏、最小化或应用切到后台时暂停绘制，不需要浏览器、视频文件或 NumPy。
 
 登录页保留在线登录、离线登录、注册账号、忘记密码、下载许可证和导入许可证。在线登录由服务器校验账号状态；离线登录必须同时校验账号、密码、机器绑定许可证和授权截止时间。所有许可证默认保存在程序（或打包后 EXE）的同级运行目录。
+## 设备诊断（PA4改造）
+
+左侧新增设备诊断：只在App模式查询EC200U、LC76G和M95512，界面仅保留刷新全部入口。
+查询与烧录/交换/回滚互斥，不增加服务器接口，Local和Cloud使用相同诊断协议。
+Virtual CAN可测试诊断页，明确标注模拟数据，不代表真实硬件检测。
+EEPROM写验需确认，仅覆盖最后128字节；STATUS电压及门限须实测验证。
+详细接线、安全限制、分层和首次更新步骤见Can根目录的
+`docs/设备诊断与PA4改造说明.md`。
+

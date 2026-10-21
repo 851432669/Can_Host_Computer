@@ -1,0 +1,12 @@
+build/
+dist/
+tmp/
+__pycache__/
+*.pyc
+*.db
+*.db-*
+*.dpapi
+*.canlic
+*.canauth.json
+.venv*/
+.idea/

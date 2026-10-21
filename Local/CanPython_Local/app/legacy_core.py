@@ -10,7 +10,6 @@ from .firmware_tools import (
     aes128_ctr,
     firmware_trace_metadata,
     load_firmware,
-    load_firmware_key,
     load_intel_hex,
     make_secure_image,
 )
@@ -30,7 +29,6 @@ __all__ = [
     "aes128_ctr",
     "firmware_trace_metadata",
     "load_firmware",
-    "load_firmware_key",
     "load_intel_hex",
     "make_secure_image",
     "run_gui",

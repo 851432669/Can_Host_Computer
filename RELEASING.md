@@ -1,0 +1,50 @@
+# EXE 与 Git 版本管理
+
+三款桌面软件共用 `VERSION`，初版 **1.0.0**。STM32 App 固件独立管理。
+
+| 变更 | 命令参数 | 示例 |
+|---|---|---|
+| Bug 修复 | patch | 1.0.0 → 1.0.1 |
+| 新增小功能 | minor | 1.0.1 → 1.1.0 |
+| 大更新 | major | 1.1.0 → 2.0.0 |
+
+## 日常发布
+
+在仓库根目录 PowerShell 运行（也可将 python 换为安装的完整路径）：
+
+```powershell
+python Tools/ReleaseManager/cli.py prepare patch --message "修复某项问题"
+python Tools/ReleaseManager/cli.py release --message "修复某项问题"
+```
+
+一次发布只执行一次 prepare，不是每次代码保存或每次编译都增版本。
+release 会先测试，提交三款软件的白名单源码，构建并校验 EXE，最后生成 Git 附注标签。
+它不会提交已暂存的其他说明书、服务器或固件改动，不会推送远端。
+首次 1.0.0 基线直接运行 release，不运行 prepare。
+
+输出位于各项目 `dist/vX.Y.Z/`，文件名区分 Local / Cloud / 查看器。
+软件标题、`--version`、Windows 文件属性与标签 `vX.Y.Z` 一致。
+每份输出附 `release-manifest.json`（源码提交号、北京时间、大小、SHA256）。
+演示 HEX 来自 STM32 编译产物，不包含在桌面源码提交内，清单单独记录其哈希。
+第三方 Python/Qt 等依赖由当前环境提供；版本标签不是依赖的离线镜像。
+
+## 单独测试与打包
+
+```powershell
+python Tools/ReleaseManager/cli.py status
+python Tools/ReleaseManager/cli.py test
+python Tools/ReleaseManager/cli.py build local
+python Tools/ReleaseManager/cli.py build cloud
+python Tools/ReleaseManager/cli.py build viewer
+```
+
+build 仅构建，不提交或打标签，不视为正式发布；已有 EXE 禁止覆盖。
+发布若中途失败，已成功的源码提交/EXE 会保留，正式标签只在三款都验证成功后生成。
+请检查失败原因，不要随意重复发布、删除私钥或强行移动标签。
+
+## 管理员密钥与数据安全
+
+查看器发行目录的 `admin-only/audit_admin_private.dpapi` 只供原 Windows 管理员使用，
+独立于 EXE，不提交 Git；跨电脑配发应使用查看器提供的密码加密密钥备份功能。
+不要将管理员密钥配发给普通用户，也不要上传到公共代码仓库。
+客户端只内置管理员公钥；固件协议内置模块与历史本地授权逻辑保持不变。

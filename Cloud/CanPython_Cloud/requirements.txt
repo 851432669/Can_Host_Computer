@@ -1,4 +1,5 @@
 python-can>=4.3,<5
+sqlcipher3-wheels==0.5.7; sys_platform == "win32"
 PyQt6>=6.7,<7
 cryptography>=46,<47
 argon2-cffi>=25,<26

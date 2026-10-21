@@ -1,0 +1,41 @@
+"""Qt应用启动层；只为独立查看器设置样式与高清图标。"""
+from pathlib import Path
+import sys
+from PyQt6.QtGui import QIcon, QFont
+from PyQt6.QtWidgets import QApplication
+from PyQt6.QtCore import QTimer
+from .window import ViewerWindow
+from app.software_version import SOFTWARE_VERSION
+
+def icon_path():
+    """发行版内置原icons高清ICO；源码运行引用同一项目资产。"""
+    if getattr(sys, "frozen", False):
+        return Path(sys._MEIPASS) / "icons/logo_app.ico"
+    return Path(__file__).resolve().parents[3] / "Local/CanPython_Local/icons/logo_app.ico"
+
+def configure_application(app):
+    """正常启动和预览复用同一字体/样式；使用Windows中文字体而非低清位图。"""
+    app.setApplicationName("CAN加密日志查看器")
+    app.setApplicationVersion(SOFTWARE_VERSION)
+    app.setFont(QFont("Microsoft YaHei UI", 10))
+    app.setWindowIcon(QIcon(str(icon_path())))
+    app.setStyleSheet("""
+        QMainWindow, QDialog { background: #f4f7fb; }
+        QPushButton { padding: 7px 14px; min-height: 22px; border: 1px solid #d1dce9;
+                      border-radius: 6px; background: white; }
+        QPushButton:hover { background: #eaf3ff; border-color: #78a6df; }
+        QLineEdit, QComboBox { padding: 6px; min-height: 24px; }
+        QTableWidget, QPlainTextEdit { background: white; selection-background-color: #d9eaff; }
+    """)
+
+def run(check_startup=False):
+    """不初始化上位机、CAN或网络服务，用户可以在无板子/无服务器时查看日志。"""
+    app = QApplication(sys.argv)
+    configure_application(app)
+    window = ViewerWindow()
+    window.setWindowIcon(app.windowIcon())
+    window.show()
+    if check_startup:
+        # 发行包冒烟检查仅启动只读窗口后退出，不连接CAN、导出数据或修改日志。
+        QTimer.singleShot(300, app.quit)
+    return app.exec()

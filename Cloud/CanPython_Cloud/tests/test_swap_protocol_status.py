@@ -79,8 +79,8 @@ class SwapProtocolStatusTests(unittest.TestCase):
         host = CanBootHost.__new__(CanBootHost)
         modes = iter((
             "Boot 模式，正在交换",
-            "App 模式，当前运行 Primary App（新版本试运行，等待确认），版本 2.0.1",
-            "App 模式，当前运行 Primary App（正式版本（可回退）），版本 2.0.1",
+            "App 模式，当前运行 Primary App（新版本试运行，等待确认），版本 2_0_1",
+            "App 模式，当前运行 Primary App（正式版本（可回退）），版本 2_0_1",
         ))
         host.detect_current_slot = lambda timeout=0.5: next(modes)
         host._wait_app_confirmation(timeout=2.0)
@@ -96,7 +96,7 @@ class SwapProtocolStatusTests(unittest.TestCase):
     def test_confirmed_but_wrong_version_is_not_success(self) -> None:
         host = CanBootHost.__new__(CanBootHost)
         host.detect_current_slot = lambda timeout=0.5: (
-            "App 模式，当前运行 Primary App（正式版本（可回退）），版本 1.0.0"
+            "App 模式，当前运行 Primary App（正式版本（可回退）），版本 1_0_0"
         )
         host.get_device_info = lambda _mode: {"app_version_code": 1_000_000}
         with self.assertRaisesRegex(Exception, "版本与所选固件不一致"):

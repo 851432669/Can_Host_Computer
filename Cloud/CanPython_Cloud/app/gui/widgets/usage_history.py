@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable
-from PyQt6.QtCore import Qt
+from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtWidgets import (
     QHBoxLayout,
     QHeaderView,
     QLabel,
     QLineEdit,
     QPushButton,
+    QMenu,
     QTableWidget,
     QTableWidgetItem,
     QVBoxLayout,
@@ -27,6 +28,7 @@ class UsageHistoryWidget(QWidget):
     """提供时间/硬件ID搜索、每页20条分页和历史表格展示。"""
 
     PAGE_SIZE = 20
+    record_requested = pyqtSignal(str)
 
     def __init__(self, query_history: HistoryQuery) -> None:
         """初始化 UsageHistoryWidget，保存依赖并建立默认状态。"""
@@ -43,7 +45,7 @@ class UsageHistoryWidget(QWidget):
         self.date_range = DateRangeSelector()
         self.hardware_id = QLineEdit()
         self.hardware_id.setClearButtonEnabled(True)
-        self.hardware_id.setPlaceholderText("输入完整或部分STM32硬件ID")
+        self.hardware_id.setPlaceholderText("输入完整或部分设备UID")
         self.search_button = QPushButton("搜索")
         self.reset_button = QPushButton("重置")
 
@@ -53,21 +55,25 @@ class UsageHistoryWidget(QWidget):
         filters.addWidget(self.search_button)
         layout.addLayout(filters)
 
-        self.history = QTableWidget(0, 6)
+        self.history = QTableWidget(0, 7)
         self.history.setHorizontalHeaderLabels(
-            ["时间", "硬件ID", "CAN适配器", "烧录APP", "结果", "耗时(s)"]
+            ["时间", "设备名", "设备UID", "CAN适配器", "烧录APP", "结果", "耗时(s)"]
         )
         self.history.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         self.history.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
         self.history.setAlternatingRowColors(True)
+        self.history.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.history.customContextMenuRequested.connect(self._record_menu)
+        self.history.cellDoubleClicked.connect(self._open_record)
         self.history.verticalHeader().setVisible(False)
         header = self.history.horizontalHeader()
         header.setSectionResizeMode(0, QHeaderView.ResizeMode.ResizeToContents)
-        header.setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
-        header.setSectionResizeMode(2, QHeaderView.ResizeMode.ResizeToContents)
-        header.setSectionResizeMode(3, QHeaderView.ResizeMode.Stretch)
-        header.setSectionResizeMode(4, QHeaderView.ResizeMode.ResizeToContents)
+        header.setSectionResizeMode(1, QHeaderView.ResizeMode.ResizeToContents)
+        header.setSectionResizeMode(2, QHeaderView.ResizeMode.Stretch)
+        header.setSectionResizeMode(3, QHeaderView.ResizeMode.ResizeToContents)
+        header.setSectionResizeMode(4, QHeaderView.ResizeMode.Stretch)
         header.setSectionResizeMode(5, QHeaderView.ResizeMode.ResizeToContents)
+        header.setSectionResizeMode(6, QHeaderView.ResizeMode.ResizeToContents)
         layout.addWidget(self.history, 1)
 
         pager = QHBoxLayout()
@@ -124,15 +130,34 @@ class UsageHistoryWidget(QWidget):
         self.history.setRowCount(len(values))
         for row_index, row in enumerate(values):
             columns = (
-                row.get("time", ""), row.get("hardware_id", ""),
+                row.get("time", ""), row.get("device_name", ""), row.get("hardware_id", ""),
                 row.get("adapter", ""), row.get("firmware", ""),
                 row.get("result", ""), row.get("duration_seconds", ""),
             )
             for column_index, value in enumerate(columns):
                 item = QTableWidgetItem(str(value))
-                if column_index in (4, 5):
+                if column_index == 0:
+                    item.setData(Qt.ItemDataRole.UserRole, row.get("upgrade_id", ""))
+                item.setToolTip(str(value))  # 窗口较小时也能查看完整UID及固件名称。
+                if column_index in (5, 6):
                     item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
                 self.history.setItem(row_index, column_index, item)
+
+    def _open_record(self, row, _column=0):
+        """双击历史记录发出任务ID；权限和加密读取交给上层，不在控件中访问数据库。"""
+        item = self.history.item(row, 0)
+        task_id = item.data(Qt.ItemDataRole.UserRole) if item else ""
+        if task_id:
+            self.record_requested.emit(str(task_id))
+
+    def _record_menu(self, position):
+        """保留原表格布局，通过右键提供详情/导出入口。"""
+        row = self.history.rowAt(position.y())
+        if row < 0:
+            return
+        menu = QMenu(self)
+        menu.addAction("查看详情 / 导出诊断包", lambda: self._open_record(row))
+        menu.exec(self.history.viewport().mapToGlobal(position))
 
     def _previous_page(self) -> None:
         """执行previous page内部辅助逻辑。"""

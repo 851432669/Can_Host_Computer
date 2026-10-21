@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import (
     QFormLayout,
     QGridLayout,
@@ -18,8 +17,8 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
-from ...domain.protocol import DEFAULT_KEY_PATH
 from ...auth.permissions import RolePermissions
+from ..widgets.device_status_card import DeviceStatusCard
 
 
 class FlashPage(QWidget):
@@ -28,37 +27,30 @@ class FlashPage(QWidget):
     def __init__(
         self,
         choose_firmware: Callable[[], None],
-        choose_key: Callable[[], None],
         operation_requested: Callable[[str], None],
         permissions: RolePermissions,
     ) -> None:
         """初始化 FlashPage，保存依赖并建立默认状态。"""
         super().__init__()
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(22, 18, 22, 18)
+        layout.setContentsMargins(18, 18, 18, 18)
         layout.setSpacing(14)
         title = QLabel("固件烧录")
         title.setObjectName("pageTitle")
         layout.addWidget(title)
 
-        status = QGroupBox("CAN与STM32状态")
-        status_layout = QVBoxLayout(status)
-        self.connection_status = QLabel("未连接")
-        self.mode_status = QLabel("当前模式/App：未知")
-        self.auto_recovery_status = QLabel("自动恢复：--")
-        self.hardware_status = QLabel("STM32硬件信息：未知")
-        for label in (
-            self.connection_status, self.mode_status,
-            self.auto_recovery_status, self.hardware_status,
-        ):
-            label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-            status_layout.addWidget(label)
-        layout.addWidget(status)
+        # 展示同一轮询快照，不在烧录页另建连接或允许修改目标配置。
+        self.device_card = DeviceStatusCard()
+        self.connection_status = self.device_card.connection_status
+        self.mode_status = self.device_card.mode_status
+        self.auto_recovery_status = self.device_card.auto_recovery_status
+        self.hardware_status = self.device_card.hardware_status
+        layout.addWidget(self.device_card)
 
         firmware_box = QGroupBox("固件操作")
         form = QFormLayout(firmware_box)
         self.firmware = QLineEdit()
-        browse = QPushButton("选择BIN/HEX")
+        browse = QPushButton("选择HEX")
         browse.clicked.connect(choose_firmware)
         firmware_row = QWidget()
         firmware_layout = QGridLayout(firmware_row)
@@ -66,16 +58,12 @@ class FlashPage(QWidget):
         firmware_layout.addWidget(self.firmware, 0, 0)
         firmware_layout.addWidget(browse, 0, 1)
         form.addRow("固件文件", firmware_row)
+        self.compatibility_status = QLabel()
+        self.compatibility_status.setWordWrap(True)
+        self.compatibility_status.setStyleSheet("color:#68788b;")
+        form.addRow("", self.compatibility_status)
 
-        self.key = QLineEdit(str(DEFAULT_KEY_PATH))
-        key_browse = QPushButton("选择密钥")
-        key_browse.clicked.connect(choose_key)
-        key_row = QWidget()
-        key_layout = QGridLayout(key_row)
-        key_layout.setContentsMargins(0, 0, 0, 0)
-        key_layout.addWidget(self.key, 0, 0)
-        key_layout.addWidget(key_browse, 0, 1)
-        form.addRow("AES/HMAC密钥", key_row)
+        # GUI 自动使用程序内置密钥；页面不显示密钥路径，也不提供外部选择入口。
 
         actions = QWidget()
         actions_layout = QGridLayout(actions)
@@ -100,9 +88,18 @@ class FlashPage(QWidget):
         layout.addWidget(firmware_box)
 
         self.progress = QLabel("分包进度：未开始")
+        self.progress.setWordWrap(True)  # 小窗口下让校验与确认提示完整显示。
         self.progress_bar = QProgressBar()
         self.progress_bar.setRange(0, 100)
         self.progress_bar.setValue(0)
+        # 明确进度条高度及色彩，回滚的动态显示也使用同一条形区域。
+        self.progress_bar.setStyleSheet("""
+            QProgressBar {
+                border: 1px solid #dbe3ec; border-radius: 5px;
+                background: white; min-height: 18px; text-align: center;
+            }
+            QProgressBar::chunk { background: #2f80ed; border-radius: 4px; }
+        """)
         layout.addWidget(self.progress)
         layout.addWidget(self.progress_bar)
         self.log = QPlainTextEdit()

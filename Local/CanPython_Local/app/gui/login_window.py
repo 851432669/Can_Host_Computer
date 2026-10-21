@@ -2,19 +2,13 @@
 
 from __future__ import annotations
 
-import math
 from pathlib import Path
 from typing import Callable
 
-from PyQt6.QtCore import QElapsedTimer, QEvent, QPoint, QTimer, Qt
+from PyQt6.QtCore import QPoint, Qt
 from PyQt6.QtGui import (
-    QColor,
-    QGuiApplication,
     QIcon,
-    QImage,
-    QPainter,
     QPixmap,
-    QRadialGradient,
 )
 from PyQt6.QtWidgets import (
     QFileDialog,
@@ -32,196 +26,11 @@ from PyQt6.QtWidgets import (
 )
 
 from ..auth import AuthSession, LocalAuthorizationService
-
-
-def animation_timing(refresh_rate: float) -> tuple[int, int]:
-    """把屏幕刷新率转换为 60–144 FPS 范围内的定时参数。"""
-    if not math.isfinite(refresh_rate) or refresh_rate <= 0:
-        refresh_rate = 60.0
-    target_fps = min(144, max(60, round(refresh_rate)))
-    return target_fps, max(1, round(1000 / target_fps))
-
-
-def light_layer_centers(
-    width: int, height: int, elapsed_seconds: float,
-) -> tuple[tuple[float, float], ...]:
-    """计算粉色光晕/核心、淡紫和冰蓝图层的连续运动中心。"""
-    pink_center = (
-        width * (0.50 + 0.40 * math.sin(elapsed_seconds * 0.62)),
-        height * (
-            0.50 + 0.36 * math.cos(elapsed_seconds * 0.50 + 0.35)
-        ),
-    )
-    return (
-        pink_center,
-        pink_center,
-        (
-            width * (
-                0.50 + 0.45 * math.cos(elapsed_seconds * 0.48 + 1.40)
-            ),
-            height * (
-                0.50 + 0.35 * math.sin(elapsed_seconds * 0.56 + 2.00)
-            ),
-        ),
-        (
-            width * (
-                0.50 + 0.42 * math.sin(elapsed_seconds * 0.52 + 2.60)
-            ),
-            height * (
-                0.50 + 0.40 * math.cos(elapsed_seconds * 0.44 + 0.80)
-            ),
-        ),
-    )
-
-
-class AnimatedGradientWidget(QWidget):
-    """使用预渲染柔光图层绘制微粉动态背景。"""
-
-    def __init__(self) -> None:
-        super().__init__()
-        self._elapsed = QElapsedTimer()
-        self._elapsed.start()
-        self._light_layers: list[QImage] = []
-        self._layer_signature: tuple[int, int, float] | None = None
-        self._application_active = (
-            QGuiApplication.applicationState()
-            == Qt.ApplicationState.ApplicationActive
-        )
-        self._screen_signal_connected = False
-        self.timer = QTimer(self)
-        self.timer.setTimerType(Qt.TimerType.PreciseTimer)
-        self.timer.timeout.connect(self._advance)
-        application = QGuiApplication.instance()
-        if application is not None:
-            application.applicationStateChanged.connect(
-                self._on_application_state_changed
-            )
-
-    def _advance(self) -> None:
-        self.update()
-
-    @staticmethod
-    def _soft_light_image(
-        diameter: int, device_pixel_ratio: float, color: QColor,
-    ) -> QImage:
-        pixel_diameter = max(1, round(diameter * device_pixel_ratio))
-        image = QImage(
-            pixel_diameter,
-            pixel_diameter,
-            QImage.Format.Format_ARGB32_Premultiplied,
-        )
-        image.fill(Qt.GlobalColor.transparent)
-        image.setDevicePixelRatio(device_pixel_ratio)
-
-        painter = QPainter(image)
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        radius = diameter / 2.0
-        gradient = QRadialGradient(radius, radius, radius)
-        gradient.setColorAt(0.0, color)
-        middle = QColor(color)
-        middle.setAlpha(round(color.alpha() * 0.58))
-        gradient.setColorAt(0.48, middle)
-        edge = QColor(color)
-        edge.setAlpha(0)
-        gradient.setColorAt(1.0, edge)
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(gradient)
-        painter.drawEllipse(0, 0, diameter, diameter)
-        painter.end()
-        return image
-
-    def _ensure_light_layers(self) -> None:
-        if self.width() <= 0 or self.height() <= 0:
-            return
-        device_pixel_ratio = max(1.0, float(self.devicePixelRatioF()))
-        signature = (self.width(), self.height(), device_pixel_ratio)
-        if signature == self._layer_signature:
-            return
-        base_size = max(self.width(), self.height())
-        layer_specs = (
-            (1.65, QColor(255, 226, 243, 105)),
-            (0.95, QColor(255, 207, 234, 180)),
-            (1.35, QColor(235, 224, 255, 55)),
-            (1.35, QColor(195, 235, 255, 30)),
-        )
-        self._light_layers = [
-            self._soft_light_image(
-                math.ceil(base_size * diameter_ratio),
-                device_pixel_ratio,
-                color,
-            )
-            for diameter_ratio, color in layer_specs
-        ]
-        self._layer_signature = signature
-
-    def _configure_timer_for_screen(self, screen=None) -> None:
-        screen = screen or self.screen()
-        refresh_rate = screen.refreshRate() if screen is not None else 60.0
-        _, interval_ms = animation_timing(refresh_rate)
-        self.timer.setInterval(interval_ms)
-
-    def _sync_animation_state(self) -> None:
-        should_run = (
-            self.isVisible()
-            and not self.window().isMinimized()
-            and self._application_active
-        )
-        if should_run and not self.timer.isActive():
-            self.timer.start()
-        elif not should_run and self.timer.isActive():
-            self.timer.stop()
-
-    def _on_application_state_changed(self, state) -> None:
-        self._application_active = (
-            state == Qt.ApplicationState.ApplicationActive
-        )
-        self._sync_animation_state()
-
-    def _on_screen_changed(self, screen) -> None:
-        self._configure_timer_for_screen(screen)
-
-    def showEvent(self, event) -> None:
-        super().showEvent(event)
-        self._ensure_light_layers()
-        self._configure_timer_for_screen()
-        window_handle = self.window().windowHandle()
-        if window_handle is not None and not self._screen_signal_connected:
-            window_handle.screenChanged.connect(self._on_screen_changed)
-            self._screen_signal_connected = True
-        self._sync_animation_state()
-
-    def hideEvent(self, event) -> None:
-        self.timer.stop()
-        super().hideEvent(event)
-
-    def changeEvent(self, event) -> None:
-        super().changeEvent(event)
-        if event.type() == QEvent.Type.WindowStateChange:
-            self._sync_animation_state()
-
-    def resizeEvent(self, event) -> None:
-        self._ensure_light_layers()
-        super().resizeEvent(event)
-
-    def paintEvent(self, event) -> None:
-        del event
-        self._ensure_light_layers()
-        painter = QPainter(self)
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        painter.fillRect(self.rect(), QColor(218, 241, 255))
-
-        elapsed_seconds = self._elapsed.elapsed() / 1000.0
-        centers = light_layer_centers(
-            self.width(), self.height(), elapsed_seconds,
-        )
-        for layer, (center_x, center_y) in zip(self._light_layers, centers):
-            logical_width = layer.width() / layer.devicePixelRatio()
-            logical_height = layer.height() / layer.devicePixelRatio()
-            painter.drawImage(
-                round(center_x - logical_width / 2.0),
-                round(center_y - logical_height / 2.0),
-                layer,
-            )
+from .resources import icon_path as resource_icon_path
+from .gradient_mesh import animation_timing  # 兼容原有动画参数导入入口。
+from .widgets.animated_background import AnimatedGradientWidget
+from .login_memory import LoginMemory
+from ..preferences.paths import login_preferences
 
 
 class LoginWindow(QMainWindow):
@@ -250,7 +59,7 @@ class LoginWindow(QMainWindow):
         self._build_ui()
 
     def _build_ui(self) -> None:
-        background = AnimatedGradientWidget()
+        background = AnimatedGradientWidget(corner_radius=12.0)
         background.setObjectName("background")
         self.setCentralWidget(background)
         root = QVBoxLayout(background)
@@ -276,12 +85,18 @@ class LoginWindow(QMainWindow):
 
         logo = QLabel()
         logo.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        pixmap = QPixmap(str(self.icon_path))
+        # 页面使用高清 PNG，窗口仍使用 ICO，避免放大 ICO 默认的小尺寸帧。
+        pixmap = QPixmap(str(resource_icon_path("logo_420x420.png")))
         if not pixmap.isNull():
-            logo.setPixmap(
-                pixmap.scaled(74, 74, Qt.AspectRatioMode.KeepAspectRatio,
-                              Qt.TransformationMode.SmoothTransformation)
+            # 由登录页调用资源层，按屏幕像素比缩放，保持高 DPI 下的清晰度。
+            ratio = self.devicePixelRatioF()
+            scaled_logo = pixmap.scaled(
+                round(74 * ratio), round(74 * ratio),
+                Qt.AspectRatioMode.KeepAspectRatio,
+                Qt.TransformationMode.SmoothTransformation,
             )
+            scaled_logo.setDevicePixelRatio(ratio)
+            logo.setPixmap(scaled_logo)
         logo.setFixedHeight(92)
         root.addWidget(logo)
 
@@ -357,6 +172,16 @@ class LoginWindow(QMainWindow):
         self.login_password.returnPressed.connect(self.login)
         layout.addWidget(self.login_username)
         layout.addWidget(self.login_password)
+        # 登录窗口只负责回填；授权服务仍按原流程验证密码及授权期限。
+        store_path = getattr(getattr(self.service, "store", None), "path", None)
+        data_dir = Path(store_path).parent if store_path is not None else None
+        self._login_memory = LoginMemory(
+            self.login_username, self.login_password, login_preferences("local", data_dir))
+        self.remember_password = self._login_memory.checkbox
+        options = QHBoxLayout()
+        options.addStretch(1)
+        options.addWidget(self.remember_password)
+        layout.addLayout(options)
         layout.addSpacing(8)
         login_button = QPushButton("登录")
         login_button.setObjectName("primary")
@@ -564,6 +389,7 @@ class LoginWindow(QMainWindow):
         try:
             action, session = self.service.import_authorization(path)
             if action == "RESET_PASSWORD":
+                self._login_memory.forget_password()
                 QMessageBox.information(self, "修改成功", "密码已经修改，请使用新密码登录。")
                 self.pages.setCurrentIndex(0)
                 return
@@ -577,6 +403,8 @@ class LoginWindow(QMainWindow):
                 self, "授权成功",
                 "注册并登录成功。" if action == "REGISTER" else "授权登录成功。",
             )
+            # 授权文件登录不等于输入密码已验证，只记账号，不保存输入框中的其他密码。
+            self._login_memory.authenticated(session.username)
             self.authenticated(session)
         except Exception as exc:
             QMessageBox.critical(self, "授权失败", str(exc))
@@ -586,6 +414,7 @@ class LoginWindow(QMainWindow):
             session = self.service.login(
                 self.login_username.text(), self.login_password.text()
             )
+            self._login_memory.authenticated(session.username, self.login_password.text())
             self.authenticated(session)
         except Exception as exc:
             QMessageBox.warning(self, "登录失败", str(exc))

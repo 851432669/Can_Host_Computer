@@ -17,23 +17,6 @@ from ..domain.protocol import (
     BootloaderError,
 )
 
-def load_firmware_key(path_value: str | Path) -> tuple[bytes, bytes]:
-    """读取48字节密钥：前16字节AES，后32字节HMAC。"""
-    path = Path(path_value)
-    try:
-        raw = path.read_bytes()
-    except OSError as exc:
-        raise BootloaderError(f"无法读取密钥文件：{exc}") from exc
-    if len(raw) != 48:
-        try:
-            raw = bytes.fromhex(raw.decode("ascii"))
-        except (UnicodeError, ValueError) as exc:
-            raise BootloaderError("密钥必须是48字节二进制或96位十六进制") from exc
-    if len(raw) != 48:
-        raise BootloaderError(f"密钥必须为48字节，当前为{len(raw)}字节")
-    return raw[:16], raw[16:]
-
-
 def _gf_mul(a: int, b: int) -> int:
     """在 AES 使用的 GF(2^8) 有限域中完成两个字节的乘法。"""
     result = 0
@@ -226,22 +209,17 @@ def load_intel_hex(path: Path, target_address: int | None = None) -> bytes:
 
 
 def load_firmware(path_value: str | Path, target_address: int | None = None) -> bytes:
-    """读取BIN/HEX并确认镜像固定链接到Primary。
+    """只读取 HEX 并确认镜像固定链接到 Primary，供 GUI 和命令行共同调用。
 
     ``target_address``仅为兼容旧调用保留；Swap模式的实际下载地址可能是
     Secondary，但固件复位入口始终必须属于Primary。
     """
     path = Path(path_value)
     suffix = path.suffix.lower()
-    if suffix == ".bin":
-        try:
-            firmware = path.read_bytes()
-        except OSError as exc:
-            raise BootloaderError(f"无法读取 BIN 文件：{exc}") from exc
-    elif suffix in (".hex", ".ihx"):
-        firmware = load_intel_hex(path, APP_PRIMARY_ADDRESS)
-    else:
-        raise BootloaderError("固件格式必须是 .bin、.hex 或 .ihx")
+    # 在底层统一限制格式，避免手动路径、旧记忆路径或命令行绕过界面限制。
+    if suffix != ".hex":
+        raise BootloaderError("仅支持 HEX 固件文件（.hex），请选择重新编译生成的 HEX 文件")
+    firmware = load_intel_hex(path, APP_PRIMARY_ADDRESS)
     if not 8 <= len(firmware) <= APP_MAX_SIZE:
         raise BootloaderError(f"固件大小必须为 8..45056 字节，当前为 {len(firmware)}")
     reset_handler = struct.unpack_from("<I", firmware, 4)[0] & ~1

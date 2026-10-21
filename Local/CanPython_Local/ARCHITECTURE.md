@@ -11,7 +11,7 @@ app/
   canbus/zlg_zcan.py            ZLG 64位ZCAN SDK适配器
   canbus/transport.py           CAN帧收发、队列、超时、重试和请求应答
   firmware_tools/codec.py       BIN/HEX、AES-CTR、HMAC、CRC和固件元数据
-  services/bootloader.py        Boot/App状态、A/B切换、断点续传和烧写流程
+  services/bootloader.py        Boot/App状态、主次分区交换、确认、回滚和断点续传
   network/upgrade_server.py     登录、注册、目录和烧录记录HTTP接口
   auth/permissions.py           普通用户/管理员的功能权限策略
   auth/service.py               离线账号、申请文件和授权业务
@@ -19,9 +19,17 @@ app/
   storage/audit.py              CAN会话、烧录耗时和历史审计SQLite存储
   gui/config.py                 GUI的硬件、通道、波特率配置
   gui/workers.py                Qt后台CAN任务
-  gui/main_window.py            三页外壳与CAN操作调度
+  gui/main_window.py            四页外壳与CAN操作调度
+  gui/diagnostics_controller.py 诊断页与原CAN任务队列衔接
+  gui/pages/diagnostics_page.py 模块诊断独立页面
+  services/diagnostics.py       App模式校验、快照查询、显式EEPROM测试
+  domain/diagnostics.py         协议字段和中文数据显示
+  simulation/diagnostics.py     明确标注的Virtual CAN模块模型
   gui/pages/                    连接、固件烧录和用户中心页面
   gui/widgets/                  日期弹层、历史筛选和20条分页等复用控件
+  gui/widgets/animated_background.py  登录页的动态背景绘制和生命周期
+  gui/gradient_mesh.py           纯背景颜色采样的时间插值，不依赖CAN业务
+  gui/assets/qq_background_mesh.json  背景颜色网格，源码及EXE统一打包
 ```
 
 根目录下的 `app/can_host.py`、`app/firmware.py`、`app/protocol.py`、
@@ -29,6 +37,18 @@ app/
 使用原导入路径；新功能应直接放到对应分层目录。
 
 `app/legacy_core.py` 只保留旧版名称的转发，禁止在其中继续增加实现代码。
+
+## 与 Cloud 版的非服务器功能对齐
+
+Local 和 Cloud 共用相同的协议、安全固件封装、CAN 厂商适配、升级服务及后台
+任务逻辑。主窗口只同步 CAN 操作调度、状态轮询、分包进度、回滚权限和自动断开
+后退出的行为；Local 继续使用本地签发授权和 SQLite，不导入 Cloud 的登录、
+许可证、在线心跳、消息工单或记录补传模块。
+
+`tests/test_nonserver_alignment.py` 直接解析两版源码并对比执行逻辑，不导入
+Cloud 程序，也不访问服务器。`test_flash_workflow.py` 用模拟 CAN 应答检查
+断点、认证失败和最终确认顺序。真实掉电时的 Flash 交换仍由 Bootloader 负责，
+软件测试不等同于 STM32 真机断电验证。
 
 管理员工具的GUI位于`../LocalAuthAdmin/main.py`，签发历史、旧数据迁移和账号唯一性
 约束独立位于`../LocalAuthAdmin/issuance_store.py`，避免SQLite规则堆入窗口代码。

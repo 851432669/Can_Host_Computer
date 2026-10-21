@@ -66,6 +66,7 @@ class AuthSession:
     machine_id: str
     role: str
     authorization_end_utc: str
+    account_id: str = ""
 
 
 class LocalAuthorizationService:
@@ -170,6 +171,7 @@ class LocalAuthorizationService:
         return AuthSession(
             row["username"], row["display_name"] or "", self.machine_id,
             row["role"] or "USER", end_text,
+            str(uuid.uuid5(uuid.NAMESPACE_URL, row["username"].casefold() + ":" + row["created_at_utc"])),
         )
 
     def authorization_summary(self, username: str) -> dict[str, str]:
@@ -241,6 +243,7 @@ class LocalAuthorizationService:
             return action, AuthSession(
                 row["username"], row["display_name"] or "", self.machine_id,
                 row["role"] or "USER", row["authorization_end_utc"] or "",
+                str(uuid.uuid5(uuid.NAMESPACE_URL, row["username"].casefold() + ":" + row["created_at_utc"])),
             )
         return action, None
 

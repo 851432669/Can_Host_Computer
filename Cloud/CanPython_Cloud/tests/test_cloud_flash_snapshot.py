@@ -41,12 +41,20 @@ class CloudFlashSnapshotTests(unittest.TestCase):
                 payload["hardware_info"]["upgrade_strategy"],
                 "PRIMARY_SECONDARY_SWAP",
             )
-            self.assertEqual(payload["app_version_before"], "1.2.3")
-            self.assertEqual(payload["app_version_after"], "1.3.0")
+            self.assertEqual(payload["app_version_before"], "1_2_3")
+            self.assertEqual(payload["app_version_after"], "1_3_0")
+            self.assertNotIn("boot_version", payload["hardware_info"])
             self.assertEqual(payload["status"], "SUCCEEDED")
             self.assertEqual(payload["duration_seconds"], 2.5)
             self.assertTrue(payload["started_at"].endswith("Z"))
             self.assertTrue(payload["completed_at"].endswith("Z"))
+            # 即使虚拟设备字段齐全，直接上传与重启补传也必须排除其记录。
+            store.connection.execute(
+                "UPDATE connection_sessions SET interface_name='Virtual CAN', backend='virtual'"
+            )
+            store.connection.commit()
+            self.assertIsNone(store.cloud_flash_snapshot(upgrade_id, "PC-001"))
+            self.assertEqual(store.cloud_flash_snapshots("PC-001"), [])
             store.close()
 
 

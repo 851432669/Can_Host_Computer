@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import (
     QComboBox,
     QGridLayout,
@@ -15,8 +14,10 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
-from ..config import BITRATE_OPTIONS_KBPS, INTERFACES, bitrate_label
+from ..config import BITRATE_OPTIONS_KBPS, bitrate_label, gui_interface_names
 from ..widgets import UsageHistoryWidget
+from ..widgets.device_status_card import DeviceStatusCard
+from ...devices.targets import TARGET_OPTIONS
 
 
 class ConnectionPage(QWidget):
@@ -27,9 +28,10 @@ class ConnectionPage(QWidget):
         connect_requested: Callable[[], None],
         query_history: Callable[[int | None, int | None, str, int, int], dict[str, object]],
     ) -> None:
+        """初始化 ConnectionPage，保存依赖并建立默认状态。"""
         super().__init__()
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(22, 18, 22, 18)
+        layout.setContentsMargins(18, 18, 18, 18)
         layout.setSpacing(14)
 
         title = QLabel("CAN硬件连接")
@@ -39,38 +41,44 @@ class ConnectionPage(QWidget):
         connection = QGroupBox("连接参数")
         grid = QGridLayout(connection)
         self.interface = QComboBox()
-        self.interface.addItems(INTERFACES.keys())
+        self.interface.addItems(gui_interface_names())
         self.channel = QComboBox()
         self.channel.setEditable(False)
         self.bitrate = QComboBox()
         self.bitrate.addItems([bitrate_label(value) for value in BITRATE_OPTIONS_KBPS])
         self.bitrate.setCurrentText("125 kbps")
-        self.connect_button = QPushButton("连接并读取状态")
+        # 目标配置由设备目录提供；未完成Boot/App适配的型号仅展示，不允许选择。
+        self.target_device = QComboBox()
+        for option in TARGET_OPTIONS:
+            self.target_device.addItem(option.label, option.key)
+            self.target_device.model().item(self.target_device.count() - 1).setEnabled(option.supported)
+        self.target_device.setToolTip("自动读取设备信息；手动选择不能代替实际型号校验")
+        self.connect_button = QPushButton("连接并识别")
+        self.connect_button.setObjectName("primaryButton")
+        self.connect_button.setMinimumWidth(130)
+        # 局部样式避免外层通用按钮30px规则压缩跨两行的连接入口。
+        self.connect_button.setStyleSheet("min-height:72px;")
         self.connect_button.clicked.connect(connect_requested)
-        grid.addWidget(QLabel("硬件"), 0, 0)
+        grid.addWidget(QLabel("CAN适配器"), 0, 0)
         grid.addWidget(self.interface, 0, 1)
         grid.addWidget(QLabel("通道"), 0, 2)
         grid.addWidget(self.channel, 0, 3)
-        grid.addWidget(QLabel("波特率"), 1, 0)
-        grid.addWidget(self.bitrate, 1, 1)
-        grid.addWidget(self.connect_button, 1, 2, 1, 2)
+        grid.addWidget(QLabel("目标设备"), 1, 0)
+        grid.addWidget(self.target_device, 1, 1)
+        grid.addWidget(QLabel("波特率"), 1, 2)
+        grid.addWidget(self.bitrate, 1, 3)
+        grid.addWidget(self.connect_button, 0, 4, 2, 1)
         grid.setColumnStretch(1, 1)
         grid.setColumnStretch(3, 1)
         layout.addWidget(connection)
 
-        status = QGroupBox("当前状态")
-        status_layout = QVBoxLayout(status)
-        self.connection_status = QLabel("未连接")
-        self.mode_status = QLabel("当前模式/App：未知")
-        self.auto_recovery_status = QLabel("自动恢复：--")
-        self.hardware_status = QLabel("STM32硬件信息：未知")
-        for label in (
-            self.connection_status, self.mode_status,
-            self.auto_recovery_status, self.hardware_status,
-        ):
-            label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-            status_layout.addWidget(label)
-        layout.addWidget(status)
+        # 两个页面共享卡片实现；稳定属性名仍供既有轮询控制器及测试调用。
+        self.device_card = DeviceStatusCard()
+        self.connection_status = self.device_card.connection_status
+        self.mode_status = self.device_card.mode_status
+        self.auto_recovery_status = self.device_card.auto_recovery_status
+        self.hardware_status = self.device_card.hardware_status
+        layout.addWidget(self.device_card)
 
         history_box = QGroupBox("使用日志")
         history_layout = QVBoxLayout(history_box)
