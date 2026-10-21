@@ -54,7 +54,8 @@ class ConnectionPage(QWidget):
             self.target_device.model().item(self.target_device.count() - 1).setEnabled(option.supported)
         self.target_device.setToolTip("自动读取设备信息；手动选择不能代替实际型号校验")
         self.connect_button = QPushButton("连接并识别")
-        self.connect_button.setObjectName("primaryButton")
+        # 专用样式由 theme 管理，只恢复设备连接按钮亮蓝色，不影响日期确认等按钮。
+        self.connect_button.setObjectName("connectDeviceButton")
         self.connect_button.setMinimumWidth(130)
         # 局部样式避免外层通用按钮30px规则压缩跨两行的连接入口。
         self.connect_button.setStyleSheet("min-height:72px;")

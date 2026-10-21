@@ -81,3 +81,9 @@ Cloud 程序，也不访问服务器。`test_flash_workflow.py` 用模拟 CAN �
 - `gui/widgets/remember_password_checkbox.py` 只绘制圆形勾选框，原 `LoginMemory` 仍负责加密记忆和清除密码。
 - `gui/widgets/login_window_button.py` 绘制清晰的窗口按钮；两版继续使用原登录、注册、找回密码和许可证服务。
 
+## 登录到工作台的显示交接
+
+- `gui/native_window_style.py` 监听自然创建的原生窗口句柄；主题初始化不强制建窗，仅在首次显示期间关闭 Windows 过渡动画，首帧后恢复。
+- `gui/window_transition.py` 由 `run_gui` 的认证成功回调调用；完成样式与布局后显示主窗口，首帧绘制返回事件循环后再关闭并释放登录窗口。
+- 两个模块不接触认证、密码、CAN、数据库或云端心跳；提前关闭主窗口时取消交接并保留登录页。对应测试为 `tests/test_window_transition.py`。
+

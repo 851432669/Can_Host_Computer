@@ -45,6 +45,7 @@ from .device_controller import DeviceController
 from .flash_audit_controller import FlashAuditController
 from .window_shell import WindowShell
 from .theme import WORKSPACE_STYLE, style_native_title_bar
+from .window_transition import show_ready_window
 
 
 def application_icon_path() -> Path:
@@ -895,10 +896,14 @@ def run_gui(server_url: str | None = None, *, local_test: bool = False) -> int:
         presence.start(session)
         window = MainWindow(session, logout, auth_service)
         windows["main"] = window
-        window.show()
-        login = windows.pop("login", None)
-        if login is not None:
-            login.close()
+        login = windows.get("login")
+
+        def release_login() -> None:
+            """主窗口首帧完成后释放原登录页，不能误删之后创建的新登录窗口。"""
+            if windows.get("login") is login:
+                windows.pop("login", None)
+
+        show_ready_window(window, login, release_login)
 
     def update_online_session(session: CloudAuthSession) -> None:
         """更新update online session相关数据或处理结果。"""

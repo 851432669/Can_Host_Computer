@@ -1,6 +1,5 @@
 """主窗口浅色主题；窗口、导航、顶栏衔接，业务状态和危险操作保留独立色彩。"""
-import sys
-from PyQt6.QtWidgets import QApplication
+from .native_window_style import NativeWindowStyle
 
 WORKSPACE_STYLE = """
 QMainWindow, QWidget#windowShell { background: #f5f5f6; }
@@ -57,6 +56,12 @@ QPushButton#primaryButton {
     background: #41658a; color: white; border: none; border-radius: 7px; padding: 0 18px;
 }
 QPushButton#primaryButton:hover { background: #365779; }
+QPushButton#connectDeviceButton {
+    background: #2f80ed; color: white; border: none; border-radius: 7px; padding: 0 18px;
+}
+QPushButton#connectDeviceButton:hover { background: #2672d8; }
+QPushButton#connectDeviceButton:pressed { background: #2064bf; }
+QPushButton#connectDeviceButton:disabled { background: #cfdef2; color: #7a8ca4; }
 QPushButton#dateRangeButton { text-align: left; color: #586b80; }
 QFrame#dateRangePopup { background: white; border: 1px solid #d9dfe6; border-radius: 8px; }
 QPushButton#dangerButton { color: #ac4f53; background: #fff5f5; border: 1px solid #efcecf; }
@@ -77,19 +82,6 @@ QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }
 
 
 def style_native_title_bar(window) -> None:
-    """主窗口样式层调用：仅为自身 Windows 原生标题栏着色，保留拖动/缩放/系统按钮。"""
-    app = QApplication.instance()
-    if sys.platform != "win32" or app is None or app.platformName() != "windows":
-        return
-    try:
-        import ctypes
-        from ctypes import wintypes
-        api = ctypes.WinDLL("dwmapi").DwmSetWindowAttribute
-        api.argtypes = [wintypes.HWND, wintypes.DWORD, ctypes.c_void_p, wintypes.DWORD]
-        api.restype = ctypes.c_long
-        # COLORREF 为 0x00BBGGRR；不支持这些属性的旧系统会自行保留默认外观。
-        for attribute, color in ((35, 0x00F6F5F5), (36, 0x003C3127)):
-            value = ctypes.c_uint(color)
-            api(int(window.winId()), attribute, ctypes.byref(value), ctypes.sizeof(value))
-    except (AttributeError, OSError):
-        pass
+    """组装主窗口时注册外观监听；不再通过 winId 提前创建原生窗口。"""
+    if not hasattr(window, "_native_window_style"):
+        window._native_window_style = NativeWindowStyle(window)

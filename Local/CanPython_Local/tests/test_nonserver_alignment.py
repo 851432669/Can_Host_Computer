@@ -77,6 +77,7 @@ class NonserverAlignmentTests(unittest.TestCase):
             "app/gui/login_layout.py", "app/gui/login_style.py", "app/gui/widgets/login_logo.py",
             "app/gui/widgets/remember_password_checkbox.py",
             "app/gui/widgets/login_window_button.py",
+            "app/gui/native_window_style.py", "app/gui/window_transition.py",
         ):
             with self.subTest(module=relative):
                 self.assertEqual(ast.dump(_tree(LOCAL_ROOT / relative)),

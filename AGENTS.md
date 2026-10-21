@@ -3,6 +3,7 @@
 - Local、Cloud 上位机、CanAuditViewer 统一使用根目录 VERSION 的软件版本。
 - 修复问题：patch；小功能：minor 并清零 patch；大更新：major 并清零 minor/patch。
 - STM32 App 固件版本独立，不跟随桌面软件版本变更。
+- 每次版本更新前，先向用户展示“版本动态/更新日志”草稿，供用户手动修改；用户确认最终内容后，才可执行 prepare 写入 CHANGELOG 及后续发布操作。未经确认，不自行定稿或发布。
 - 发布前通过 Tools/ReleaseManager/cli.py prepare 升级版本并记录 CHANGELOG。
 - 经用户授权发布后，运行 release 完成回归、白名单源码提交、构建、校验及 vX.Y.Z 附注标签。
 - 仅在用户明确要求时推送远端；默认本地发布不自动推送。不覆盖已有版本或标签；不提交私钥、用户数据、EXE、构建缓存。
