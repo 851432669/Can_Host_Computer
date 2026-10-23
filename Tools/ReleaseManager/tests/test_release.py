@@ -122,8 +122,9 @@ class ReleaseTests(unittest.TestCase):
             archive = SimpleNamespace(toc={name: None}, extract=extract)
             with patch("pefile.PE", return_value=pe), patch(
                     "PyInstaller.archive.readers.CArchiveReader", return_value=archive), patch.object(
-                    builder, "commit_id", return_value="abc"):
-                builder.verify_exe(Path("test.exe"), version)
+                    builder, "commit_id", return_value="abc"), patch.object(
+                    builder, "verify_native_archive"):
+                builder.verify_exe(Path(f"CAN升级上位机_Local_v{version}.exe"), version)
 
     def test_manifest_beijing_without_tzdata(self):
         """没有第三方时区库也能生成北京时间及 EXE 校验清单。"""

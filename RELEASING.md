@@ -59,3 +59,31 @@ build 仅构建，不提交或打标签，不视为正式发布；已有 EXE 禁
 注意：旧仓库历史中已跟踪过 LocalAuthAdmin / CloudAuthAdmin 的签发私钥。
 本次白名单保护后续提交，不会自动删除旧历史中的文件。当前仓库不要公开或推送到公共远端。
 历史清理与签发密钥轮换需要单独规划，不要直接删除正在使用的私钥。
+
+## 原生试点及离线完整性校验（待发布）
+
+本阶段说明及边界见 `Tools/ReleaseManager/SECURITY_PHASE1.md`。
+在仓库根目录安装固定版本的隔离工具链，不修改全局 Python：
+
+```powershell
+python -m pip install --target build/native-toolchain-stable -r Tools/ReleaseManager/native-requirements.txt
+python Tools/ReleaseManager/cli.py native local
+python Tools/ReleaseManager/cli.py native cloud
+python Tools/ReleaseManager/cli.py test-native local
+python Tools/ReleaseManager/cli.py test-native cloud
+```
+
+源码回归不代替原生回归。后续 build/release 会编译敏感模块，并在原生全量回归通过后打包。
+缺少工具链或模块校验失败则停止，不回退 Python；普通用户使用 EXE 不需要安装这些工具。
+`--check-security-components` 仅检查客户端发行包，不登录、不连接服务器、不打开 CAN。
+
+对已有清单作只读校验：
+
+```powershell
+python Tools/ReleaseManager/cli.py verify --manifest build/release-manifest_v1.1.3.json --hash-only
+```
+
+哈希模式需要先信任清单来源，不证明发布者身份。
+管理员日后配发独立发布密钥后，可使用 `sign-manifest --manifest <清单> --private-key <密码加密私钥>`，
+并使用 `verify --manifest <清单> --public-key <可信公钥> --signature <签名文件>` 离线验签。
+密码交互输入，不写在命令参数中；本阶段没有生成生产发布密钥，也不复用普通账号授权密钥。

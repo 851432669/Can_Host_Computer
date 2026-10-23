@@ -11,6 +11,9 @@ from datetime import datetime
 from .config import ROOT, PROJECTS, BEIJING, RELEASE_AUTHOR, available_executable
 from .versioning import assert_consistent
 from .git_release import commit_id
+from .integrity import file_hash
+from .native_build import compile_product
+from .native_archive import verify_native_archive
 
 
 def build_product(product):
@@ -20,7 +23,14 @@ def build_product(product):
     project = ROOT / directory
     exe = available_executable(project, name, version)
     output = exe.parent
+    native_manifest = compile_product(product)
     env = os.environ.copy()
+    if native_manifest:
+        env["CAN_NATIVE_MANIFEST"] = str(native_manifest)
+        test_environment = dict(env, QT_QPA_PLATFORM="offscreen")
+        # 原生加载成功不等于行为一致；同一套全量回归通过后才允许打入发行 EXE。
+        subprocess.run([sys.executable, "-m", "Tools.ReleaseManager.native_test", product],
+                       cwd=ROOT, env=test_environment, check=True)
     # 先解析 Git 绝对路径，再隔离 PATH；spec 读取提交号时仍能找到 Git。
     git_executable = shutil.which("git")
     if not git_executable:
@@ -73,6 +83,9 @@ def verify_exe(path, version):
     forbidden = ("private.dpapi", ".db", ".canlic", ".canauth.json")
     if any(name.lower().endswith(forbidden) for name in archive.toc):
         raise ValueError("EXE 内含不应分发的密钥或用户数据")
+    product = next(key for key, (_, name, _) in PROJECTS.items()
+                   if Path(path).name == f"{name}_v{version}.exe")
+    verify_native_archive(archive, product)
 
 
 def write_manifest(executables, version, sha, tagged):
@@ -86,7 +99,7 @@ def write_manifest(executables, version, sha, tagged):
         "build_dependencies": {name: importlib.metadata.version(name) for name in
             ("pyinstaller", "PyQt6", "cryptography", "python-can", "sqlcipher3-wheels")},
         "files": [{"path": p.relative_to(ROOT).as_posix(), "size": p.stat().st_size,
-                   "sha256": hashlib.sha256(p.read_bytes()).hexdigest()}
+                   "sha256": file_hash(p)}
                   for p in executables],
     }
     # Virtual CAN 的演示 HEX 来自外部固件构建，单独记录来源哈希。

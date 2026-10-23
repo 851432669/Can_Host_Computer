@@ -5,6 +5,8 @@ sys.path.insert(0, str(Path(SPECPATH).resolve().parents[1]))
 from Tools.ReleaseManager.build_metadata import spec_metadata
 release_name, release_resource = spec_metadata('cloud', SPECPATH)
 from build_support import prune_windows_platform_dlls
+import os
+from Tools.ReleaseManager.native_packaging import seal_analysis
 
 datas = [
     (str(Path(SPECPATH).resolve().parents[1] / 'CHANGELOG.md'), 'release'),
@@ -46,6 +48,7 @@ a = Analysis(
     optimize=0,
 )
 a.binaries = prune_windows_platform_dlls(a.binaries)
+seal_analysis(a, 'cloud', os.environ.get('CAN_NATIVE_MANIFEST'))
 pyz = PYZ(a.pure)
 
 exe = EXE(

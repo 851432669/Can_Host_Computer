@@ -1,0 +1,2 @@
+nuitka==4.3.1
+ziglang==0.15.2; sys_platform == "win32"

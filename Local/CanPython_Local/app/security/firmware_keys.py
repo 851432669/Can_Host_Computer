@@ -4,6 +4,8 @@
 此模块只管理固件 AES/HMAC 密钥，与账号许可证及服务器签名密钥无关。
 代码内置用于消除文件依赖，并不提供抗逆向提取保证；禁止将原文写入日志或数据库。
 """
+from __future__ import annotations
+
 import hashlib
 
 

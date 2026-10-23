@@ -57,9 +57,22 @@ def main():
     prep.add_argument("--message", required=True)
     build = sub.add_parser("build")
     build.add_argument("product", choices=tuple(PROJECTS))
+    native = sub.add_parser("native", help="只编译原生模块试点，不发布 EXE 或变更版本")
+    native.add_argument("product", choices=("local", "cloud"))
+    native_test = sub.add_parser("test-native", help="独立进程加载原生模块运行客户端全量回归")
+    native_test.add_argument("product", choices=("local", "cloud"))
     release = sub.add_parser("release")
     release.add_argument("--message", required=True)
     sub.add_parser("test")
+    verify = sub.add_parser("verify", help="只读验证发行文件，签名模式不依赖网络")
+    verify.add_argument("--manifest", required=True)
+    trust = verify.add_mutually_exclusive_group(required=True)
+    trust.add_argument("--hash-only", action="store_true", help="只检查可信清单哈希，不证明发布者身份")
+    trust.add_argument("--public-key", help="管理员可信配发的独立发布公钥")
+    verify.add_argument("--signature")
+    sign = sub.add_parser("sign-manifest", help="管理员用独立密码保护私钥签署发布清单")
+    sign.add_argument("--manifest", required=True)
+    sign.add_argument("--private-key", required=True)
     args = parser.parse_args()
     if args.action == "status":
         print(f"统一桌面软件版本：{assert_consistent()}；标签 v{current_version()}")
@@ -69,6 +82,23 @@ def main():
         test_all()
     elif args.action == "build":
         print(build_product(args.product))
+    elif args.action == "native":
+        from .native_build import compile_product
+        print(compile_product(args.product))
+    elif args.action == "test-native":
+        subprocess.run([sys.executable, "-m", "Tools.ReleaseManager.native_test", args.product],
+                       cwd=ROOT, check=True)
+    elif args.action == "verify":
+        from .integrity import verify_manifest
+        if args.hash_only and args.signature:
+            parser.error("仅哈希模式不能指定签名")
+        print(json.dumps(verify_manifest(args.manifest, signature=args.signature,
+                                        public_key=args.public_key), ensure_ascii=False, indent=2))
+    elif args.action == "sign-manifest":
+        from getpass import getpass
+        from .manifest_signature import sign_manifest
+        password = getpass("独立发布私钥密码（不保存）：").encode("utf-8")
+        print(sign_manifest(args.manifest, args.private_key, password=password))
     else:
         version = assert_consistent()
         ensure_new_tag(version)

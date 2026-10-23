@@ -54,6 +54,7 @@ class OutputLayoutTests(unittest.TestCase):
                     builder, "PROJECTS", {"local": ("client", "Local", "test.spec")}), \
                     patch.object(builder, "assert_consistent", return_value="1.2.3"), \
                     patch.object(builder.shutil, "which", return_value="git"), \
+                    patch.object(builder, "compile_product", return_value=None), \
                     patch.object(builder.subprocess, "run", side_effect=build) as run, \
                     patch.object(builder, "verify_exe") as verify:
                 self.assertEqual(builder.build_product("local"), executable)

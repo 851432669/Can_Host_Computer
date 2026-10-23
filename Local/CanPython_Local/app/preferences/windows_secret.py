@@ -1,4 +1,4 @@
-"""Windows DPAPI封装；仅供登录偏好层保存密码，不参与账号或许可证校验。"""
+"""用户级 DPAPI 封装；偏好、审计和机器密钥用独立 entropy 隔离，不代替签名校验。"""
 import ctypes
 import os
 from ctypes import wintypes
@@ -46,7 +46,7 @@ def _transform(value: bytes, entropy: bytes, encrypt: bool) -> bytes:
 
 
 def protect(value: bytes, entropy: bytes) -> bytes:
-    """偏好存储层调用；用当前Windows用户凭据加密，不保存应用自制解密密钥。"""
+    """各存储层调用；用当前 Windows 用户凭据加密，不保存应用自制解密密钥。"""
     return _transform(value, entropy, True)
 
 

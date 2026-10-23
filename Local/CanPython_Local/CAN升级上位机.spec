@@ -6,6 +6,8 @@ from Tools.ReleaseManager.build_metadata import spec_metadata
 release_name, release_resource = spec_metadata('local', SPECPATH)
 
 from build_support import prune_pyinstaller_entries
+import os
+from Tools.ReleaseManager.native_packaging import seal_analysis
 
 datas = [
     (str(Path(SPECPATH).resolve().parents[1] / 'CHANGELOG.md'), 'release'),
@@ -54,6 +56,7 @@ a = Analysis(
 )
 a.binaries = prune_pyinstaller_entries(a.binaries)
 a.datas = prune_pyinstaller_entries(a.datas)
+seal_analysis(a, 'local', os.environ.get('CAN_NATIVE_MANIFEST'))
 pyz = PYZ(a.pure)
 
 exe = EXE(

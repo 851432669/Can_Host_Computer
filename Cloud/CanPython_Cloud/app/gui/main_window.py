@@ -879,9 +879,12 @@ def run_gui(server_url: str | None = None, *, local_test: bool = False) -> int:
     from ..cloud_auth.service import CloudAuthenticationService
     from ..cloud_auth.presence import CloudPresenceMonitor
 
-    auth_service = CloudAuthenticationService(
-        server_url=server_url, data_dir=auth_data_dir,
-    )
+    try:
+        auth_service = CloudAuthenticationService(server_url=server_url, data_dir=auth_data_dir)
+    except (OSError, ValueError) as exc:
+        # 身份密钥不可用时停止启动，不自动删除数据或换钥，以免旧许可证永久失配。
+        QMessageBox.critical(None, "本机授权数据不可用", str(exc))
+        return 1
     presence_signals = _CloudPresenceSignals()
     presence = CloudPresenceMonitor(
         auth_service,

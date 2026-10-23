@@ -12,6 +12,7 @@ from cryptography.hazmat.primitives.asymmetric.x25519 import (
 )
 
 from .paths import cloud_auth_data_dir
+from .machine_key_storage import load_or_create, decode_stored, validate_private
 
 
 class MachineKeyStore:
@@ -21,26 +22,16 @@ class MachineKeyStore:
         self.data_dir = data_dir or cloud_auth_data_dir()
         self.data_dir.mkdir(parents=True, exist_ok=True)
         self.path = self.data_dir / "machine_x25519_key.pem"
-        if not self.path.exists():
-            key = X25519PrivateKey.generate()
-            self.path.write_bytes(
-                key.private_bytes(
-                    serialization.Encoding.PEM,
-                    serialization.PrivateFormat.PKCS8,
-                    serialization.NoEncryption(),
-                )
-            )
+        # 沿用旧路径，原地替换为 DPAPI 密文；旧版程序将明确失败，不会误建新身份。
+        load_or_create(self.path)
 
     def private_key(self) -> X25519PrivateKey:
         """读取或首次生成本机 X25519 私钥。"""
-        key = serialization.load_pem_private_key(self.path.read_bytes(), password=None)
-        if not isinstance(key, X25519PrivateKey):
-            raise ValueError("本机许可证私钥类型错误")
-        return key
+        return validate_private(self.private_key_bytes())
 
     def private_key_bytes(self) -> bytes:
-        """导出本机私钥的原始字节。"""
-        return self.path.read_bytes()
+        """仅向内存中的许可证算法提供原 PEM；落盘内容始终为用户级 DPAPI 密文。"""
+        return decode_stored(self.path.read_bytes())
 
     def public_key(self) -> X25519PublicKey:
         """返回与本机私钥对应的 X25519 公钥。"""
