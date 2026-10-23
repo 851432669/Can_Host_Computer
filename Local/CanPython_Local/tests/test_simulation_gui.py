@@ -32,6 +32,8 @@ class SimulationGuiTests(unittest.TestCase):
                 login_mode="SIMULATION", access_token=None, unread_ticket_count=0,
             )
             window = MainWindow(session)
+            # GUI/CAN 用例显式注入假授权服务；正式入口注入真实认证服务。
+            window._auth_service = SimpleNamespace(authorize_operation=lambda user, op: None)
             window._countdown_timer.stop()
             firmware = Path(directory) / "test.hex"
             image = bytearray(b"\xff" * 4096)

@@ -36,6 +36,7 @@ class DeviceUiTests(unittest.TestCase):
 
     def tearDown(self):
         """清理控件和SQLite，避免回归测试保留句柄。"""
+        self.window._operation_running = False  # 清理由本用例手动设置的模拟忙状态。
         self.window.close()
         self.environment.stop()
         self.directory.cleanup()

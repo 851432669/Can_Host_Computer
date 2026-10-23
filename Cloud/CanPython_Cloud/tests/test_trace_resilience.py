@@ -107,7 +107,8 @@ class TraceResilienceTests(unittest.TestCase):
         firmware = Path(self.temp.name)/"full.hex"
         write_hex(firmware,image)
         errors, records = [], []
-        worker = OperationWorker("flash","virtual","CAN1",125000,str(firmware),self.request)
+        worker = OperationWorker("flash","virtual","CAN1",125000,str(firmware),self.request,
+                                 authorization_check=lambda op: None)
         worker.failed.connect(errors.append)
         worker.audit_started.connect(records.append)
         worker.run()

@@ -46,6 +46,8 @@ from .flash_audit_controller import FlashAuditController
 from .window_shell import WindowShell
 from .theme import WORKSPACE_STYLE, style_native_title_bar
 from .window_transition import show_ready_window
+from ..security.operation_policy import bind_operation_check
+from .authorization_exit import AuthorizationExitController
 
 
 def application_icon_path() -> Path:
@@ -93,7 +95,7 @@ class _MirroredLabel:
             label.setText(text)
 
 
-class MainWindow(FlashAuditController, DeviceController, DiagnosticsController, QMainWindow):
+class MainWindow(AuthorizationExitController, FlashAuditController, DeviceController, DiagnosticsController, QMainWindow):
     """CAN升级主窗口；账号来源可以是云端在线会话或机器许可证会话。"""
 
     def __init__(
@@ -103,6 +105,7 @@ class MainWindow(FlashAuditController, DeviceController, DiagnosticsController, 
         """初始化 MainWindow，保存依赖并建立默认状态。"""
         super().__init__()
         self._auth_session = session
+        self._auth_service = cloud_service
         self._operator_username = session.username if session else "LOCAL"
         # 无登录会话时采用普通用户最小权限，不能因为角色缺失而开放App切换。
         self._permissions: RolePermissions = permissions_for_role(
@@ -291,6 +294,9 @@ class MainWindow(FlashAuditController, DeviceController, DiagnosticsController, 
 
     def _operation_thread_finished(self) -> None:
         """CAN线程释放硬件句柄后执行之前挂起的退出请求。"""
+        self._active_can_thread = None
+        if self.finish_authorization_exit():
+            return
         if self._logout_pending:
             self._perform_logout()
 
@@ -350,6 +356,8 @@ class MainWindow(FlashAuditController, DeviceController, DiagnosticsController, 
         """选择并校验固件加密密钥文件。"""
     def _start(self, operation: str) -> None:
         """创建或保存start相关数据或处理结果。"""
+        if self.authorization_exit_pending():
+            return
         if self._operation_running:
             if operation != "probe":
                 if self._operation_name == "flash":
@@ -377,10 +385,13 @@ class MainWindow(FlashAuditController, DeviceController, DiagnosticsController, 
             if operation == "flash":
                 self._active_upgrade_started_at = time.monotonic()
         self._thread = QThread(self)
+        self._active_can_thread = self._thread
         self._worker = OperationWorker(operation, INTERFACES[self.interface.currentText()],
                                        self.channel.currentText().strip(),
                                        bitrate_value(self.bitrate.currentText()),
-                                       self.firmware.text().strip(), audit_request=audit_request)
+                                       self.firmware.text().strip(), audit_request=audit_request,
+                                       authorization_check=bind_operation_check(
+                                           self._auth_service, self._auth_session))
         self._operation_name = operation
         self._upgrade_progress.begin(operation)
         self._operation_running = True
@@ -823,6 +834,9 @@ class MainWindow(FlashAuditController, DeviceController, DiagnosticsController, 
 
     def closeEvent(self, event) -> None:
         """正常关闭时补齐会话末尾；异常退出由下次启动自动恢复标记。"""
+        if self.can_task_running():
+            event.ignore()
+            return
         # 隐藏窗口不等于销毁；退出后必须停止计时器，不能继续轮询已关闭的会话。
         self._poll_timer.stop()
         self._countdown_timer.stop()
@@ -911,14 +925,22 @@ def run_gui(server_url: str | None = None, *, local_test: bool = False) -> int:
         if window is not None:
             window.update_cloud_session(session)
 
-    def authorization_lost(message: str) -> None:
-        """服务器确认授权失效后退出主界面，本机许可证已由服务层删除。"""
-        presence.stop(notify_server=False)
-        window = windows.pop("main", None)
+    def finish_authorization_exit(window, message):
+        """CAN 任务收尾后释放账户窗口；保留许可证，撤销状态已经独立签名保存。"""
+        if windows.get("main") is window:
+            windows.pop("main", None)
+        auth_service.revoke_session(window._auth_session)
         show_login()
-        if window is not None:
-            window.close()
+        window.close()
         QMessageBox.warning(windows.get("login"), "授权失效", message)
+
+    def authorization_lost(message: str) -> None:
+        """服务器确认撤销后禁止新任务，但不在烧录中途销毁窗口或工作线程。"""
+        presence.stop(notify_server=False)
+        window = windows.get("main")
+        if window is not None:
+            auth_service.revoke_session(window._auth_session)
+            window.defer_authorization_exit(message, finish_authorization_exit)
 
     presence_signals.session_updated.connect(update_online_session)
     presence_signals.authorization_lost.connect(authorization_lost)

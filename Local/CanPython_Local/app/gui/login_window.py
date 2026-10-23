@@ -337,6 +337,10 @@ class LoginWindow(QMainWindow):
             return
         try:
             action, session = self.service.import_authorization(path)
+            if action == "RESTORE_AUTHORIZATION":
+                QMessageBox.information(self, "授权已恢复", "历史授权签名已恢复，账号和期限未更改，请重新登录。")
+                self.pages.setCurrentIndex(0)
+                return
             if action == "RESET_PASSWORD":
                 self._login_memory.forget_password()
                 QMessageBox.information(self, "修改成功", "密码已经修改，请使用新密码登录。")

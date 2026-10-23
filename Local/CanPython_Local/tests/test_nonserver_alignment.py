@@ -51,6 +51,7 @@ class NonserverAlignmentTests(unittest.TestCase):
             "app/canbus/zlg_zcan.py", "app/canbus/zlg_controlcan.py",
             "app/firmware_tools/codec.py", "app/services/bootloader.py",
             "app/security/__init__.py", "app/security/firmware_keys.py",
+            "app/security/operation_policy.py",
             "app/gui/workers.py", "app/gui/config.py",
             "app/gui/pages/flash_page.py", "app/gui/pages/connection_page.py",
             "app/gui/widgets/usage_history.py", "app/gui/widgets/date_range_selector.py",
@@ -78,6 +79,7 @@ class NonserverAlignmentTests(unittest.TestCase):
             "app/gui/widgets/remember_password_checkbox.py",
             "app/gui/widgets/login_window_button.py",
             "app/gui/native_window_style.py", "app/gui/window_transition.py",
+            "app/gui/authorization_exit.py",
         ):
             with self.subTest(module=relative):
                 self.assertEqual(ast.dump(_tree(LOCAL_ROOT / relative)),

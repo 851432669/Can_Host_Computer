@@ -87,3 +87,13 @@ Cloud 程序，也不访问服务器。`test_flash_workflow.py` 用模拟 CAN �
 - `gui/window_transition.py` 由 `run_gui` 的认证成功回调调用；完成样式与布局后显示主窗口，首帧绘制返回事件循环后再关闭并释放登录窗口。
 - 两个模块不接触认证、密码、CAN、数据库或云端心跳；提前关闭主窗口时取消交接并保留登录页。对应测试为 `tests/test_window_transition.py`。
 
+## 授权链路加固（待发布）
+
+- `auth/signed_account.py`：验证密码依据与当前角色/期限依据，数据库派生字段不再单独构成授权。
+- `auth/store.py`：`grant_authorization_json` 保存完整延期签名；整个导入事务失败即回滚。
+- 旧注册证据一致时直接兼容；旧延期未存签名时需导入原已消费的延期文件，仅恢复证据，不改变账号和期限。原文件可从管理员签发历史恢复，不在客户端附带管理员数据库或私钥。
+- `auth/operation_auth.py`：登录建立随机内存会话；后台使用独立只读连接复验授权，退出或改密后旧会话失效。
+- `security/operation_policy.py` / `gui/workers.py`：打开 CAN 前检查写操作权限，未知操作及缺少认证上下文时拒绝；测试必须显式注入假服务，生产没有 Virtual CAN 绕过开关。
+- `gui/authorization_exit.py`：撤销后禁止新任务，已有任务收尾后退出，避免销毁运行中的 CAN 线程。
+- 本阶段不修改 Boot、固件 AES/HMAC 密钥和协议，不实施反逆向；不能声称防止客户端代码被修改、整机备份回滚或本机时间冻结。Boot 仍不识别账号授权。
+

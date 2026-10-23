@@ -136,7 +136,7 @@ class ReleaseTests(unittest.TestCase):
             self.assertTrue(data["built_at_beijing"].endswith("+08:00"))
             self.assertEqual(data["author"], RELEASE_AUTHOR)
             self.assertIsNone(data["git_tag"])
-            self.assertEqual(json.loads((root / "release-manifest.json").read_text(
+            self.assertEqual(json.loads((root / "build/release-manifest_v1.0.0.json").read_text(
                 encoding="utf-8"))["git_commit"], "abc")
 
     def test_manifest_failure_does_not_tag(self):

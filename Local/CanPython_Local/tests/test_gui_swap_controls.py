@@ -36,6 +36,7 @@ class GuiSwapControlTests(unittest.TestCase):
 
     def tearDown(self) -> None:
         """先关闭窗口和 SQLite，再释放临时目录。"""
+        self.window._operation_running = False  # 清理由本用例手动设置的模拟忙状态。
         self.window.close()
         self.environment.stop()
         self.directory.cleanup()
@@ -104,7 +105,8 @@ class GuiSwapControlTests(unittest.TestCase):
                 "hardware_major": 1, "hardware_minor": 0,
                 "protocol_version": 1, "app_version_code": 1_000_006,
             }
-            worker = OperationWorker("flash", "pcan", "PCAN_USBBUS1", 125000, "app.hex")
+            worker = OperationWorker("flash", "pcan", "PCAN_USBBUS1", 125000, "app.hex",
+                                     authorization_check=lambda op: None)
             worker.run()
             arguments = factory.return_value.flash.call_args.args
             self.assertEqual(arguments, ("app.hex",))
@@ -177,7 +179,8 @@ class GuiSwapControlTests(unittest.TestCase):
         """回滚返回的是状态说明，不应当再拼接成旧 A/B 槽位名称。"""
         with patch("app.gui.workers.CanBootHost") as factory:
             factory.return_value.rollback_app.return_value = "上一版本已在Primary确认运行"
-            worker = OperationWorker("rollback", "pcan", "PCAN_USBBUS1", 125000)
+            worker = OperationWorker("rollback", "pcan", "PCAN_USBBUS1", 125000,
+                                     authorization_check=lambda op: None)
             results = []
             worker.finished.connect(results.append)
             worker.run()

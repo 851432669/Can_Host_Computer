@@ -27,6 +27,7 @@ class CloudPresenceMonitor:
         self._stop_event = threading.Event()
         self._thread: threading.Thread | None = None
         self._session: CloudAuthSession | None = None
+        self._generation = 0
 
     def start(self, session: CloudAuthSession) -> None:
         """启动后台任务或周期性服务。"""
@@ -35,23 +36,29 @@ class CloudPresenceMonitor:
         if session.login_mode != "ONLINE":
             return
         self._stop_event.clear()
+        generation = self._generation
         self._thread = threading.Thread(
-            target=self._loop, name="cloud-presence", daemon=True
+            target=lambda: self._loop(generation), name="cloud-presence", daemon=True
         )
         self._thread.start()
 
-    def _loop(self) -> None:
+    def _loop(self, generation) -> None:
         # 登录成功已经创建了在线记录，首个心跳无需立刻占用一次请求。
         """循环执行在线心跳和授权状态同步。"""
-        while not self._stop_event.wait(self.interval_seconds):
+        while generation == self._generation and not self._stop_event.wait(self.interval_seconds):
             session = self._session
             if session is None:
                 return
             try:
                 updated = self.service.heartbeat(session)
+                # 旧账号的网络请求可能在注销后才返回，不能更新或退出后来登录的账号。
+                if generation != self._generation or self._session is not session:
+                    return
                 if self.on_session_updated:
                     self.on_session_updated(updated)
             except CloudAuthorizationLostError as exc:
+                if generation != self._generation or self._session is not session:
+                    return
                 if self.on_authorization_lost:
                     self.on_authorization_lost(str(exc))
                 return
@@ -62,6 +69,7 @@ class CloudPresenceMonitor:
     def stop(self, *, notify_server: bool) -> None:
         """停止后台任务并等待资源安全释放。"""
         session = self._session
+        self._generation += 1
         self._stop_event.set()
         if self._thread and self._thread.is_alive():
             self._thread.join(timeout=0.2)

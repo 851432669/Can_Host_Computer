@@ -10,7 +10,7 @@ if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
     __package__ = "Tools.ReleaseManager"
 
-from .config import ROOT, PROJECTS, runtime_paths, BEIJING, RELEASE_AUTHOR
+from .config import ROOT, PROJECTS, runtime_paths, BEIJING, RELEASE_AUTHOR, available_executable
 from .versioning import current_version, bumped, assert_consistent
 from .git_release import commit_sources, ensure_new_tag, tag_release
 from .builder import build_product, write_manifest
@@ -20,9 +20,8 @@ def prepare(kind, message):
     """明确选择变更级别后，同步中央及运行时版本，追加中文发布履历。"""
     version = bumped(assert_consistent(), kind)
     ensure_new_tag(version)
-    for directory, _, _ in PROJECTS.values():
-        if (ROOT / directory / f"dist/v{version}").exists():
-            raise ValueError("目标版本已有输出目录，请检查，不自动覆盖")
+    for directory, name, _ in PROJECTS.values():
+        available_executable(ROOT / directory, name, version)
     (ROOT / "VERSION").write_text(version + "\n", encoding="utf-8")
     for path in runtime_paths():
         path.write_text(json.dumps({"version": version, "author": RELEASE_AUTHOR}) + "\n", encoding="utf-8")
@@ -74,8 +73,7 @@ def main():
         version = assert_consistent()
         ensure_new_tag(version)
         for directory, name, _ in PROJECTS.values():
-            if (ROOT / directory / f"dist/v{version}/{name}_v{version}.exe").exists():
-                raise FileExistsError("发行文件已存在，禁止覆盖；请检查后选择新版本")
+            available_executable(ROOT / directory, name, version)
         test_all()
         sha = commit_sources(version, args.message)
         executables = [build_product(product) for product in PROJECTS]

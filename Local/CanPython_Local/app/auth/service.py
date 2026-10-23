@@ -8,7 +8,8 @@ import hmac
 import json
 import secrets
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+import threading
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -20,6 +21,8 @@ from .crypto import (
     verify_authorization,
 )
 from .store import LocalAuthStore
+from .signed_account import validated_account, restore_legacy_grant, signed_payload
+from .operation_auth import make_session, authorize_operation
 
 
 PASSWORD_ITERATIONS = 310_000
@@ -67,6 +70,7 @@ class AuthSession:
     role: str
     authorization_end_utc: str
     account_id: str = ""
+    session_token: str = field(default="", repr=False)
 
 
 class LocalAuthorizationService:
@@ -75,6 +79,8 @@ class LocalAuthorizationService:
     def __init__(self, store: LocalAuthStore | None = None) -> None:
         self.store = store or LocalAuthStore()
         self.machine_id = machine_public_id()
+        self._sessions = {}
+        self._session_lock = threading.RLock()
 
     @staticmethod
     def _normalize_username(username: str) -> str:
@@ -98,6 +104,8 @@ class LocalAuthorizationService:
             raise ValueError("该账号已经注册")
         if action in ("RESET_PASSWORD", "LOGIN", "EXTEND_LICENSE") and user is None:
             raise ValueError("本机不存在该账号")
+        if user is not None:
+            validated_account(user, self.machine_id, check_time=False)
 
         request: dict[str, object] = {
             "format": REQUEST_FORMAT,
@@ -132,25 +140,8 @@ class LocalAuthorizationService:
         return path
 
     def _validate_stored_account_authorization(self, row) -> None:
-        document = json.loads(row["authorization_json"])
-        payload = document.get("payload")
-        if document.get("format") != AUTHORIZATION_FORMAT or not isinstance(payload, dict):
-            raise ValueError("本地账号授权记录损坏")
-        verify_authorization(payload, str(document.get("signature", "")))
-        request = payload.get("request")
-        if not isinstance(request, dict):
-            raise ValueError("本地账号授权记录缺少申请内容")
-        password = request.get("password")
-        if not isinstance(password, dict):
-            raise ValueError("本地账号授权记录缺少密码摘要")
-        if (
-            str(request.get("username", "")).casefold() != str(row["username"]).casefold()
-            or request.get("machine_id") != self.machine_id
-            or password.get("salt") != row["password_salt"]
-            or password.get("hash") != row["password_hash"]
-            or int(password.get("iterations", 0)) != row["password_iterations"]
-        ):
-            raise ValueError("本地账号数据与管理员签名不一致")
+        """登录入口调用统一签名边界，角色和期限不再独立信任数据库字段。"""
+        validated_account(row, self.machine_id)
 
     def login(self, username: str, password: str) -> AuthSession:
         username = self._normalize_username(username)
@@ -168,17 +159,14 @@ class LocalAuthorizationService:
             raise ValueError("账号或密码错误")
         now = utc_text()
         self.store.mark_login(row["username"], now)
-        return AuthSession(
-            row["username"], row["display_name"] or "", self.machine_id,
-            row["role"] or "USER", end_text,
-            str(uuid.uuid5(uuid.NAMESPACE_URL, row["username"].casefold() + ":" + row["created_at_utc"])),
-        )
+        return make_session(self, row, AuthSession)
 
     def authorization_summary(self, username: str) -> dict[str, str]:
         """供延期页面和用户中心读取当前本地授权，不暴露密码摘要。"""
         row = self.store.user(self._normalize_username(username))
         if row is None:
             raise ValueError("本机不存在该账号")
+        validated_account(row, self.machine_id, check_time=False)
         return {
             "username": row["username"],
             "display_name": row["display_name"] or "",
@@ -187,6 +175,8 @@ class LocalAuthorizationService:
         }
 
     def import_authorization(self, path: str | Path) -> tuple[str, AuthSession | None]:
+        if Path(path).stat().st_size > 1024 * 1024:
+            raise ValueError("授权文件过大")
         document = json.loads(Path(path).read_text(encoding="utf-8"))
         payload = document.get("payload")
         if document.get("format") != AUTHORIZATION_FORMAT or not isinstance(payload, dict):
@@ -200,11 +190,6 @@ class LocalAuthorizationService:
             raise ValueError("授权文件中的申请版本不兼容")
         if request.get("machine_id") != self.machine_id:
             raise ValueError("授权文件不属于当前电脑")
-        # 新版授权文件不再单独设置“可导入期限”；旧文件若带此字段，
-        # 仍按原规则校验，以保持已经签发文件的安全语义和向后兼容。
-        import_deadline = str(payload.get("expires_at_utc", "")).strip()
-        if import_deadline and utc_now() > parse_utc(import_deadline):
-            raise ValueError("授权文件已经超过原签发版本规定的可导入期限")
         if payload.get("role") not in ("USER", "ADMIN"):
             raise ValueError("授权文件中的账号类型无效")
         for field in (
@@ -215,8 +200,18 @@ class LocalAuthorizationService:
         ):
             if field not in payload:
                 raise ValueError("授权文件缺少账号授权期限")
+        signed_payload(json.dumps(document, ensure_ascii=False), str(request.get("username", "")),
+                       self.machine_id)
         if self.store.authorization_used(authorization_id):
+            if restore_legacy_grant(self.store, json.dumps(document, ensure_ascii=False),
+                                    payload, self.machine_id):
+                return "RESTORE_AUTHORIZATION", None
             raise ValueError("该授权文件已经使用过")
+
+        # 恢复已消费且与现有权限完全一致的证据不产生新授权；新导入仍遵守旧可导入期限。
+        import_deadline = str(payload.get("expires_at_utc", "")).strip()
+        if import_deadline and utc_now() > parse_utc(import_deadline):
+            raise ValueError("授权文件已经超过原签发版本规定的可导入期限")
 
         pending = self.store.pending(str(request.get("request_id", "")))
         if pending is None:
@@ -226,6 +221,8 @@ class LocalAuthorizationService:
 
         now = utc_text()
         action = str(request["action"])
+        if action in ("REGISTER", "LOGIN") and utc_now() > parse_utc(payload["authorization_end_utc"]):
+            raise ValueError("账号授权已经到期，请先办理延长授权")
         if action == "LOGIN":
             current = self.store.user(str(request["username"]))
             if current is None or utc_now() > parse_utc(str(current["authorization_end_utc"] or "")):
@@ -240,12 +237,18 @@ class LocalAuthorizationService:
             if row is None:
                 raise ValueError("授权账号写入失败")
             self.store.mark_login(row["username"], now)
-            return action, AuthSession(
-                row["username"], row["display_name"] or "", self.machine_id,
-                row["role"] or "USER", row["authorization_end_utc"] or "",
-                str(uuid.uuid5(uuid.NAMESPACE_URL, row["username"].casefold() + ":" + row["created_at_utc"])),
-            )
+            return action, make_session(self, row, AuthSession)
         return action, None
 
+    def authorize_operation(self, session, operation):
+        """GUI 的后台任务调用统一复核层，不从界面按钮推断权限。"""
+        authorize_operation(self, session, operation)
+
+    def revoke_session(self, session):
+        """退出登录立即撤销内存会话；不会删除许可证或影响其他账号。"""
+        with self._session_lock:
+            self._sessions.pop(getattr(session, "session_token", ""), None)
+
     def close(self) -> None:
+        self._sessions.clear()
         self.store.close()

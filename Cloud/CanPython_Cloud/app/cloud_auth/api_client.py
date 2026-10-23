@@ -187,9 +187,9 @@ class CloudAccountApi:
              "new_password": new_password},
         )
 
-    def heartbeat(self, access_token: str) -> dict:
+    def heartbeat(self, access_token: str, *, timeout_seconds: float = 15) -> dict:
         """向服务器发送在线心跳并同步最新授权状态。"""
-        return self._request("/auth/heartbeat", {}, access_token)
+        return self._request("/auth/heartbeat", {}, access_token, timeout_seconds=timeout_seconds)
 
     def refresh(self, refresh_token: str) -> dict:
         """使用刷新令牌换取新的访问令牌。"""

@@ -13,6 +13,7 @@ from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
 from .crypto import canonical_json
+from .state_validation import read_signed_row, validate_state
 
 
 class AuthorizationStateStore:
@@ -53,13 +54,15 @@ class AuthorizationStateStore:
     def verify(self, envelope: dict) -> dict:
         """验证服务器Ed25519签名，拒绝客户端自行构造授权状态。"""
         try:
+            if not isinstance(envelope, dict) or not isinstance(envelope.get("payload"), dict):
+                raise ValueError("format")
             payload = envelope["payload"]
             signature = base64.b64decode(envelope["signature"], validate=True)
             self.public_key.verify(signature, canonical_json(payload))
             if payload.get("format") != "STM32_CAN_AUTH_STATE_V1":
                 raise ValueError("format")
             return payload
-        except (KeyError, ValueError, InvalidSignature) as exc:
+        except (KeyError, TypeError, ValueError, InvalidSignature) as exc:
             raise ValueError("服务器授权状态签名无效") from exc
 
     def apply(self, envelope: dict, machine_id: str) -> dict:
@@ -68,20 +71,21 @@ class AuthorizationStateStore:
         if payload.get("machine_id") != machine_id:
             raise ValueError("服务器授权状态不属于当前电脑")
         account = self._account(str(payload.get("username") or ""))
-        generation = int(payload.get("authorization_generation", -1))
-        if not account or generation < 0:
-            raise ValueError("服务器授权状态内容不完整")
+        validate_state(payload, account, machine_id)
+        generation = payload["authorization_generation"]
         with self._lock:
             with self._connection() as db:
                 old = db.execute(
-                    "SELECT generation,status,license_id FROM authorization_states "
+                    "SELECT machine_id,generation,license_id,status,signed_envelope FROM authorization_states "
                     "WHERE username_normalized=?", (account,),
                 ).fetchone()
-                if old and generation < int(old[0]):
+                # 在线返回的新签名可修复被修改的派生字段，代数比较仍以旧签名为准。
+                previous = read_signed_row(old, self.verify, account, machine_id, check_cache=False)
+                if previous and generation < previous["authorization_generation"]:
                     raise ValueError("服务器授权状态发生回退")
-                if old and generation == int(old[0]) and (
-                    str(payload.get("status")) != str(old[1])
-                    or payload.get("license_id") != old[2]
+                if previous and generation == previous["authorization_generation"] and (
+                    payload["status"] != previous["status"]
+                    or payload.get("license_id") != previous.get("license_id")
                 ):
                     raise ValueError("服务器授权状态与本机记录冲突")
                 db.execute(
@@ -103,18 +107,18 @@ class AuthorizationStateStore:
         with self._lock:
             with self._connection() as db:
                 row = db.execute(
-                    "SELECT machine_id,generation,license_id,status FROM authorization_states "
+                    "SELECT machine_id,generation,license_id,status,signed_envelope FROM authorization_states "
                     "WHERE username_normalized=?", (account,),
                 ).fetchone()
-        if not row:
+        current = read_signed_row(row, self.verify, account, machine_id)
+        if current is None:
             raise ValueError("本机授权状态缺失，请先在线登录")
-        if row[0] != machine_id:
-            raise ValueError("本机授权状态与当前电脑不匹配")
-        if row[3] != "ACTIVE":
+        if current["status"] != "ACTIVE":
             raise ValueError("账号授权已中止")
         if (
-            int(license_payload.get("authorization_generation", -1)) != int(row[1])
-            or license_payload.get("license_id") != row[2]
+            int(license_payload.get("authorization_generation", -1)) != current["authorization_generation"]
+            or license_payload.get("license_id") != current.get("license_id")
+            or (current.get("user_id") and license_payload.get("user_id") != current["user_id"])
         ):
             raise ValueError("历史许可证已失效，请使用最新许可证")
 

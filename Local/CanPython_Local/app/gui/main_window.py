@@ -47,6 +47,8 @@ from .flash_audit_controller import FlashAuditController
 from .window_shell import WindowShell
 from .theme import WORKSPACE_STYLE, style_native_title_bar
 from .window_transition import show_ready_window
+from ..security.operation_policy import bind_operation_check
+from .authorization_exit import AuthorizationExitController
 
 
 def application_icon_path() -> Path:
@@ -85,15 +87,16 @@ class _MirroredLabel:
             label.setText(text)
 
 
-class MainWindow(FlashAuditController, DeviceController, DiagnosticsController, QMainWindow):
+class MainWindow(AuthorizationExitController, FlashAuditController, DeviceController, DiagnosticsController, QMainWindow):
     """离线CAN升级主窗口。"""
 
     def __init__(
         self, session: AuthSession | None = None,
-        logout_callback=None,
+        logout_callback=None, auth_service=None,
     ) -> None:
         super().__init__()
         self._auth_session = session
+        self._auth_service = auth_service
         self._operator_username = session.username if session else "LOCAL"
         # 无登录会话时采用普通用户最小权限，不能因为角色缺失而开放固件回滚。
         self._permissions: RolePermissions = permissions_for_role(
@@ -266,6 +269,9 @@ class MainWindow(FlashAuditController, DeviceController, DiagnosticsController, 
 
     def _operation_thread_finished(self) -> None:
         """CAN线程释放硬件句柄后执行之前挂起的退出请求。"""
+        self._active_can_thread = None
+        if self.finish_authorization_exit():
+            return
         if self._logout_pending:
             self._perform_logout()
 
@@ -321,6 +327,8 @@ class MainWindow(FlashAuditController, DeviceController, DiagnosticsController, 
             self.firmware.setText(path)
 
     def _start(self, operation: str) -> None:
+        if self.authorization_exit_pending():
+            return
         if self._operation_running:
             if operation != "probe":
                 if self._operation_name == "flash":
@@ -348,10 +356,13 @@ class MainWindow(FlashAuditController, DeviceController, DiagnosticsController, 
             if operation == "flash":
                 self._active_upgrade_started_at = time.monotonic()
         self._thread = QThread(self)
+        self._active_can_thread = self._thread
         self._worker = OperationWorker(operation, INTERFACES[self.interface.currentText()],
                                        self.channel.currentText().strip(),
                                        bitrate_value(self.bitrate.currentText()),
-                                       self.firmware.text().strip(), audit_request=audit_request)
+                                       self.firmware.text().strip(), audit_request=audit_request,
+                                       authorization_check=bind_operation_check(
+                                           self._auth_service, self._auth_session))
         self._operation_name = operation
         self._upgrade_progress.begin(operation)
         self._operation_running = True
@@ -714,6 +725,9 @@ class MainWindow(FlashAuditController, DeviceController, DiagnosticsController, 
 
     def closeEvent(self, event) -> None:
         """正常关闭时补齐会话末尾；异常退出由下次启动自动恢复标记。"""
+        if self.can_task_running():
+            event.ignore()
+            return
         # 隐藏窗口不等于销毁；退出后必须停止计时器，不能继续轮询已关闭的会话。
         self._poll_timer.stop()
         self._countdown_timer.stop()
@@ -740,12 +754,13 @@ def run_gui() -> int:
         login_window.show()
 
     def logout(window: MainWindow) -> None:
+        auth_service.revoke_session(window._auth_session)
         show_login()
         windows.pop("main", None)
         window.close()
 
     def authenticated(session: AuthSession) -> None:
-        window = MainWindow(session, logout)
+        window = MainWindow(session, logout, auth_service)
         windows["main"] = window
         login = windows.get("login")
 

@@ -14,6 +14,7 @@ from ..storage.audit import collect_firmware_audit
 from ..storage.flash_snapshot import FlashAuditRequest, append_flash_record
 from ..domain.protocol import BootloaderError
 from ..storage.trace_recorder import TraceRecorder
+from ..security.operation_policy import check_worker
 import uuid
 
 
@@ -27,7 +28,8 @@ class OperationWorker(QObject):
     trace_finished = pyqtSignal(object)
 
     def __init__(self, operation: str, interface: str, channel: str, bitrate: int,
-                 firmware: str = "", audit_request: FlashAuditRequest | None = None) -> None:
+                 firmware: str = "", audit_request: FlashAuditRequest | None = None,
+                 *, authorization_check=None) -> None:
         """初始化 OperationWorker，保存依赖并建立默认状态。"""
         super().__init__()
         self.operation = operation
@@ -36,6 +38,7 @@ class OperationWorker(QObject):
         self.bitrate = bitrate
         self.firmware = firmware
         self.audit_request = audit_request
+        self.authorization_check = authorization_check
 
     @pyqtSlot()
     def run(self) -> None:
@@ -45,6 +48,7 @@ class OperationWorker(QObject):
         error_message = ""
         trace = None
         try:
+            check_worker(self.operation, self.authorization_check)
             host = CanBootHost(self.interface, self.channel, self.bitrate)
             if self.audit_request is not None and self.audit_request.database_key:
                 trace = TraceRecorder(self.audit_request, str(uuid.uuid4()), self.operation,

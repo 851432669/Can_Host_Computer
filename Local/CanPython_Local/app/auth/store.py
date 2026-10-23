@@ -73,6 +73,7 @@ class LocalAuthStore:
             row[1] for row in self.connection.execute("PRAGMA table_info(local_users)")
         }
         migrations = {
+            "grant_authorization_json": "TEXT",
             "role": "TEXT NOT NULL DEFAULT 'USER'",
             "registered_at_utc": "TEXT",
             "registered_at_bjt": "TEXT",
@@ -126,6 +127,14 @@ class LocalAuthStore:
         authorization_json: str, authorization: dict[str, object],
         consumed_at_utc: str,
     ) -> None:
+        """服务层验签后事务化写入；任何失败都回滚，避免权限变更与消费记录脱节。"""
+        with self.connection:
+            self._apply_authorization(authorization_id, request, authorization_json,
+                                      authorization, consumed_at_utc)
+
+    def _apply_authorization(self, authorization_id, request, authorization_json,
+                             authorization, consumed_at_utc):
+        """仅由事务入口调用；分别保留密码签名和当前角色/期限的完整签名证据。"""
         action = str(request["action"])
         username = str(request["username"])
         if action in ("REGISTER", "RESET_PASSWORD"):
@@ -207,6 +216,9 @@ class LocalAuthStore:
         else:
             raise ValueError("不支持的授权操作")
 
+        if action in ("REGISTER", "RESET_PASSWORD", "EXTEND_LICENSE"):
+            self.connection.execute("UPDATE local_users SET grant_authorization_json=? WHERE username=?",
+                                    (authorization_json, username))
         self.connection.execute(
             """INSERT INTO consumed_authorizations(
                authorization_id, request_id, action, consumed_at_utc)
@@ -216,7 +228,6 @@ class LocalAuthStore:
         self.connection.execute(
             "DELETE FROM pending_auth_requests WHERE request_id=?", (request["request_id"],)
         )
-        self.connection.commit()
 
     def mark_login(self, username: str, now_utc: str) -> None:
         self.connection.execute(

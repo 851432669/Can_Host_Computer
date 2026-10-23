@@ -107,7 +107,7 @@ class FlashAuditSnapshotTests(unittest.TestCase):
             host.detect_current_slot.return_value = "App 模式"
             host.get_device_info.return_value = {"uid": None}
             worker = OperationWorker("flash", "pcan", "PCAN_USBBUS1", 125000,
-                                     "new.hex", self.request)
+                                     "new.hex", self.request, authorization_check=lambda op: None)
             failed, started = [], []
             worker.failed.connect(failed.append)
             worker.audit_started.connect(started.append)
@@ -129,7 +129,7 @@ class FlashAuditSnapshotTests(unittest.TestCase):
             host.get_device_info.return_value = INFO
             started, failed = [], []
             worker = OperationWorker("flash", "pcan", "PCAN_USBBUS1", 125000,
-                                     "new.hex", self.request)
+                                     "new.hex", self.request, authorization_check=lambda op: None)
             worker.audit_started.connect(started.append)
             worker.failed.connect(failed.append)
             def flash_called(*_args, **_kwargs):
@@ -163,7 +163,7 @@ class FlashAuditSnapshotTests(unittest.TestCase):
             host.detect_current_slot.return_value = "App 模式"
             host.get_device_info.return_value = INFO
             worker = OperationWorker("flash", "pcan", "PCAN_USBBUS1", 125000,
-                                     "new.hex", self.request)
+                                     "new.hex", self.request, authorization_check=lambda op: None)
             failed = []
             worker.failed.connect(failed.append)
             worker.run()

@@ -2,12 +2,14 @@
 
 import base64
 import platform
+import threading
 from pathlib import Path
 
 from .api_client import CloudAccountApi, CloudServerError, CloudServerOfflineError
 from .license_service import CloudLicenseService
 from .models import CloudAuthSession, PendingRegistration
 from .server_config import cloud_server_url
+from .operation_auth import register_session, authorize_operation
 
 
 class RegistrationRejectedError(ValueError):
@@ -24,6 +26,8 @@ class CloudAuthenticationService:
         """初始化 CloudAuthenticationService，保存依赖并建立默认状态。"""
         self.api = CloudAccountApi(server_url or cloud_server_url())
         self.licenses = CloudLicenseService(data_dir)
+        self._operation_sessions = {}
+        self._operation_lock = threading.RLock()
 
     @property
     def machine_id(self) -> str:
@@ -94,7 +98,7 @@ class CloudAuthenticationService:
             self.licenses.install_if_changed(
                 base64.b64decode(result["license_base64"], validate=True)
             )
-        return CloudAuthSession(
+        session = CloudAuthSession(
             username=user["username"], display_name=user["display_name"],
             role="ADMIN" if user["role"] == "DEVICE_ADMIN" else "USER",
             machine_id=self.machine_id,
@@ -104,6 +108,7 @@ class CloudAuthenticationService:
             server_url=self.api.server_url,
             user_id=str(user.get("public_id") or ""),
         )
+        return register_session(self, session)
 
     def offline_login(
         self, username: str, password: str, path: Path | None = None
@@ -111,7 +116,9 @@ class CloudAuthenticationService:
         """校验账号、密码、本机标识和离线许可证。"""
         session = self.licenses.offline_login(username, password, path)
         session.server_url = self.api.server_url
-        return session
+        blob = path.read_bytes() if path else self.licenses.store.read_license(username)
+        payload = self.licenses._decode(blob)
+        return register_session(self, session, payload["offline_password_hash"])
 
     @staticmethod
     def _online_token(session: CloudAuthSession) -> str:
@@ -211,6 +218,8 @@ class CloudAuthenticationService:
 
     def logout(self, session: CloudAuthSession) -> None:
         """主动退出时立即通知服务器，使管理网页尽快显示OFFLINE。"""
+        with self._operation_lock:
+            self._operation_sessions.pop(id(session), None)
         if session.login_mode == "ONLINE" and session.access_token:
             self.api.logout(session.access_token)
 
@@ -251,7 +260,17 @@ class CloudAuthenticationService:
         self.licenses.store.clear_pending_password_reset()
         return result
 
+    def authorize_operation(self, session, operation):
+        """设备任务的统一权限出口，实际网络或解密工作由后台线程执行。"""
+        authorize_operation(self, session, operation)
+
+    def revoke_session(self, session):
+        """立即注销本机内存授权，不发送网络请求，不更改许可证。"""
+        with self._operation_lock:
+            self._operation_sessions.pop(id(session), None)
+
     def close(self) -> None:
         """统一生命周期出口；当前HTTP客户端无长连接，方法保持幂等。"""
         # GUI只依赖这个稳定接口。以后若改为连接池，可在此处集中释放资源。
+        self._operation_sessions.clear()
         self.licenses.close()

@@ -8,7 +8,7 @@ import subprocess
 import sys
 import importlib.metadata
 from datetime import datetime
-from .config import ROOT, PROJECTS, BEIJING, RELEASE_AUTHOR
+from .config import ROOT, PROJECTS, BEIJING, RELEASE_AUTHOR, available_executable
 from .versioning import assert_consistent
 from .git_release import commit_id
 
@@ -18,10 +18,8 @@ def build_product(product):
     version = assert_consistent()
     directory, name, spec = PROJECTS[product]
     project = ROOT / directory
-    output = project / f"dist/v{version}"
-    exe = output / f"{name}_v{version}.exe"
-    if exe.exists():
-        raise FileExistsError(f"禁止覆盖已有发行文件：{exe}")
+    exe = available_executable(project, name, version)
+    output = exe.parent
     env = os.environ.copy()
     # 先解析 Git 绝对路径，再隔离 PATH；spec 读取提交号时仍能找到 Git。
     git_executable = shutil.which("git")
@@ -95,7 +93,9 @@ def write_manifest(executables, version, sha, tagged):
     manifest["simulation_inputs"] = [
         {"path": p.relative_to(ROOT).as_posix(), "sha256": hashlib.sha256(p.read_bytes()).hexdigest()}
         for p in (ROOT / "Can_App/MDK-ARM/CAN").glob("Primary*/*.hex")]
-    for exe in executables:
-        (exe.parent / "release-manifest.json").write_text(
-            json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    # 发布目录仅放 EXE；清单按版本留存在构建目录，避免覆盖旧版本的校验记录。
+    destination = ROOT / "build" / f"release-manifest_v{version}.json"
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    destination.write_text(
+        json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     return manifest

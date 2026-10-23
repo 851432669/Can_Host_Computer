@@ -22,9 +22,12 @@ release 会先测试，提交三款软件的白名单源码，构建并校验 EX
 它不会提交已暂存的其他说明书、服务器或固件改动，不会推送远端。
 首次 1.0.0 基线直接运行 release，不运行 prepare。
 
-输出位于各项目 `dist/vX.Y.Z/`，文件名区分 Local / Cloud / 查看器。
+新发布 EXE 直接位于各项目 `dist/`，不再创建版本子目录。
+文件名如 `CAN升级上位机_Local_v1.1.3.exe`，区分 Local / Cloud / 查看器，并保留版本号避免覆盖。
+历史版本目录保持不动，不自动搬移或删除；旧位置已存在的同版本 EXE 也会阻止重复构建。
 软件标题、`--version`、Windows 文件属性与标签 `vX.Y.Z` 一致。
-每份输出附 `release-manifest.json`（源码提交号、北京时间、大小、SHA256）。
+校验清单统一存入仓库根目录 `build/release-manifest_vX.Y.Z.json`（源码提交号、北京时间、大小、SHA256），
+不再附加到客户端 dist；每个版本独立留存。
 右上角“版本动态”展示内置的 `CHANGELOG.md`，更新根目录履历后重新发布即可同步，
 不需要联网下载，也不把设备 App 固件版本混入软件历史。
 新文件的 Author/CompanyName、发布清单与新 Git 提交/标签署名统一为 `Zeng_weibo`；
