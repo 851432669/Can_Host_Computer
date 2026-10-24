@@ -63,6 +63,59 @@ class NativePackagingTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             packaging.load_profile(self.path, "local")
 
+    def test_profile_rejects_wrong_product_abi_whitelist_and_escape(self):
+        """产品、ABI、白名单或产物路径越界的陈旧 profile 一律拒绝，不进入打包。"""
+        original = self.path.read_text(encoding="utf-8")
+        for change in ("product", "abi", "whitelist", "escape"):
+            with self.subTest(change=change):
+                document = json.loads(original)
+                if change == "product":
+                    document["product"] = "cloud"
+                elif change == "abi":
+                    document["python_cache_tag"] = "cpython-999"
+                elif change == "whitelist":
+                    document["modules"][0]["module"] = "app.evil.module"
+                else:
+                    document["modules"][0]["binary"] = "build/native/local/../../evil.pyd"
+                self.path.write_text(json.dumps(document), encoding="utf-8")
+                with self.assertRaises(ValueError):
+                    packaging.load_profile(self.path, "local")
+        self.path.write_text(original, encoding="utf-8")
+
+    def test_missing_binary_on_disk_fails_closed(self):
+        """配置齐全但磁盘上单个编译产物缺失：构建以 OSError 失败关闭，不在打包时回退源码。"""
+        (self.root / self.profile["modules"][0]["binary"]).unlink()
+        analysis = SimpleNamespace(pure=[(m, "source.py", "PYMODULE") for m in PROFILES["local"]],
+                                   binaries=[], datas=[])
+        with self.assertRaises(OSError):
+            packaging.seal_analysis(analysis, "local", self.path)
+
+    def test_seal_requires_all_sensitive_modules_in_analysis(self):
+        """Analysis 缺少任一敏感模块即拒绝封包，防止 spec 漏配后静默退回纯 Python。"""
+        analysis = SimpleNamespace(pure=[(m, "source.py", "PYMODULE") for m in PROFILES["local"][1:]],
+                                   binaries=[], datas=[])
+        with self.assertRaises(ValueError):
+            packaging.seal_analysis(analysis, "local", self.path)
+
+    def test_archive_rejects_missing_profile_missing_pyd_and_source_residue(self):
+        """EXE 缺原生配置、缺单个扩展或残留敏感 .py 源码时拒绝，校验不降级通过。"""
+        data = {"app/native_profile.json": json.dumps(self.profile).encode()}
+        data.update({e["target"]: (self.root / e["binary"]).read_bytes() for e in self.profile["modules"]})
+
+        def archive(removed=(), extra=()):
+            toc = {n: None for n in data if n not in removed}
+            toc.update({n: None for n in extra})
+            toc["PYZ.pyz"] = None
+            return SimpleNamespace(toc=toc, extract=lambda name: data[name],
+                                   open_embedded_archive=lambda _: SimpleNamespace(toc={}))
+
+        with self.assertRaisesRegex(ValueError, "原生安全配置"):
+            verify_native_archive(archive(removed=("app/native_profile.json",)), "local")
+        with self.assertRaisesRegex(ValueError, "缺少敏感原生模块"):
+            verify_native_archive(archive(removed=(self.profile["modules"][0]["target"],)), "local")
+        with self.assertRaisesRegex(ValueError, "源码或字节码"):
+            verify_native_archive(archive(extra=(PROFILES["local"][0].replace(".", "/") + ".py",)), "local")
+
     def test_archive_rejects_same_name_python_fallback_and_bad_pyd(self):
         data = {"app/native_profile.json": json.dumps(self.profile).encode()}
         data.update({e["target"]: (self.root / e["binary"]).read_bytes() for e in self.profile["modules"]})
