@@ -4,7 +4,7 @@ title: "[任务] "
 body:
   - type: markdown
     attributes:
-      value: A/B 必须从最新 origin/dev 创建短期任务分支，PR base 为 dev。仅维护人可初始化/同步 dev、审查合并及晋升 master。计划卡编号不等于真实 Issue 号。
+      value: A/B 从最新 origin/dev 建 dev-a/<type>/<Issue号>-<功能> 或 dev-b/<type>/<Issue号>-<功能>，PR base 为 dev。每人最多一个待合并任务，合入后再同步并开新分支。维护人记录 dev-r*，开发方不改正式版本。计划卡编号不是 Issue 号。
   - type: dropdown
     id: change_type
     attributes:
