@@ -1,6 +1,11 @@
-# 桌面安全加固第一阶段（待发布）
+# 桌面安全加固第一阶段（1.2.0 已发布）
 
 作者：Zeng_weibo
+
+状态更新：2026-10-24。以下客户端能力已随 v1.2.0 发布；不是下一批重复开发任务。
+已完成源码回归、真实原生扩展回归及发行包组件检查，不等于真板故障/掉电验证。
+生产清单签名、Authenticode、Boot 验签和历史签发密钥轮换仍未实施。
+下一批任务规划见根目录 NEXT_SECURITY_PLAN.md；此文件不授权实际生产密钥操作。
 
 ## 范围和边界
 
@@ -81,8 +86,9 @@ Zig 0.16.0 试点出现原生字节常量加载崩溃，不使用该组合；旧
 - 原有 Local 注册、改密、延期、登录、烧录、回滚、Virtual CAN、加密审计测试保持通过。
 - Cloud 旧私钥迁移后旧许可证仍可解密登录，错误用户、损坏密文和写入故障不换钥。
 - 两版源代码回归及真实扩展路径回归分别运行，不用源码测试替代原生测试。
-- 试点 EXE 仅位于 build，通过 `--check-security-components` 检查，不登录或打开 CAN。
-- 用户确认更新日志前不修改 VERSION/CHANGELOG、不打正式包、不提交、不打标签、不推送。
+- 试点产物位于 build；正式 v1.2.0 EXE 位于各项目 dist 根目录。通过 `--check-security-components` 检查，不登录或打开 CAN。
+- 后续开发只走任务 PR → dev；代码提交/推送按任务授权，不等于发布授权。
+- 后续版本仍须先经用户确认日志，再修改 VERSION/CHANGELOG、发布和打标签；推送需明确授权。
 
 参考：[Nuitka 官方文档](https://nuitka.net/user-documentation/user-manual.html)、
 [DPAPI 官方说明](https://learn.microsoft.com/en-us/windows/win32/api/dpapi/nf-dpapi-cryptprotectdata)。

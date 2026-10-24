@@ -2,23 +2,24 @@
 
 ## 双机 Git 协作（先读）
 
-- 完整规范见根目录 `GIT_WORKFLOW.md`，角色职责与交接见 `HANDOFF.md`；GitHub Issues / PR 是跨电脑任务与审查记录的唯一协调中心。
-- 稳定主线保留 `master`，两台电脑统一远程别名为 `origin`；不要把远程别名与主分支名混淆。
-- 不直接向 `master` 提交或推送，不默认合并 PR，不开启自动合并。GitHub 服务端保护未启用时，这仍是必须遵守的操作约定，不代表已有技术门禁。
-- 新任务从最新 `origin/master` 创建独立短期分支：`<type>/<machine>/<issue>-<slug>`；machine 为 `a`、`b` 或 `review`。工具自动添加的 `codex/` 前缀允许保留，不改变分支类型。
+- 完整规范见根目录 `GIT_WORKFLOW.md`，角色职责与交接见 `HANDOFF.md`，下一批加固计划见 `NEXT_SECURITY_PLAN.md`；GitHub Issues / PR 是实际任务与审查记录的唯一协调中心。
+- `master` 是稳定主线，`dev` 是长期集成分支，远程为 `origin`。只有审查集成维护人可从 master 初始化/同步 dev，或处理另行授权的主线维护任务。
+- A/B 不直接向 `dev` 或 `master` 提交/推送，不合并 PR；不默认开启自动合并。当前仍为操作约定，不能声称服务端权限门禁已经启用。
+- A/B 新任务只能从最新 `origin/dev` 创建独立短期分支，PR 的 base 必须是 `dev`；禁止从 master、旧 dev 归档、另一人的分支起步或直接向 master 提 PR。格式为 `<type>/<machine>/<issue>-<slug>`；工具的 `codex/` 前缀可保留。
 - `feat` 只用于新增对外功能/能力；`fix` 只用于修复已有明确预期行为；纯结构调整用 `refactor`，文档用 `docs`，测试用 `test`，基础设施用 `chore`。规则初始化等经用户明确要求的基础设施任务可不带 Issue 号。
-- 一项 Issue 对应一条工作分支和一个 PR。不得创建长期 `feat/a`、`feat/b` 分支；A/B 只是命名前缀。`release/vX.Y.Z` 仅供统一发布，`archive/*` 只读。
+- 一项 Issue 对应一条工作分支和一个 PR。不得创建长期 `feat/a`、`feat/b` 分支；A/B 只是命名前缀。`release/vX.Y.Z` 仅供维护人从已验收 dev 准备统一发布，`archive/*` 只读。
 - 工作前先检查 `git status`。工作区有既有改动/暂存项时先保护现场，不自动 stash、reset、清理、覆盖、切换到不同代码基线或全部提交。
-- 提交遵循 Conventional Commits：`type(scope): 中文说明`，例如 `fix(auth): 修复授权到期判断`；所有新提交作者/提交者为 Zeng_weibo，不重写旧提交。
+- 提交遵循 Conventional Commits：`type(scope): 中文说明`，例如 `fix(auth): 修复授权到期判断`；本地新提交作者/提交者为 Zeng_weibo。GitHub 服务端合并的系统身份按平台记录，正文保留维护者署名；不改账号资料或重写历史来伪造平台身份。
 - 只暂存当前任务的明确文件；禁止 `git add .`、`git commit -a` 混入其他任务、私钥、数据库、EXE 或缓存。保留用户已有暂存项。
 - 开发按功能模块分工，不按 Local / Cloud 分工；公共烧录/设备逻辑的改动必须同时维护两版并运行一致性测试。共享热点文件（如两版 main_window.py）在 Issue 中明确由谁修改。
-- 任务开始前快进同步；进行中的分支优先 merge 最新 `origin/master`。共享/已推送分支不默认 rebase 或强推；只有用户明确授权且确认独占分支后才考虑 `--force-with-lease`，禁止普通 `--force`。
+- 任务开始前快进同步 dev；进行中的任务分支只同步最新 `origin/dev`，不自行合入 master。共享/已推送分支不默认 rebase/强推；只有用户明确授权且确认独占后才考虑 `--force-with-lease`，禁止普通 `--force`。
 - PR 写清 Issue、修改范围、验收条件、测试命令/结果、安全与兼容影响。审查针对具体 head SHA；后续代码变更必须复审。评论不等于批准，同一 GitHub 账号不能批准自己创建的 PR。
-- A/B 只开发、推送已授权的自身任务分支、提 PR/响应审查，不执行 PR 合并或主线 push。合并统一由审查集成方在获得用户授权后执行，使用 squash 和已审查 head SHA 约束；不使用 --admin/--auto、不顺带删除分支。
+- 合并统一由维护人在获用户授权后执行并绑定已审查 head SHA：短期任务 PR → dev 用 squash；长期 dev → master、非快进 master → dev 用 merge commit，禁止长期分支之间 squash。不使用 --admin/--auto、不顺带删除分支。
 - 交接必须包含 Issue/PR、基线/最新 head SHA、修改文件、验收/测试、风险/依赖与下一步。开发方写的“允许合并”不构成用户授权；本次文档不自动授权合并任何 PR。
 - 权限/密钥/数据库、CAN 写操作/固件、CI/发布、AGENTS.md 和协作治理等高风险变更先报用户确认，不能按提交前缀自动放行；共用 GitHub 身份下这些是操作约定，不是技术隔离。
-- 发布版本统一管理：开发分支不运行 prepare/release、不单独修改 VERSION、CHANGELOG 或打正式标签；先让用户确认日志，再由发布负责人建立发布 PR。合并后仅在干净主线、确认发布白名单无改动时运行 release，避免旧工具在主线上自动创建提交。
-- 旧 dev/master2/备份分支不再作为新任务起点。归档只改本地分支名、保留全部提交；不自动推送 archive/*，不删除远端旧分支，不合并来源不明的历史备份。
+- 发布统一管理：A/B 不运行 prepare/release、不单独改 VERSION/CHANGELOG 或打正式标签。用户确认日志后，维护人从已验收 dev 建 release 分支，版本 PR 先入 dev，再以 dev → master 的晋升 PR 集成；仅在干净 master 且白名单无改动时构建发布。
+- 晋升后 master → dev 能快进则由维护人非强制快进同步，否则走保留历史的同步 PR；dev 有新工作时不能 reset/强推成 master。
+- `archive/dev` 保留旧 dev 的历史位置；重新启用的 dev 必须以最新 master 无损初始化。其他归档分支不作为任务起点，不自动推送/删除或整分支合回。
 - 持有仓库访问权意味着可能访问历史中的敏感文件；不得将仓库改为公开，不向 CI 或不可信 PR 提供管理员私钥/生产数据，不在管理员日常工作区直接运行不可信 PR 代码。
 
 ## 桌面发布规则

@@ -1,7 +1,10 @@
 name: 双机开发任务
-description: 明确分支类型、执行电脑、允许改动文件和验收条件
+description: A/B 只能从 dev 建任务分支并向 dev 提 PR，明确范围与验收条件
 title: "[任务] "
 body:
+  - type: markdown
+    attributes:
+      value: A/B 必须从最新 origin/dev 创建短期任务分支，PR base 为 dev。仅维护人可初始化/同步 dev、审查合并及晋升 master。计划卡编号不等于真实 Issue 号。
   - type: dropdown
     id: change_type
     attributes:
@@ -67,7 +70,7 @@ body:
       options:
         - label: 本任务不允许提交私钥、用户数据库、许可证、EXE 或缓存
           required: true
-        - label: 完成后提交 PR，不直接推送 master，不自行发布版本
+        - label: 仅从 origin/dev 建任务分支并向 dev 提 PR，不直接推送 dev/master，不自行发布
           required: true
         - label: 开发方不执行 PR 合并，按 HANDOFF.md 交接，由获用户授权的审查集成方处理
           required: true
