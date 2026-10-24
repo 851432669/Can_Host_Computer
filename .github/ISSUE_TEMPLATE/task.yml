@@ -69,3 +69,5 @@ body:
           required: true
         - label: 完成后提交 PR，不直接推送 master，不自行发布版本
           required: true
+        - label: 开发方不执行 PR 合并，按 HANDOFF.md 交接，由获用户授权的审查集成方处理
+          required: true

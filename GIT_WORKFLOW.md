@@ -2,6 +2,8 @@
 
 维护者：Zeng_weibo。适用仓库：私有 `851432669/Can_Host_Computer`。
 
+A/B 的职责、交付格式、依赖交接和审查方合并步骤见 [HANDOFF.md](HANDOFF.md)。
+
 ## 1. 稳定主线与分支树
 
 保留现有 `master`，不额外创建 `main` 或长期开发主线；本机远程别名由原 `main` 统一为 `origin`。
@@ -143,6 +145,9 @@ git merge origin/master
 没有独立审查身份时，先做代码审查评论，由用户确认合并，不伪造强制审查已完成。
 
 推荐确认后使用 squash merge，一个任务形成一个清晰提交；用户未授权时不自动合并/关闭 Issue。
+开发 A/B 只负责分支和 PR，不执行合并。合并执行统一交给审查集成方，先核实用户授权，再将已审查完整 SHA
+传给 `gh pr merge --squash --match-head-commit`；不使用 --admin/--auto，不默认删除任务分支。
+详细前置条件见 HANDOFF.md；head SHA 相同或显示 CLEAN 不能代替集成测试与风险确认。
 新提交或解决冲突后，旧结论不能直接沿用。合并后两台电脑开始下一任务前重新同步 master。
 删除已合并分支需另行确认，先核对 PR 和剩余提交；squash 后 `git branch --merged` 不能单独证明可删。
 
