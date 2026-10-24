@@ -3,6 +3,7 @@
 - Issue：填写真实编号（有明确关联时使用 `Closes #编号`，不要引用示例任务）
 - 执行电脑：A / B / 发布审查维护人
 - 类型：feat / fix / refactor / docs / test / chore / release
+- A/B 分支：dev-a/<type>/<Issue号>-<功能> 或 dev-b/<type>/<Issue号>-<功能>（均从最新 dev 起步）
 - 目标分支：dev（A/B 任务）；master 仅供维护人执行 dev 晋升 PR
 - 合并方式：任务 → dev 为 squash；长期 dev → master / master → dev 为 merge commit
 
@@ -34,6 +35,14 @@
 - [ ] 请求审查的是当前最新提交，后续代码变更会重新审查
 - [ ] A/B 任务只从 origin/dev 建分支、PR 以 dev 为 base，未直接提交/推送 dev 或 master
 - [ ] 晋升或主线同步仅由维护人处理，不把任务 PR 直接合入 master
+- [ ] 每个 agent 最多一个待合并任务，本 PR 合入后才同步 dev 并建下一任务分支
+
+## 开发集成说明草稿（先交用户确认，由维护人写入 dev-r* 标签）
+
+- 改动摘要 / 关联 Issue、PR / 执行方：
+- 测试结果、未测项与风险 / 下一步：
+- 已确认的开发说明与用户授权来源：
+- dev 集成编号 / 合入 SHA：仅维护人合并后填写，不是正式 EXE 版本
 
 ## 审查记录（审查人填写）
 

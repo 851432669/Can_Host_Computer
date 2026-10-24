@@ -12,10 +12,10 @@ A/B 的职责、交付格式、依赖交接和审查方合并步骤见 [HANDOFF.
 ```text
 origin/master                         稳定主线：A/B 不从这里建任务分支
 └── origin/dev                        维护人从 master 初始化，日常开发集成
-    ├── feat/a/<issue>-<slug>          A：从 dev 建分支 → PR → dev
-    ├── fix/a/<issue>-<slug>           A：从 dev 建分支 → PR → dev
-    ├── feat/b/<issue>-<slug>          B：从 dev 建分支 → PR → dev
-    ├── fix/b/<issue>-<slug>           B：从 dev 建分支 → PR → dev
+    ├── dev-a/feat/<issue>-<slug>      A：每项新能力 → PR → dev
+    ├── dev-a/fix/<issue>-<slug>       A：每项修复 → PR → dev
+    ├── dev-b/test/<issue>-<slug>      B：每项测试 → PR → dev
+    ├── dev-b/fix/<issue>-<slug>       B：每项修复 → PR → dev
     └── release/vX.Y.Z                维护人从已验收 dev 准备版本 PR → dev
 
 dev ── 晋升 PR（merge commit）──> master ──> 正式 EXE / 标签
@@ -25,9 +25,9 @@ archive/*                            仅本地历史归档，不参与日常合�
 vX.Y.Z                               标签，不是开发分支，不覆盖
 ```
 
-上图是命名规划，不是预先创建这些空分支。`feat/a` 等目录前缀本身不得成为永久分支。
+上图是命名规划，不预先创建空分支；dev-a/dev-b 本身也不创建为永久分支，以免与任务路径冲突。
 每项任务建立一条完整分支；A/B 共用 dev，不额外建立各自的长期开发主线。
-工具生成 `codex/feat/a/...` 等前缀时允许保留，其余规则一致。
+工具生成 codex/dev-a/... 等前缀可保留；已有 dev 时不使用 dev/a/... 名称。已合并旧命名保留，不重写历史。
 A/B 不从 master 起步、不同人分支之间不自行串接，开发 PR 不以 master 为 base。
 只有维护人可从 master 初始化/同步 dev 或处理用户另行授权的主线维护；不代表 A/B 获得同样权限。
 
@@ -63,14 +63,14 @@ A/B 不从 master 起步、不同人分支之间不自行串接，开发 PR 不�
 紧急修复仍建 fix 分支并优先审查，不获得直接推送 master 的特权。
 破坏兼容的改动须明确声明 `BREAKING CHANGE`，先经用户确认，不因类型名自动决定版本。
 
-分支格式：`<type>/<machine>/<issue>-<slug>`，machine 为 `a`、`b` 或发布/审查维护人 `review`。
+开发分支：`dev-<machine>/<type>/<issue>-<slug>`，machine 为 a/b；维护人使用 codex/<type>/review/<slug>。
 slug 使用小写英文和连字符；Issue 号写纯数字。以下数字均为示例，不是已创建的任务：
 
 ```text
-feat/a/12-ticket-center
-fix/b/13-login-timeout
-refactor/a/14-device-controller
-docs/b/15-cloud-guide
+dev-a/feat/12-ticket-center
+dev-b/fix/13-login-timeout
+dev-a/refactor/14-device-controller
+dev-b/docs/15-cloud-guide
 codex/chore/review/git-collaboration  本次协作规则初始化，无需虚构 Issue
 release/v1.2.1                      版本由发布负责人决定，不能照抄创建
 ```
@@ -82,11 +82,12 @@ release/v1.2.1                      版本由发布负责人决定，不能照�
 - 按功能和明确文件范围切分任务；当前加固批次的 A/B 分工见 NEXT_SECURITY_PLAN.md。公共逻辑同时维护 Local、Cloud，不按两个版本分工。
 - 对 main_window.py、协议定义、VERSION 等共享热点指定负责人，不能认为不同模块必然没有冲突。
 - PR 小而完整，一项 Issue 一个 PR；发现范围外问题先另报，不顺手扩展或重写整个模块。
+- 每个 agent 最多一个待合并任务；合入 dev 后同步再开下一分支，不在旧任务继续开发。轮次验收前不领取下一轮。
 - 提交示例：`feat(ui): 新增工单查询入口`、`fix(auth): 修复授权到期判断`、`docs(workflow): 明确双机合并规则`。
 - 本地新提交作者和提交者统一 Zeng_weibo；GitHub 服务端合并保留平台系统身份，正文保留维护者署名，不伪造或重写平台历史。
 - 只 add 明确的任务文件，提交前逐项核对 staged diff。不要复制本机账号库、密钥或 EXE 给另一电脑。
 
-两台电脑各自克隆仓库，不共享 `.git`，不要用网盘同步运行中的工作区。
+两台电脑各自 clone；同机不同 agent 用独立 worktree，可共享 Git 历史，不共享工作目录/暂存区/运行数据。不用网盘同步工作区。
 首次只配置本仓库，不修改全局设置：
 
 ```powershell
@@ -110,7 +111,7 @@ git fetch origin
 git switch dev
 # 本机尚无 dev 时，改用 git switch -c dev --track origin/dev。
 git pull --ff-only origin dev
-git switch --no-track -c feat/a/12-ticket-center origin/dev
+git switch --no-track -c dev-a/feat/12-ticket-center origin/dev
 git rev-parse origin/dev
 # 在交接里保存实际起点 dev SHA。
 
@@ -120,8 +121,8 @@ git diff --cached
 git commit -m "feat(ui): 新增工单查询入口"
 
 # 仅用户授权推送/开 PR 后执行：
-git push -u origin feat/a/12-ticket-center
-gh pr create --base dev --head feat/a/12-ticket-center
+git push -u origin dev-a/feat/12-ticket-center
+gh pr create --base dev --head dev-a/feat/12-ticket-center
 ```
 
 PR 描述关联真实 Issue，例如 `Refs #12`；非默认 dev 分支合并不保证自动关闭 Issue。
@@ -163,6 +164,7 @@ git merge origin/dev
 两者都必须加 `--match-head-commit`；不使用 --admin/--auto、不默认删除分支。
 详细前置条件见 HANDOFF.md；head SHA 相同或显示 CLEAN 不能代替集成测试与风险确认。
 新提交或解决冲突后，旧结论不能直接沿用。A/B 下次任务前同步 dev，不因 dev 通过测试就直接发布。
+每个任务 PR 合入 dev 后维护人记录递增 dev-r* 附注标签，规则、说明模板与读取方式见 DEV_INTEGRATION.md；A/B 不改公共版本文件。
 晋升后维护人核对 master 已包含已审查 dev 提交，再将 master 同步回 dev；若 dev 已有新工作，禁止强推/reset。
 删除已合并分支需另行确认，先核对 PR 和剩余提交；squash 后 `git branch --merged` 不能单独证明可删。
 
