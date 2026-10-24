@@ -1,0 +1,71 @@
+name: 双机开发任务
+description: 明确分支类型、执行电脑、允许改动文件和验收条件
+title: "[任务] "
+body:
+  - type: dropdown
+    id: change_type
+    attributes:
+      label: 任务类型
+      description: feat 是新增能力，fix 是修复已有预期行为；不在开发任务里自行升级发布版本
+      options:
+        - feat（新增功能）
+        - fix（修复问题）
+        - refactor（内部重构）
+        - docs（文档）
+        - test（测试）
+        - chore（基础设施）
+    validations:
+      required: true
+  - type: dropdown
+    id: machine
+    attributes:
+      label: 指定执行方
+      description: 指定一个执行方，不同时让两台电脑重复开发
+      options:
+        - A 电脑
+        - B 电脑
+        - 发布/审查维护人
+    validations:
+      required: true
+  - type: textarea
+    id: requirement
+    attributes:
+      label: 需求与当前问题
+      description: 写清当前行为、预期行为；缺陷应补充复现步骤
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: 允许改动的文件或模块
+      description: 写出共享热点文件的负责人；公共逻辑应覆盖 Local 和 Cloud
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: 验收条件
+      description: 用可验证的条目说明怎样才算完成
+    validations:
+      required: true
+  - type: textarea
+    id: tests
+    attributes:
+      label: 必须运行的测试
+      description: 区分源码、原生、服务器或真板测试，未具备条件时明确说明
+    validations:
+      required: true
+  - type: textarea
+    id: dependencies
+    attributes:
+      label: 依赖与冲突风险
+      description: 关联真实 Issue/PR；没有依赖请填写无，不直接合并别人的未审查分支
+  - type: checkboxes
+    id: boundary
+    attributes:
+      label: 边界确认
+      options:
+        - label: 本任务不允许提交私钥、用户数据库、许可证、EXE 或缓存
+          required: true
+        - label: 完成后提交 PR，不直接推送 master，不自行发布版本
+          required: true

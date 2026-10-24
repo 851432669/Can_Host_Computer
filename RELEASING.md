@@ -10,6 +10,13 @@
 
 ## 日常发布
 
+双机协作规则见根目录 `GIT_WORKFLOW.md`。当前默认主线仍为 `master`，远程统一为 `origin`。
+开发 agent 只交付功能/修复 PR，不分别升级版本或发布。
+下列 prepare 命令由发布负责人在 `release/vX.Y.Z` 分支、用户确认日志后执行；版本/日志先通过发布 PR 合入主线。
+release 仅在已同步、干净的主线且发布白名单无改动时执行，此时复用合并后的 HEAD，不产生主线提交。
+若 `changed_sources()` 非空，停止并先通过 PR 集成，不能利用旧 release 的自动提交能力绕过审查。
+本节是流程约束，不代表 GitHub 分支保护或自动合并已经启用。
+
 在仓库根目录 PowerShell 运行（也可将 python 换为安装的完整路径）：
 
 ```powershell
