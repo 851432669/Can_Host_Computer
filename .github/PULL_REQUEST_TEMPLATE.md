@@ -3,7 +3,8 @@
 - Issue：填写真实编号（有明确关联时使用 `Closes #编号`，不要引用示例任务）
 - 执行电脑：A / B / 发布审查维护人
 - 类型：feat / fix / refactor / docs / test / chore / release
-- 目标分支：master
+- 目标分支：dev（A/B 任务）；master 仅供维护人执行 dev 晋升 PR
+- 合并方式：任务 → dev 为 squash；长期 dev → master / master → dev 为 merge commit
 
 ## 改动与范围
 
@@ -11,7 +12,7 @@
 - 明确修改的模块与文件：
 - 未纳入本次的工作：
 - 是否涉及另一 PR 或共享热点文件：
-- 起点 master SHA / 当前待审查 head SHA：
+- 起点 origin/dev SHA / 当前待审查 head SHA（维护人晋升另填实际 base/head）：
 - 交接记录（按 HANDOFF.md 填写风险、依赖和下一步）：
 
 ## 验收与测试
@@ -31,6 +32,8 @@
 - [ ] 非发布 PR 未擅自升级 VERSION/CHANGELOG 或打正式标签
 - [ ] 已说明测试与风险，没有把模型/源码检查冒充真机验证
 - [ ] 请求审查的是当前最新提交，后续代码变更会重新审查
+- [ ] A/B 任务只从 origin/dev 建分支、PR 以 dev 为 base，未直接提交/推送 dev 或 master
+- [ ] 晋升或主线同步仅由维护人处理，不把任务 PR 直接合入 master
 
 ## 审查记录（审查人填写）
 

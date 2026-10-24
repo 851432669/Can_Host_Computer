@@ -10,10 +10,12 @@
 
 ## 日常发布
 
-双机协作规则见根目录 `GIT_WORKFLOW.md`。当前默认主线仍为 `master`，远程统一为 `origin`。
-开发 agent 只交付功能/修复 PR，不分别升级版本或发布。
-下列 prepare 命令由发布负责人在 `release/vX.Y.Z` 分支、用户确认日志后执行；版本/日志先通过发布 PR 合入主线。
-release 仅在已同步、干净的主线且发布白名单无改动时执行，此时复用合并后的 HEAD，不产生主线提交。
+双机协作规则见根目录 `GIT_WORKFLOW.md`。master 为稳定主线，dev 为开发集成分支，远程为 origin。
+A/B 只能从最新 origin/dev 建任务分支，PR → dev，不分别升级版本或发布，不从 master 开发。
+下列 prepare 由维护人在用户确认日志后、从已验收 dev 建立的 `release/vX.Y.Z` 分支执行。
+版本/日志 PR 先合入 dev，再通过 dev → master 晋升 PR（merge commit）进入主线。
+release 仅在已同步、干净的 master 且发布白名单无改动时执行，此时复用 HEAD，不产生主线提交。
+晋升后维护人将 master 非强制同步回 dev；若 dev 已有新工作，走保留历史的同步 PR，不覆盖。
 若 `changed_sources()` 非空，停止并先通过 PR 集成，不能利用旧 release 的自动提交能力绕过审查。
 本节是流程约束，不代表 GitHub 分支保护或自动合并已经启用。
 
@@ -67,7 +69,7 @@ build 仅构建，不提交或打标签，不视为正式发布；已有 EXE 禁
 本次白名单保护后续提交，不会自动删除旧历史中的文件。当前仓库不要公开或推送到公共远端。
 历史清理与签发密钥轮换需要单独规划，不要直接删除正在使用的私钥。
 
-## 原生试点及离线完整性校验（待发布）
+## 原生编译及离线完整性校验（1.2.0 已发布）
 
 本阶段说明及边界见 `Tools/ReleaseManager/SECURITY_PHASE1.md`。
 在仓库根目录安装固定版本的隔离工具链，不修改全局 Python：

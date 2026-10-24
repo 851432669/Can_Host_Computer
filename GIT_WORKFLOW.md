@@ -6,25 +6,30 @@ A/B 的职责、交付格式、依赖交接和审查方合并步骤见 [HANDOFF.
 
 ## 1. 稳定主线与分支树
 
-保留现有 `master`，不额外创建 `main` 或长期开发主线；本机远程别名由原 `main` 统一为 `origin`。
+保留 `master` 作为稳定主线，启用长期 `dev` 作为 A/B 唯一开发集成入口；本机远程别名统一为 `origin`。
 远程别名重命名只影响本机 Git 配置，不改变 GitHub 仓库、默认分支或提交历史。
 
 ```text
-origin/master                         稳定主线：只通过 PR 集成
-├── feat/a/<issue>-<slug>              A 电脑：新增功能 → PR → master
-├── fix/a/<issue>-<slug>               A 电脑：修复问题 → PR → master
-├── feat/b/<issue>-<slug>              B 电脑：新增功能 → PR → master
-├── fix/b/<issue>-<slug>               B 电脑：修复问题 → PR → master
-├── docs|test|refactor|chore/...       其他单一职责任务 → PR → master
-└── release/vX.Y.Z                    统一版本/日志 PR → master → EXE 与标签
+origin/master                         稳定主线：A/B 不从这里建任务分支
+└── origin/dev                        维护人从 master 初始化，日常开发集成
+    ├── feat/a/<issue>-<slug>          A：从 dev 建分支 → PR → dev
+    ├── fix/a/<issue>-<slug>           A：从 dev 建分支 → PR → dev
+    ├── feat/b/<issue>-<slug>          B：从 dev 建分支 → PR → dev
+    ├── fix/b/<issue>-<slug>           B：从 dev 建分支 → PR → dev
+    └── release/vX.Y.Z                维护人从已验收 dev 准备版本 PR → dev
+
+dev ── 晋升 PR（merge commit）──> master ──> 正式 EXE / 标签
+master ── 维护人快进或同步 PR ──> dev
 
 archive/*                            仅本地历史归档，不参与日常合并
 vX.Y.Z                               标签，不是开发分支，不覆盖
 ```
 
 上图是命名规划，不是预先创建这些空分支。`feat/a` 等目录前缀本身不得成为永久分支。
-每项任务建立一条完整分支；不要让两台电脑长期各自维护一条分叉主线。
+每项任务建立一条完整分支；A/B 共用 dev，不额外建立各自的长期开发主线。
 工具生成 `codex/feat/a/...` 等前缀时允许保留，其余规则一致。
+A/B 不从 master 起步、不同人分支之间不自行串接，开发 PR 不以 master 为 base。
+只有维护人可从 master 初始化/同步 dev 或处理用户另行授权的主线维护；不代表 A/B 获得同样权限。
 
 ## 2. 本次旧分支整理记录（2026-10-24）
 
@@ -37,7 +42,9 @@ vX.Y.Z                               标签，不是开发分支，不覆盖
 | backup-before-large-file-cleanup | archive/backup-before-large-file-cleanup | 仍有 2 个主线外提交，必须保留 |
 
 独有提交不代表该分支更适合当前产品，不能直接整分支合回主线。
-远端旧 `origin/dev` 暂时保留并停用，不删除、不改写；归档分支不自动推送到远端。
+上述表格记录第一次归档时的历史位置。现按用户新要求重新启用 dev：确认旧 dev 是 master 的祖先后，
+将其非强制快进到最新 master；原 78ebe1b 位置仍由 archive/dev 保留，不删除或改写独有提交。
+今后 A/B 只使用重新初始化并持续集成的 origin/dev，不使用 archive/dev。归档分支不自动推送到远端。
 本机已归档分支只重命名，不删除提交；如确需恢复，可在确认目标名空闲后反向 `git branch -m`。
 本次不移动历史标签，不修改用户已有业务改动、暂存文档、数据库、私钥或 EXE。
 
@@ -72,11 +79,11 @@ release/v1.2.1                      版本由发布负责人决定，不能照�
 
 - GitHub Issue 写清：执行电脑、需求、允许改动文件、验收条件、测试、依赖 Issue/PR。
 - 领取前检查是否已有对应分支/PR，按用户分配的 machine 处理；不要重复领取或替另一电脑改代码。
-- 按 auth/UI/设备协议等功能切分任务，公共逻辑同时维护 Local、Cloud；不要一台只改 Local、另一台只改 Cloud。
+- 按功能和明确文件范围切分任务；当前加固批次的 A/B 分工见 NEXT_SECURITY_PLAN.md。公共逻辑同时维护 Local、Cloud，不按两个版本分工。
 - 对 main_window.py、协议定义、VERSION 等共享热点指定负责人，不能认为不同模块必然没有冲突。
 - PR 小而完整，一项 Issue 一个 PR；发现范围外问题先另报，不顺手扩展或重写整个模块。
 - 提交示例：`feat(ui): 新增工单查询入口`、`fix(auth): 修复授权到期判断`、`docs(workflow): 明确双机合并规则`。
-- 新提交作者和提交者统一 Zeng_weibo；机器身份写在分支和 Issue 中，不借此改作者名。
+- 本地新提交作者和提交者统一 Zeng_weibo；GitHub 服务端合并保留平台系统身份，正文保留维护者署名，不伪造或重写平台历史。
 - 只 add 明确的任务文件，提交前逐项核对 staged diff。不要复制本机账号库、密钥或 EXE 给另一电脑。
 
 两台电脑各自克隆仓库，不共享 `.git`，不要用网盘同步运行中的工作区。
@@ -100,9 +107,12 @@ git config --local user.email 851432669@qq.com
 git status --short
 # 必须先确认工作区干净；有既有改动时停下处理，不自动 stash/reset/清理。
 git fetch origin
-git switch master
-git pull --ff-only origin master
-git switch -c feat/a/12-ticket-center origin/master
+git switch dev
+# 本机尚无 dev 时，改用 git switch -c dev --track origin/dev。
+git pull --ff-only origin dev
+git switch --no-track -c feat/a/12-ticket-center origin/dev
+git rev-parse origin/dev
+# 在交接里保存实际起点 dev SHA。
 
 # 完成当前任务并通过相应测试后，只暂存明确文件：
 git add -- path/to/changed-file.py
@@ -111,10 +121,11 @@ git commit -m "feat(ui): 新增工单查询入口"
 
 # 仅用户授权推送/开 PR 后执行：
 git push -u origin feat/a/12-ticket-center
-gh pr create --base master --head feat/a/12-ticket-center
+gh pr create --base dev --head feat/a/12-ticket-center
 ```
 
-PR 描述关联真实 Issue，例如 `Closes #12`；不要对示例编号执行关闭。
+PR 描述关联真实 Issue，例如 `Refs #12`；非默认 dev 分支合并不保证自动关闭 Issue。
+需要随晋升关闭时再在 master 的晋升 PR 关联真实完成任务，不对示例编号执行关闭。
 每条有写操作的命令失败后立即停止，不能继续执行下一步掩盖错误。
 
 分支开发期间同步主线：
@@ -122,10 +133,11 @@ PR 描述关联真实 Issue，例如 `Closes #12`；不要对示例编号执行�
 ```powershell
 git status --short
 git fetch origin
-git merge origin/master
+git merge origin/dev
 ```
 
-此时应在自己的任务分支，并先处理未提交改动。冲突不能按“全部取我的/对方的”粗暴覆盖。
+此时应在自己的任务分支，并先处理未提交改动。A/B 不执行 merge origin/master，也不向 dev/master 推送。
+冲突不能按“全部取我的/对方的”粗暴覆盖。Git 不保存建分支命令；dev/master 同 SHA 时无法据历史区分命令，仍须遵守 dev 起点约定并记录基线。
 已经推送/共享的分支优先 merge，不默认 rebase。只有用户明确授权且确认独占后才使用
 `--force-with-lease`；普通 `--force` 禁止。审查后有代码变更，必须再次测试和复审。
 
@@ -144,11 +156,14 @@ git merge origin/master
 审查结论记录具体 PR head SHA。`--comment` 不等于 `--approve`；同一 GitHub 账号不能正式批准自己创建的 PR。
 没有独立审查身份时，先做代码审查评论，由用户确认合并，不伪造强制审查已完成。
 
-推荐确认后使用 squash merge，一个任务形成一个清晰提交；用户未授权时不自动合并/关闭 Issue。
-开发 A/B 只负责分支和 PR，不执行合并。合并执行统一交给审查集成方，先核实用户授权，再将已审查完整 SHA
-传给 `gh pr merge --squash --match-head-commit`；不使用 --admin/--auto，不默认删除任务分支。
+短期任务 PR → dev 使用 squash，一个任务形成一个清晰提交；用户未授权时不自动合并/关闭 Issue。
+维护人审查集成后的 dev，再以 dev → master 晋升 PR 使用 merge commit，不能对这两条长期分支反复 squash。
+非快进 master → dev 的同步 PR 同样使用 merge commit，保留共同祖先；可快进时维护人只做非强制同步。
+开发 A/B 不执行任何 PR 合并。维护人核实授权后，按目标选择 `gh pr merge --squash` 或 `--merge`，
+两者都必须加 `--match-head-commit`；不使用 --admin/--auto、不默认删除分支。
 详细前置条件见 HANDOFF.md；head SHA 相同或显示 CLEAN 不能代替集成测试与风险确认。
-新提交或解决冲突后，旧结论不能直接沿用。合并后两台电脑开始下一任务前重新同步 master。
+新提交或解决冲突后，旧结论不能直接沿用。A/B 下次任务前同步 dev，不因 dev 通过测试就直接发布。
+晋升后维护人核对 master 已包含已审查 dev 提交，再将 master 同步回 dev；若 dev 已有新工作，禁止强推/reset。
 删除已合并分支需另行确认，先核对 PR 和剩余提交；squash 后 `git branch --merged` 不能单独证明可删。
 
 当前没有启用完整的服务端保护/必需 CI，本文件是协作约定而非技术门禁。
@@ -159,12 +174,13 @@ git merge origin/master
 
 1. 开发 PR 不修改 VERSION/CHANGELOG、不生成正式标签，也不自动发布 EXE。
 2. 功能 PR 集成后，由发布负责人汇总批次：fix 对应 patch，feat 通常 minor，破坏兼容通常 major；同批取最高影响级别。
-3. 先把最终更新日志交给用户确认，确认后从最新 master 创建 `release/vX.Y.Z`。
-4. 在发布分支运行一次 `prepare`，提交版本元数据和确认后的日志，开发布 PR 并审查。
-5. 发布 PR 合并后，在干净、同步后的 master 核对发布白名单无改动，再运行 `release`。
+3. 先把最终更新日志交给用户确认，确认后维护人从已验收 dev 创建 `release/vX.Y.Z`。
+4. 在发布分支运行一次 `prepare`，版本元数据和确认后的日志先经 PR 合入 dev。
+5. 对 dev → master 晋升 PR 进行最终集成审查，使用 merge commit；合并后在干净 master 核对白名单无改动，再运行 `release`。
 6. 当前 release 工具在有白名单改动时会自动提交，不能用它绕过发布 PR；无改动时它复用 HEAD，构建并打标签。
 7. 全量/原生回归、EXE 校验全部成功后，才发布标签；推送标签需用户明确授权，不直接推送 master。
 8. VERSION、EXE、文件属性和标签一致；正式 EXE 仍平铺 dist，保留版本号，不覆盖已有文件。
+9. 晋升后将 master 非强制同步回 dev，避免下轮重复提交；dev 若已前进，走保留历史的同步 PR。
 
 ```powershell
 # 发布负责人在同步后的 master、确认工作区和暂存区干净后只读检查：
@@ -173,3 +189,5 @@ python -c "from Tools.ReleaseManager.git_release import changed_sources; print(c
 ```
 
 协作规范本身的文档修改不自动增加桌面软件版本。本次仍保留 VERSION=1.2.0，不打新发布标签。
+
+长期分支合并方法依据：[Git FAQ](https://git-scm.com/docs/gitfaq)、[GitHub PR 合并说明](https://docs.github.com/en/pull-requests/reference/pull-request-merges)。
