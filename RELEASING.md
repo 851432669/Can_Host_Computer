@@ -87,6 +87,8 @@ python Tools/ReleaseManager/cli.py test-native cloud
 
 源码回归不代替原生回归。后续 build/release 会编译敏感模块，并在原生全量回归通过后打包。
 缺少工具链或模块校验失败则停止，不回退 Python；普通用户使用 EXE 不需要安装这些工具。
+构建缓存按产品、模块及源码指纹隔离，并禁用跨模块编译对象缓存；链接后核对实际嵌入常量与本次生成数据。
+编译中间文件仅留在根 build，禁止加入客户端 dist 或提交 Git。编译成功不替代常量核对及真实原生回归。
 `--check-security-components` 仅检查客户端发行包，不登录、不连接服务器、不打开 CAN。
 
 对已有清单作只读校验：

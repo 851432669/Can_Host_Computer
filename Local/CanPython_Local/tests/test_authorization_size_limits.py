@@ -12,7 +12,7 @@ import unittest
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import mock_open, patch
 
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
@@ -125,6 +125,16 @@ class AuthorizationSizeLimitTests(unittest.TestCase):
                 else:
                     with self.assertRaisesRegex(ValueError, "授权文件过大"):
                         read_authorization_limited(target)
+
+    def test_actual_read_request_is_bounded_even_if_stat_is_small(self):
+        """监视真实 read 参数，整份读完再判断大小的退化实现必须被本用例发现。"""
+        cap = MAX_AUTHORIZATION_FILE_BYTES
+        stream = mock_open(read_data=b"x" * (cap + 2))
+        with patch("app.auth.input_limits.open", stream, create=True), patch.object(
+                Path, "stat", return_value=SimpleNamespace(st_size=1)):
+            with self.assertRaisesRegex(ValueError, "授权文件过大"):
+                read_authorization_limited(Path("synthetic.json"))
+        stream().read.assert_called_once_with(cap + 1)
 
 
 if __name__ == "__main__":

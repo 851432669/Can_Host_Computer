@@ -14,6 +14,7 @@ from .git_release import commit_id
 from .integrity import file_hash
 from .native_build import compile_product
 from .native_archive import verify_native_archive
+from .test_environment import isolated_test_environment
 
 
 def build_product(product):
@@ -27,10 +28,10 @@ def build_product(product):
     env = os.environ.copy()
     if native_manifest:
         env["CAN_NATIVE_MANIFEST"] = str(native_manifest)
-        test_environment = dict(env, QT_QPA_PLATFORM="offscreen")
         # 原生加载成功不等于行为一致；同一套全量回归通过后才允许打入发行 EXE。
-        subprocess.run([sys.executable, "-m", "Tools.ReleaseManager.native_test", product],
-                       cwd=ROOT, env=test_environment, check=True)
+        with isolated_test_environment() as test_environment:
+            subprocess.run([sys.executable, "-m", "Tools.ReleaseManager.native_test", product],
+                           cwd=ROOT, env=test_environment, check=True)
     # 先解析 Git 绝对路径，再隔离 PATH；spec 读取提交号时仍能找到 Git。
     git_executable = shutil.which("git")
     if not git_executable:

@@ -9,16 +9,13 @@ import unittest
 import uuid
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from unittest.mock import patch
 
-from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 from app.auth.crypto import AUTHORIZATION_FORMAT, canonical_json
 from app.auth.service import LocalAuthorizationService
 from app.auth.store import LocalAuthStore
-
-
-ROOT = Path(__file__).resolve().parents[1]
-PRIVATE_KEY = ROOT.parent / "LocalAuthAdmin" / "keys" / "admin_private_key.pem"
 
 
 def utc_text(value: datetime) -> str:
@@ -27,9 +24,11 @@ def utc_text(value: datetime) -> str:
 
 class LocalAuthorizationFlowTest(unittest.TestCase):
     def setUp(self) -> None:
-        self.private_key = serialization.load_pem_private_key(
-            PRIVATE_KEY.read_bytes(), password=None
-        )
+        """仅注入本用例临时签发公钥，完整授权流程不再读取真实管理员私钥。"""
+        self.private_key = Ed25519PrivateKey.generate()
+        verifier = patch("app.auth.crypto.load_public_key", return_value=self.private_key.public_key())
+        verifier.start()
+        self.addCleanup(verifier.stop)
         self.temp = tempfile.TemporaryDirectory()
         database = Path(self.temp.name) / "auth.db"
         self.service = LocalAuthorizationService(LocalAuthStore(database))

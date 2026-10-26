@@ -8,6 +8,7 @@ import sys
 from .config import ROOT, PROJECTS
 from .integrity import file_hash
 from .native_profile import PROFILES, TOOL_VERSIONS
+from .native_constants import verify_embedded_constants
 
 
 def tool_environment():
@@ -43,23 +44,29 @@ def compile_product(product):
     for module in modules:
         source = source_root / (module.replace(".", "/") + ".py")
         source_digest = file_hash(source)
+        # 每模块/源码指纹独享编译缓存；C23 #embed 内容不能被其他模块的同名C文件缓存替代。
+        cache = ROOT / "build/native-cache-isolated" / product / module / source_digest
+        module_environment = dict(environment, NUITKA_CACHE_DIR=str(cache / "nuitka"),
+                                  ZIG_GLOBAL_CACHE_DIR=str(cache / "zig-global"),
+                                  ZIG_LOCAL_CACHE_DIR=str(cache / "zig-local"))
         directory = output / module.replace(".", "/")
         directory.mkdir(parents=True, exist_ok=True)
         log = directory / "compile.log"
         with log.open("w", encoding="utf-8") as stream:
             subprocess.run([sys.executable, "-m", "nuitka", "--mode=module", "--zig",
-                "--nofollow-imports", "--no-pyi-file", "--remove-output",
+                "--nofollow-imports", "--no-pyi-file", "--disable-ccache",
                 "--output-dir=" + str(directory), str(source)], cwd=ROOT,
-                env=environment, stdout=stream, stderr=subprocess.STDOUT, check=True)
+                env=module_environment, stdout=stream, stderr=subprocess.STDOUT, check=True)
         binaries = list(directory.glob(module.rsplit(".", 1)[-1] + ".*.pyd"))
         if len(binaries) != 1 or file_hash(source) != source_digest:
             raise ValueError("原生输出不唯一或编译过程中源码改变：" + module)
         binary = binaries[0]
+        constants_digest = verify_embedded_constants(binary, directory / (binary.name.split(".")[0] + ".build"))
         # Nuitka 的 __file__/__spec__ 均可能为虚拟 .py 路径，发行校验以此清单为准。
         target = module.rsplit(".", 1)[0].replace(".", "/") + "/" + binary.name
         entries.append({"module": module, "source_sha256": source_digest,
                         "binary": binary.relative_to(ROOT).as_posix(), "target": target,
-                        "sha256": file_hash(binary)})
+                        "sha256": file_hash(binary), "constants_sha256": constants_digest})
         print("原生模块已编译：" + module, flush=True)
     profile = {"format": "CAN_NATIVE_PROFILE_V1", "product": product,
                "python_cache_tag": sys.implementation.cache_tag,
