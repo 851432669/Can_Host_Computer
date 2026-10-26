@@ -11,8 +11,9 @@ import unittest
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
+from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 from app.cloud_auth.crypto import (
@@ -136,26 +137,36 @@ class LicenseSizeLimitTests(unittest.TestCase):
         for size in (0, 1, 20, 40, 60, MIN_LICENSE_BLOB_BYTES - 1):
             with self.subTest(size=size):
                 with self.assertRaisesRegex(ValueError, "解密或签名验证失败"):
-                    decrypt_license(b"\x00" * size, self.keys.private_key(),
+                    decrypt_license(self.length_blob(0, 0)[:size], self.keys.private_key(),
                                     self.signing.public_key(), self.keys.machine_id)
+
+    def length_blob(self, declared, actual):
+        """真实非零公钥 + salt(16) + nonce(12)，声明长度准确位于偏移68，不误写到密文区。"""
+        public = self.keys.public_key().public_bytes(
+            serialization.Encoding.Raw, serialization.PublicFormat.Raw)
+        return MAGIC + public + b"\x00" * 28 + struct.pack(">I", declared) + b"\x00" * actual
+
+    def assert_length_rejected_before_exchange(self, blob):
+        """错误长度必须在密钥交换前拒绝，不接受后续密码算法报错冒充边界检查。"""
+        private = Mock()
+        private.exchange.side_effect = AssertionError("错误长度不应进入密钥交换")
+        with self.assertRaisesRegex(ValueError, "解密或签名验证失败"):
+            decrypt_license(blob, private, self.signing.public_key(), self.keys.machine_id)
+        private.exchange.assert_not_called()
 
     def test_ciphertext_below_gcm_tag_minimum_rejected(self):
         """声明长度与实际一致但密文短于GCM标签最小空间时拒绝。"""
         for length in (0, 8, 15):
             with self.subTest(length=length):
-                blob = MAGIC + b"\x00" * 64 + struct.pack(">I", length) + b"\x00" * length
-                with self.assertRaisesRegex(ValueError, "解密或签名验证失败"):
-                    decrypt_license(blob, self.keys.private_key(),
-                                    self.signing.public_key(), self.keys.machine_id)
+                self.assert_length_rejected_before_exchange(self.length_blob(length, length))
 
     def test_declared_length_mismatch_rejected(self):
         """声明长度与实际密文长度不一致（含32位最大值）时拒绝。"""
         for declared, actual in ((0xFFFFFFFF, 16), (16, 32)):
             with self.subTest(declared=declared, actual=actual):
-                blob = MAGIC + b"\x00" * 64 + struct.pack(">I", declared) + b"\x00" * actual
-                with self.assertRaisesRegex(ValueError, "解密或签名验证失败"):
-                    decrypt_license(blob, self.keys.private_key(),
-                                    self.signing.public_key(), self.keys.machine_id)
+                blob = self.length_blob(declared, actual)
+                self.assertEqual(struct.unpack(">I", blob[68:72])[0], declared)
+                self.assert_length_rejected_before_exchange(blob)
 
     def test_service_second_read_is_bounded(self):
         """Cloud 服务层离线登录的第二次读文件同样有界。"""

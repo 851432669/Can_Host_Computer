@@ -5,6 +5,9 @@ from pathlib import Path
 import re
 from .config import ROOT, PROJECTS, RELEASE_AUTHOR
 from .versioning import parse_version
+from .input_limits import read_limited
+
+MAX_MANIFEST_BYTES = 4 * 1024 * 1024
 
 
 def file_hash(path):
@@ -15,31 +18,39 @@ def file_hash(path):
 
 def manifest_bytes(path):
     """签名和解析共用同一份原始字节；拒绝过大清单。"""
-    path = Path(path)
-    if path.stat().st_size > 4 * 1024 * 1024:
-        raise ValueError("发布清单过大")
-    return path.read_bytes()
+    return read_limited(path, MAX_MANIFEST_BYTES, "发布清单过大")
 
 
 def validate_manifest(raw):
     """签名前/验证后调用；只允许三款带版本 EXE 的精确白名单，不接受路径穿越。"""
-    document = json.loads(raw)
+    if len(raw) > MAX_MANIFEST_BYTES:
+        raise ValueError("发布清单过大")
+    try:
+        document = json.loads(raw)
+    except (ValueError, TypeError) as exc:
+        raise ValueError("发布清单格式无效") from exc
+    if not isinstance(document, dict) or not isinstance(document.get("version"), str):
+        raise ValueError("发布清单格式或版本无效")
     version = document["version"]
     parse_version(version)
     if document.get("author") != RELEASE_AUTHOR or document.get("git_tag") != "v" + version:
         raise ValueError("清单署名或正式发布标签不一致")
-    if not re.fullmatch(r"[0-9a-f]{40}", document.get("git_commit", "")):
+    commit = document.get("git_commit")
+    if not isinstance(commit, str) or not re.fullmatch(r"[0-9a-f]{40}", commit):
         raise ValueError("清单源码提交号无效")
     expected = {f"{directory}/dist/{name}_v{version}.exe" for directory, name, _ in PROJECTS.values()}
     entries = document.get("files")
     if not isinstance(entries, list) or len(entries) != len(expected):
         raise ValueError("清单必须包含三款桌面软件")
     for entry in entries:
-        name, size, digest = entry["path"], entry["size"], entry["sha256"]
-        if name not in expected:
+        if not isinstance(entry, dict):
+            raise ValueError("清单文件条目无效")
+        name, size, digest = entry.get("path"), entry.get("size"), entry.get("sha256")
+        if not isinstance(name, str) or name not in expected:
             raise ValueError("清单包含重复文件或范围外路径")
         expected.remove(name)
-        if type(size) is not int or size <= 0 or not re.fullmatch(r"[0-9a-f]{64}", digest):
+        if (type(size) is not int or size <= 0 or not isinstance(digest, str)
+                or not re.fullmatch(r"[0-9a-f]{64}", digest)):
             raise ValueError("清单大小或 SHA256 无效")
     return document
 

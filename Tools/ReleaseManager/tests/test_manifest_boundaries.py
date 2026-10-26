@@ -10,6 +10,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from Tools.ReleaseManager.integrity import manifest_bytes, validate_manifest, verify_manifest
@@ -34,11 +35,23 @@ class ManifestBoundaryTests(unittest.TestCase):
         names = ("//server/share/tool.exe", "\\\\server\\share\\tool.exe",
                  "/absolute/path.exe", "Local/CanPython_Local/dist/./CAN升级上位机_Local_v1.2.0.exe",
                  "Local/CanPython_Local/dist/sub/../CAN升级上位机_Local_v1.2.0.exe")
+        real_open = Path.open
+
+        def manifest_only(path, *args, **kwargs):
+            """结构拒绝前只允许读取本用例清单，不允许先访问目标或范围外文件。"""
+            if path != self.manifest:
+                raise AssertionError("不应读取范围外目标文件")
+            return real_open(path, *args, **kwargs)
+
         for name in names:
             with self.subTest(name=name):
                 self.document["files"][0]["path"] = name
-                with self.assertRaisesRegex(ValueError, "范围外路径"):
-                    verify_manifest(self.reload(), root=self.root)
+                manifest = self.reload()
+                with patch.object(Path, "open", manifest_only), patch(
+                        "Tools.ReleaseManager.integrity.file_hash") as digest:
+                    with self.assertRaisesRegex(ValueError, "范围外路径"):
+                        verify_manifest(manifest, root=self.root)
+                    digest.assert_not_called()
 
     def test_size_and_hash_format_rejected_at_schema_stage(self):
         """大小为 0/负数/bool/浮点、SHA256 长度或字符非法都在结构阶段拒绝，不进入文件核对。"""
