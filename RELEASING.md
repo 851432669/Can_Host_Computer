@@ -105,6 +105,7 @@ python Tools/ReleaseManager/cli.py verify --manifest build/release-manifest_v1.1
 ## 实际 EXE 自检门禁（1.3.0）
 
 构建后自动执行本版本 EXE 的 --version 及安全组件自检；查看器执行隐藏窗口初始化自检。
+客户端自检还实际执行合成黄金向量的AES/HMAC/认证解密，避免遗漏密码学后端依赖。
 只接受对应产品/版本的 ASCII 成功标识与退出码0，超时、缺标识、版本不符或哈希变化均停止。
 临时 AppData、数据目录及隔离 DLL/Qt 环境下运行，不登录、不联网、不打开 CAN；
 查看器自检不加载管理员私钥、不扫描真实日志，普通启动行为保持不变。
