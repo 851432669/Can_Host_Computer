@@ -2,6 +2,29 @@
 from datetime import datetime, timezone
 from ..security.operation_policy import check_role
 from .api_client import CloudServerError
+from ..security.authorization_time import parse_instant, validate_window
+
+
+def validate_online_user(user, username, user_id=None):
+    """登录/心跳/操作入口共用服务器快照边界，未知角色和非法期限不降级放行。"""
+    if (not isinstance(user, dict) or not isinstance(user.get("username"), str)
+            or user["username"].casefold() != username.casefold()
+            or (user_id is not None and user.get("public_id") != user_id)):
+        raise ValueError("服务器返回的账号身份不一致，请重新登录")
+    if user.get("status", "ACTIVE") != "ACTIVE" or user.get("deleted_at"):
+        raise ValueError("账号授权已中止")
+    if user.get("role") not in ("DEVICE_ADMIN", "USER"):
+        raise ValueError("服务器返回的设备账号权限无效")
+    # 旧服务器允许开始时间为空；有值则严格校验，结束时间始终必须有效。
+    start = user.get("authorization_starts_at")
+    end = user.get("authorization_expires_at")
+    now = datetime.now(timezone.utc)
+    if start is None:
+        if now >= parse_instant(end):
+            raise ValueError("账号授权到期，请重新登录")
+    else:
+        validate_window(start, end, now=now, expired_message="账号授权到期，请重新登录")
+    return "ADMIN" if user["role"] == "DEVICE_ADMIN" else "USER"
 
 
 def register_session(service, session, credential=None):
@@ -53,24 +76,7 @@ def authorize_operation(service, session, operation):
             service.licenses.apply_authorization_state(state)
             if signed.get("status") != "ACTIVE":
                 raise ValueError("账号授权已中止")
-        if user.get("status", "ACTIVE") != "ACTIVE" or user.get("deleted_at"):
-            raise ValueError("账号授权已中止")
-        if user.get("authorization_starts_at"):
-            try:
-                start = datetime.fromisoformat(str(user["authorization_starts_at"]).replace("Z", "+00:00"))
-                if start.tzinfo is None or datetime.now(timezone.utc) < start:
-                    raise ValueError("future")
-            except (ValueError, TypeError) as exc:
-                raise ValueError("账号授权尚未生效或开始时间无效") from exc
-        try:
-            end = datetime.fromisoformat(str(user["authorization_expires_at"]).replace("Z", "+00:00"))
-            if end.tzinfo is None or datetime.now(timezone.utc) > end:
-                raise ValueError("expired")
-        except (ValueError, KeyError, TypeError) as exc:
-            raise ValueError("账号授权到期或期限无效，请重新登录") from exc
-        if user.get("role") not in ("DEVICE_ADMIN", "USER"):
-            raise ValueError("服务器返回的设备账号权限无效")
-        role = "ADMIN" if user["role"] == "DEVICE_ADMIN" else "USER"
+        role = validate_online_user(user, session.username, session.user_id)
     else:
         raise ValueError("在线登录会话已失效，请重新登录")
     check_role(role, operation)

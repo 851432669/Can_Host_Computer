@@ -10,7 +10,7 @@ from .input_limits import read_license_limited
 from .license_service import CloudLicenseService
 from .models import CloudAuthSession, PendingRegistration
 from .server_config import cloud_server_url
-from .operation_auth import register_session, authorize_operation
+from .operation_auth import register_session, authorize_operation, validate_online_user
 
 
 class RegistrationRejectedError(ValueError):
@@ -91,7 +91,10 @@ class CloudAuthenticationService:
                 if state:
                     self.licenses.apply_authorization_state(state)
             raise
-        user = result["user"]
+        user = result.get("user")
+        role = validate_online_user(user, username.strip())
+        if not isinstance(result.get("access_token"), str) or not result["access_token"]:
+            raise ValueError("服务器返回的登录凭据无效，请重新登录")
         # 管理员调整授权后，下一次成功在线登录自动安装新版许可证。
         if result.get("authorization_state"):
             self.licenses.apply_authorization_state(result["authorization_state"])
@@ -101,7 +104,7 @@ class CloudAuthenticationService:
             )
         session = CloudAuthSession(
             username=user["username"], display_name=user["display_name"],
-            role="ADMIN" if user["role"] == "DEVICE_ADMIN" else "USER",
+            role=role,
             machine_id=self.machine_id,
             authorization_end_utc=str(user.get("authorization_expires_at") or ""),
             login_mode="ONLINE", access_token=result["access_token"],
@@ -204,8 +207,9 @@ class CloudAuthenticationService:
         """把心跳快照更新到内存会话和本机许可证。"""
         user = result.get("user") or {}
         if user:
+            role = validate_online_user(user, session.username, session.user_id or None)
             session.display_name = str(user.get("display_name") or "")
-            session.role = "ADMIN" if user.get("role") == "DEVICE_ADMIN" else "USER"
+            session.role = role
             session.authorization_end_utc = str(
                 user.get("authorization_expires_at") or ""
             )

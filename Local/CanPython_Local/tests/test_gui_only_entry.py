@@ -72,6 +72,21 @@ class GuiOnlyEntryTests(unittest.TestCase):
         self.assertEqual(self.invoke("--help"), 0)
         self.gui.run_gui.assert_not_called()
 
+    def test_selfcheck_marker_only_for_frozen_and_without_gui_or_server(self):
+        """自检走原生校验且不进入账号/设备；源码不能冒充正式发行自检成功。"""
+        for frozen in (False, True):
+            output = io.StringIO()
+            with patch.dict(sys.modules, self.modules), patch.object(
+                    sys, "argv", ["main.py", "--check-security-components"]), patch.object(
+                    sys, "frozen", frozen, create=True), patch(
+                    "app.security.native_runtime.verify_native_runtime") as verify, \
+                    contextlib.redirect_stdout(output):
+                self.entry["main"]()
+            verify.assert_called_once_with("cloud" if IS_CLOUD else "local")
+            self.assertEqual("CAN_SECURITY_SELF_CHECK_V1:" in output.getvalue(), frozen)
+        self.gui.run_gui.assert_not_called()
+        self.config.resolve_cloud_server_url.assert_not_called()
+
     def test_entry_does_not_import_or_construct_host(self):
         """入口不依赖设备服务，内部业务服务仍留给登录后的工作线程。"""
         text = (ROOT / "main.py").read_text(encoding="utf-8-sig")

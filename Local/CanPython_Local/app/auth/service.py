@@ -22,8 +22,9 @@ from .crypto import (
 )
 from .input_limits import MAX_AUTHORIZATION_FILE_BYTES, read_authorization_limited
 from .store import LocalAuthStore
-from .signed_account import validated_account, restore_legacy_grant, signed_payload
+from .signed_account import validated_account, restore_legacy_grant, signed_payload, validate_active_grant
 from .operation_auth import make_session, authorize_operation
+from ..security.authorization_time import parse_instant
 
 
 PASSWORD_ITERATIONS = 310_000
@@ -38,7 +39,8 @@ def utc_text(value: datetime | None = None) -> str:
 
 
 def parse_utc(text: str) -> datetime:
-    return datetime.fromisoformat(text.replace("Z", "+00:00"))
+    """旧业务时间入口委托严格解析，不让缺少时区的导入文件绕过边界。"""
+    return parse_instant(text)
 
 
 def password_record(password: str) -> dict[str, object]:
@@ -150,9 +152,6 @@ class LocalAuthorizationService:
         if row is None or row["machine_id"] != self.machine_id:
             raise ValueError("账号或密码错误")
         self._validate_stored_account_authorization(row)
-        end_text = str(row["authorization_end_utc"] or "")
-        if not end_text or utc_now() > parse_utc(end_text):
-            raise ValueError("账号授权已经过期，请通过忘记密码页面申请续期授权")
         if not verify_password(
             password, row["password_salt"], row["password_hash"],
             row["password_iterations"],
@@ -180,6 +179,8 @@ class LocalAuthorizationService:
         if Path(path).stat().st_size > MAX_AUTHORIZATION_FILE_BYTES:
             raise ValueError("授权文件过大")
         document = json.loads(read_authorization_limited(path))
+        if not isinstance(document, dict):
+            raise ValueError("不是有效的CAN上位机授权文件")
         payload = document.get("payload")
         if document.get("format") != AUTHORIZATION_FORMAT or not isinstance(payload, dict):
             raise ValueError("不是有效的CAN上位机授权文件")
@@ -211,8 +212,8 @@ class LocalAuthorizationService:
             raise ValueError("该授权文件已经使用过")
 
         # 恢复已消费且与现有权限完全一致的证据不产生新授权；新导入仍遵守旧可导入期限。
-        import_deadline = str(payload.get("expires_at_utc", "")).strip()
-        if import_deadline and utc_now() > parse_utc(import_deadline):
+        import_deadline = payload.get("expires_at_utc")
+        if "expires_at_utc" in payload and utc_now() >= parse_utc(import_deadline):
             raise ValueError("授权文件已经超过原签发版本规定的可导入期限")
 
         pending = self.store.pending(str(request.get("request_id", "")))
@@ -223,12 +224,14 @@ class LocalAuthorizationService:
 
         now = utc_text()
         action = str(request["action"])
-        if action in ("REGISTER", "LOGIN") and utc_now() > parse_utc(payload["authorization_end_utc"]):
-            raise ValueError("账号授权已经到期，请先办理延长授权")
+        if action in ("REGISTER", "LOGIN"):
+            # 自动登录前先校验，拒绝时不消费申请、不落下不可用的半次注册。
+            validate_active_grant(payload, now=utc_now())
         if action == "LOGIN":
             current = self.store.user(str(request["username"]))
-            if current is None or utc_now() > parse_utc(str(current["authorization_end_utc"] or "")):
+            if current is None:
                 raise ValueError("账号授权已经到期，请先办理延长授权")
+            validated_account(current, self.machine_id)
 
         self.store.apply_authorization(
             authorization_id, request,

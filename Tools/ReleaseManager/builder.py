@@ -15,6 +15,7 @@ from .integrity import file_hash
 from .native_build import compile_product
 from .native_archive import verify_native_archive
 from .test_environment import isolated_test_environment
+from .package_smoke import smoke_product
 
 
 def build_product(product):
@@ -48,6 +49,7 @@ def build_product(product):
         "--workpath", "build/release", "--distpath", str(output), spec],
         cwd=project, env=env, check=True)
     verify_exe(exe, version)
+    smoke_product(product, exe, version)
     # 查看器私钥仅以独立 DPAPI 文件保留在管理员发行目录，绝不嵌入 EXE。
     private = project / "admin-only/audit_admin_private.dpapi"
     if product == "viewer" and private.exists():
@@ -89,7 +91,7 @@ def verify_exe(path, version):
     verify_native_archive(archive, product)
 
 
-def write_manifest(executables, version, sha, tagged):
+def write_manifest(executables, version, sha, tagged, self_checks=None):
     """仅记录非敏感发布信息，私钥不计入公共文件清单。"""
     manifest = {
         "author": RELEASE_AUTHOR,
@@ -107,6 +109,8 @@ def write_manifest(executables, version, sha, tagged):
     manifest["simulation_inputs"] = [
         {"path": p.relative_to(ROOT).as_posix(), "sha256": hashlib.sha256(p.read_bytes()).hexdigest()}
         for p in (ROOT / "Can_App/MDK-ARM/CAN").glob("Primary*/*.hex")]
+    if self_checks is not None:
+        manifest["self_checks"] = self_checks
     # 发布目录仅放 EXE；清单按版本留存在构建目录，避免覆盖旧版本的校验记录。
     destination = ROOT / "build" / f"release-manifest_v{version}.json"
     destination.parent.mkdir(parents=True, exist_ok=True)
