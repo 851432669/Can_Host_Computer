@@ -15,7 +15,10 @@ def main():
     parser.add_argument("--check-startup", action="store_true", help="验证Qt窗口初始化后自动退出")
     args = parser.parse_args()
     from viewer.application import run
-    return run(check_startup=args.check_startup)
+    result = run(check_startup=args.check_startup)
+    if args.check_startup and result == 0 and getattr(sys, "frozen", False):
+        print(f"CAN_SECURITY_SELF_CHECK_V1:viewer:{SOFTWARE_VERSION}")
+    return result
 
 if __name__ == "__main__":
     raise SystemExit(main())

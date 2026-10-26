@@ -14,7 +14,7 @@ from app.software_version import software_title
 class ViewerWindow(QMainWindow):
     """不提供CAN操作、账号注册或云端上传；所有数据访问都是本机只读。"""
 
-    def __init__(self):
+    def __init__(self, *, startup_check=False):
         """搭建紧凑外壳，数据表和详情分别在独立文件维护。"""
         super().__init__()
         self.reader, self.panel, self.job = None, None, None
@@ -24,7 +24,7 @@ class ViewerWindow(QMainWindow):
         body = QWidget()
         self.setCentralWidget(body)
         self.layout = QVBoxLayout(body)
-        self.key_bar = AdminKeyBar(self)
+        self.key_bar = AdminKeyBar(self, autoload=not startup_check)
         self.admin_key = self.key_bar.private_key
         self.layout.addWidget(self.key_bar)
         top = QHBoxLayout()
@@ -58,7 +58,8 @@ class ViewerWindow(QMainWindow):
         self.tables.currentIndexChanged.connect(self.change_table)
         self.export_button.clicked.connect(self.export_database)
         self.key_bar.key_changed.connect(self.admin_key_changed)
-        self.scan()
+        if not startup_check:
+            self.scan()
         self.statusBar().showMessage("就绪 · 导出副本/诊断ZIP为明文，请妥善保管")
 
     def scan(self):

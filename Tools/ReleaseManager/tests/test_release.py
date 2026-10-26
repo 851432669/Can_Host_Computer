@@ -143,7 +143,8 @@ class ReleaseTests(unittest.TestCase):
     def test_manifest_failure_does_not_tag(self):
         """清单写入异常时，不创建正式发布标签。"""
         with patch.object(cli, "write_manifest", side_effect=OSError("test")), patch.object(
-                cli, "tag_release") as tag:
+                cli, "tag_release") as tag, patch.object(
+                cli, "require_release_source"), patch.object(cli, "validate_release_products"):
             with self.assertRaises(OSError):
                 cli.finalize_release([], "1.0.0", "abc")
             tag.assert_not_called()

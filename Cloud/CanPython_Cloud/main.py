@@ -30,7 +30,11 @@ def main() -> None:
     from app.security.native_runtime import verify_native_runtime
     verify_native_runtime("cloud")
     if args.check_security_components:
+        from app.security.component_selfcheck import check_component_operations
+        check_component_operations()
         print("安全组件校验通过" if getattr(sys, "frozen", False) else "源码模式，不执行发行包原生校验")
+        if getattr(sys, "frozen", False):
+            print(f"CAN_SECURITY_SELF_CHECK_V1:cloud:{SOFTWARE_VERSION}")
         return
     os.environ["CAN_VIRTUAL_EDITION"] = "CLOUD"
 

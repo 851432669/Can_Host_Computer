@@ -74,5 +74,18 @@ class InterfaceTests(AuditFixture, unittest.TestCase):
         self.assertNotIn("app.gui.main_window", sys.modules)
         self.assertNotIn("app.canbus.hardware", sys.modules)
 
+    def test_startup_check_does_not_load_admin_key_or_scan_accounts(self):
+        """发行自检不触碰真实密钥路径或日志目录，正常启动默认行为不变。"""
+        with patch("viewer.key_controls.default_key_file", side_effect=AssertionError("不得读私钥")), \
+                patch("viewer.window.discover_databases", side_effect=AssertionError("不得扫描")):
+            window = ViewerWindow(startup_check=True)
+        try:
+            self.assertIsNone(window.admin_key)
+            self.assertEqual(window.accounts.count(), 0)
+            self.assertFalse(window.isVisible())
+        finally:
+            window.close()
+            self.app.processEvents()
+
 if __name__ == "__main__":
     unittest.main()
