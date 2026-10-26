@@ -20,11 +20,9 @@ class InternalFirmwareKeysTests(unittest.TestCase):
         with patch.object(Path, "read_bytes", side_effect=AssertionError("禁止文件读取")), \
              patch.object(Path, "read_text", side_effect=AssertionError("禁止文件读取")):
             importlib.reload(firmware_keys)
-            aes_key, hmac_key = firmware_keys.get_firmware_keys()
-            self.assertEqual(len(aes_key), 16)
-            self.assertEqual(len(hmac_key), 32)
-            expected = hashlib.sha256(aes_key + hmac_key).hexdigest()[:16].upper()
-            self.assertEqual(firmware_keys.firmware_key_id(), expected)
+            self.assertEqual(firmware_keys.firmware_key_id(), "111AB22110DDED95")
+            for name in ("get_firmware_keys", "_AES_KEY", "_HMAC_KEY"):
+                self.assertFalse(hasattr(firmware_keys, name), "不应公开原始密钥入口")
 
     def test_internal_keys_match_boot_without_exposing_key_values(self):
         """通过布尔比较验证与 Boot 原开发密钥一致，失败信息不输出密钥原文。"""
@@ -35,8 +33,9 @@ class InternalFirmwareKeysTests(unittest.TestCase):
         arrays = re.findall(r"static\s+const\s+uint8_t\s+\w+\[\d+\]\s*=\s*\{([^}]+)\}", text)
         keys = [bytes(int(item, 16) for item in re.findall(r"0x([0-9a-fA-F]{2})", values))
                 for values in arrays]
-        aes_key, hmac_key = firmware_keys.get_firmware_keys()
-        self.assertTrue(aes_key in keys and hmac_key in keys, "内置密钥与 Boot 不匹配")
+        aes_keys, hmac_keys = [key for key in keys if len(key) == 16], [key for key in keys if len(key) == 32]
+        self.assertTrue(any(hashlib.sha256(a+h).hexdigest()[:16].upper() == firmware_keys.firmware_key_id()
+                            for a in aes_keys for h in hmac_keys), "内置密钥与 Boot 不匹配")
 
     def test_audit_uses_internal_fingerprint_without_key_path(self):
         """审计读取固件，但不需密钥文件参数；原文不进入元数据。"""
