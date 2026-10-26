@@ -9,6 +9,7 @@ import unittest
 from unittest.mock import Mock, patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 from Tools.ReleaseManager import package_smoke as smoke
+from Tools.ReleaseManager import smoke_process as processes
 from Tools.ReleaseManager import cli
 
 
@@ -82,15 +83,17 @@ class PackageSmokeTests(unittest.TestCase):
         """仅模拟进程生命周期；超时/崩溃/异常大输出均不被当作通过。"""
         for mode in ("failure", "timeout", "long"):
             process = Mock(pid=987654321)
-            process.wait.return_value = 5 if mode == "failure" else 0
+            process.returncode = 5 if mode == "failure" else 0
+            process.communicate.return_value = (b"x"*16385 if mode == "long" else b"test", b"diagnostic")
             if mode == "timeout":
-                process.wait.side_effect = [subprocess.TimeoutExpired("selfcheck", 60), 0]
+                process.communicate.side_effect = [subprocess.TimeoutExpired("selfcheck", 60), (b"partial", b"diagnostic")]
                 process.poll.return_value = 0
             def spawn(*args, **kwargs):
                 """把输出写入测试日志句柄，不启动任何系统进程。"""
-                kwargs["stdout"].write(b"x"*16385 if mode == "long" else b"test")
+                self.assertEqual(kwargs["stdout"], subprocess.PIPE)
+                self.assertEqual(kwargs["stderr"], subprocess.PIPE)
                 return process
-            with self.subTest(mode=mode), patch.object(smoke.subprocess, "Popen", side_effect=spawn):
+            with self.subTest(mode=mode), patch.object(processes.subprocess, "Popen", side_effect=spawn):
                 with self.assertRaises(ValueError):
                     smoke._run(self.exe, "--version", {"SystemRoot": "C:/Windows"})
 
@@ -136,12 +139,42 @@ class PackageSmokeTests(unittest.TestCase):
         if os.name != "nt":
             self.skipTest("Windows进程树清理断言")
         process = Mock(pid=987654321)
-        process.wait.side_effect = [subprocess.TimeoutExpired("selfcheck", 60), 0]
+        process.returncode = -1
+        process.communicate.side_effect = [subprocess.TimeoutExpired("selfcheck", 60), (b"partial", b"diagnostic")]
         process.poll.return_value = None
-        with patch.object(smoke.subprocess, "Popen", return_value=process), patch.object(
-                smoke.subprocess, "run") as terminate:
+        with patch.object(processes.subprocess, "Popen", return_value=process), patch.object(
+                processes.subprocess, "run") as terminate:
             with self.assertRaisesRegex(ValueError, "超时"):
                 smoke._run(self.exe, "--version", {"SystemRoot": "C:/Windows"})
             command = terminate.call_args.args[0]
             self.assertEqual(command[1:], ["/PID", "987654321", "/T", "/F"])
             process.kill.assert_called_once()
+
+    def test_stderr_is_separate_and_cannot_spoof_stdout_success(self):
+        """诊断文字不污染版本；stderr里的成功标识也不能伪装stdout成功。"""
+        process = Mock(returncode=0)
+        process.communicate.return_value = (b"9.1.0\r\n", b"diagnostic warning\r\n")
+        with patch.object(processes.subprocess, "Popen", return_value=process):
+            result = smoke._run(self.exe, "--version", {"SystemRoot": "C:/Windows"})
+        self.assertEqual(result["output"], self.version)
+        self.assertEqual(result["stderr"], "diagnostic warning")
+        def fake(executable, argument, environment):
+            """仅把成功标识放到stderr，必须被拒绝。"""
+            return {"argument": argument, "exit_code": 0,
+                    "output": self.version if argument == "--version" else "",
+                    "stderr": f"{smoke.CHECK_MARKER}:local:{self.version}"}
+        with patch.object(smoke, "_run", side_effect=fake):
+            with self.assertRaisesRegex(ValueError, "标识"):
+                smoke.smoke_product("local", self.exe, self.version)
+
+    def test_failure_report_keeps_raw_results_and_does_not_retry(self):
+        """即使版本查询失败也落下诊断，只执行一次，不重试碰运气。"""
+        bad = {"argument": "--version", "exit_code": 0, "output": "unexpected",
+               "stderr": "diagnostic", "timed_out": False}
+        with patch.object(smoke, "_run", return_value=bad) as run:
+            with self.assertRaisesRegex(ValueError, "诊断记录"):
+                smoke.smoke_product("local", self.exe, self.version)
+            self.assertEqual(run.call_count, 1)
+        report = json.loads((self.root/"build"/f"smoke-local_v{self.version}.json").read_text(encoding="utf-8"))
+        self.assertEqual(report["status"], "failed")
+        self.assertEqual(report["checks"], [bad])
