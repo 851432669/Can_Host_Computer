@@ -56,9 +56,11 @@ class OutputLayoutTests(unittest.TestCase):
                     patch.object(builder.shutil, "which", return_value="git"), \
                     patch.object(builder, "compile_product", return_value=None), \
                     patch.object(builder.subprocess, "run", side_effect=build) as run, \
-                    patch.object(builder, "verify_exe") as verify:
+                    patch.object(builder, "verify_exe") as verify, \
+                    patch.object(builder, "smoke_product") as smoke:
                 self.assertEqual(builder.build_product("local"), executable)
                 verify.assert_called_once_with(executable, "1.2.3")
+                smoke.assert_called_once_with("local", executable, "1.2.3")
                 with self.assertRaises(FileExistsError):
                     builder.build_product("local")
                 self.assertEqual(run.call_count, 1)

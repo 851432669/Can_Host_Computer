@@ -23,6 +23,8 @@ def main() -> None:
     verify_native_runtime("local")
     if args.check_security_components:
         print("安全组件校验通过" if getattr(sys, "frozen", False) else "源码模式，不执行发行包原生校验")
+        if getattr(sys, "frozen", False):
+            print(f"CAN_SECURITY_SELF_CHECK_V1:local:{SOFTWARE_VERSION}")
         return
     os.environ["CAN_VIRTUAL_EDITION"] = "LOCAL"
 

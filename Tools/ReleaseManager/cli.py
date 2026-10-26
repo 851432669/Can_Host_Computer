@@ -1,4 +1,4 @@
-"""发布入口：prepare 变更版本，release 同步 Git 与 EXE；没有自动推送。"""
+"""发布入口：prepare 准备版本PR；release 仅从干净主线构建和打标签，不隐式提交。"""
 import argparse
 from datetime import datetime
 import json
@@ -12,9 +12,11 @@ if __package__ in (None, ""):
 
 from .config import ROOT, PROJECTS, runtime_paths, BEIJING, RELEASE_AUTHOR, available_executable
 from .versioning import current_version, bumped, assert_consistent
-from .git_release import commit_sources, ensure_new_tag, tag_release
+from .git_release import ensure_new_tag, tag_release
 from .builder import build_product, write_manifest
 from .test_environment import isolated_test_environment
+from .package_smoke import validate_release_products
+from .release_gate import require_release_source
 
 
 def prepare(kind, message):
@@ -43,14 +45,20 @@ def test_all():
 
 
 def finalize_release(executables, version, sha):
-    """先确保清单可以生成，再创建正式标签，防止清单阶段失败却留下发布标签。"""
-    write_manifest(executables, version, sha, False)
+    """实际三款自检、源码及清单都成功，才允许创建正式标签。"""
+    require_release_source(sha)
+    checks = validate_release_products(executables, version)
+    require_release_source(sha)
+    write_manifest(executables, version, sha, False, checks)
+    # 所有清单写入都先完成；Git标签是最后的发布动作，避免写盘失败留下正式标签。
+    manifest = write_manifest(executables, version, sha, True, checks)
+    require_release_source(sha)
     tag_release(version, sha)
-    return write_manifest(executables, version, sha, True)
+    return manifest
 
 
 def main():
-    """命令解析不提供设备烧写功能；release 只在本地提交，不触及远端。"""
+    """不提供设备烧写；release 不自动提交或推送，失败门禁阻止正式标签。"""
     parser = argparse.ArgumentParser(description="统一桌面软件版本及 Git 发布管理")
     sub = parser.add_subparsers(dest="action", required=True)
     sub.add_parser("status")
@@ -107,8 +115,9 @@ def main():
         ensure_new_tag(version)
         for directory, name, _ in PROJECTS.values():
             available_executable(ROOT / directory, name, version)
+        sha = require_release_source()
         test_all()
-        sha = commit_sources(version, args.message)
+        require_release_source(sha)
         executables = [build_product(product) for product in PROJECTS]
         # 源码发生并发修改或构建失败时，不创建正式标签。
         print(json.dumps(finalize_release(executables, version, sha), ensure_ascii=False, indent=2))

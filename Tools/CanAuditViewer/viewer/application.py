@@ -32,10 +32,11 @@ def run(check_startup=False):
     """不初始化上位机、CAN或网络服务，用户可以在无板子/无服务器时查看日志。"""
     app = QApplication(sys.argv)
     configure_application(app)
-    window = ViewerWindow()
+    window = ViewerWindow(startup_check=check_startup)
     window.setWindowIcon(app.windowIcon())
-    window.show()
     if check_startup:
-        # 发行包冒烟检查仅启动只读窗口后退出，不连接CAN、导出数据或修改日志。
+        # 自检仅初始化隐藏窗口；不加载管理员私钥，不扫描真实账号，不闪现桌面。
         QTimer.singleShot(300, app.quit)
+    else:
+        window.show()
     return app.exec()

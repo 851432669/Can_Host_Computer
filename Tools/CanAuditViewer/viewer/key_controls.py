@@ -8,7 +8,7 @@ class AdminKeyBar(QWidget):
     """管理员私钥独立保管；知道日志公钥或持有普通客户端不能解开其他电脑的封装。"""
     key_changed = pyqtSignal(object)
 
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, *, autoload=True):
         """尝试加载管理员本机DPAPI文件，不在界面或配置文件中保存私钥明文。"""
         super().__init__(parent)
         self.private_key = None
@@ -22,8 +22,8 @@ class AdminKeyBar(QWidget):
         self.backup.setEnabled(False)
         load.clicked.connect(self.load)
         self.backup.clicked.connect(self.export_backup)
-        path = default_key_file()
-        if path.is_file():
+        path = default_key_file() if autoload else None
+        if path is not None and path.is_file():
             try:
                 self.set_key(load_private_key(path))
             except Exception:
