@@ -5,6 +5,9 @@ from pathlib import Path
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
+from .input_limits import read_limited
+
+MAX_SIGNATURE_BYTES = 4096
 
 
 def reject_authorization_key(key, root):
@@ -28,10 +31,9 @@ def verify_signature(raw, signature_path, public_key_path):
         key = serialization.load_pem_public_key(public_key_path.read_bytes())
         if not isinstance(key, Ed25519PublicKey):
             raise ValueError("发布公钥必须是 Ed25519")
-        if signature_path.stat().st_size > 4096:
-            raise ValueError("签名文件过大")
-        envelope = json.loads(signature_path.read_bytes())
-        if envelope.get("format") != "CAN_DESKTOP_RELEASE_SIGNATURE_V1":
+        envelope = json.loads(read_limited(signature_path, MAX_SIGNATURE_BYTES, "签名文件过大"))
+        if (not isinstance(envelope, dict)
+                or envelope.get("format") != "CAN_DESKTOP_RELEASE_SIGNATURE_V1"):
             raise ValueError("发布签名格式无效")
         key.verify(base64.b64decode(envelope["signature"], validate=True), raw)
     except (ValueError, KeyError, TypeError, InvalidSignature) as exc:

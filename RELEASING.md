@@ -10,6 +10,9 @@
 
 ## 日常发布
 
+dev 每个任务 PR 的开发集成编号见 DEV_INTEGRATION.md：使用 dev-r0001 等附注标签及确认后的说明，
+不改变本文件的正式 X.Y.Z 规则、不自动 prepare/release、打包或晋升 master。
+
 双机协作规则见根目录 `GIT_WORKFLOW.md`。master 为稳定主线，dev 为开发集成分支，远程为 origin。
 A/B 只能从最新 origin/dev 建任务分支，PR → dev，不分别升级版本或发布，不从 master 开发。
 下列 prepare 由维护人在用户确认日志后、从已验收 dev 建立的 `release/vX.Y.Z` 分支执行。
@@ -84,6 +87,8 @@ python Tools/ReleaseManager/cli.py test-native cloud
 
 源码回归不代替原生回归。后续 build/release 会编译敏感模块，并在原生全量回归通过后打包。
 缺少工具链或模块校验失败则停止，不回退 Python；普通用户使用 EXE 不需要安装这些工具。
+构建缓存按产品、模块及源码指纹隔离，并禁用跨模块编译对象缓存；链接后核对实际嵌入常量与本次生成数据。
+编译中间文件仅留在根 build，禁止加入客户端 dist 或提交 Git。编译成功不替代常量核对及真实原生回归。
 `--check-security-components` 仅检查客户端发行包，不登录、不连接服务器、不打开 CAN。
 
 对已有清单作只读校验：

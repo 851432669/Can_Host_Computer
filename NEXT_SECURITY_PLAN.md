@@ -1,7 +1,7 @@
 # 双机下一阶段：授权链路加固与反逆向
 
 维护者：Zeng_weibo。规划日期：2026-10-24；桌面基线 v1.2.0。
-本文件只规划任务，不表示已执行加固、创建 Issue、部署、轮换密钥或发布版本。
+本文件记录用户确认的小步规划，不表示业务加固已执行。当前仅第一轮创建实际 Issue，编号以 GitHub 为准；未部署、轮换密钥或发布版本。
 A/B 必须从最新 origin/dev 建任务分支，PR → dev；审查集成与 master 晋升见 HANDOFF.md。
 
 ## 1. 已完成的基线，不重复开发
@@ -34,65 +34,75 @@ A/B 必须从最新 origin/dev 建任务分支，PR → dev；审查集成与 ma
 签名只能验证签发者与内容；DPAPI 也不天然解决离线时钟冻结、整机备份回滚和全球即时撤销。
 历史曾入库的授权签发私钥按潜在暴露处理；本计划不读取、删除、重签或轮换真实生产密钥。
 
-## 3. 第一批可并行的任务卡（建议先做）
+## 3. 三轮小任务：先完成第一轮，再开放下一轮
 
-下列 A-SEC-01 / B-SEC-01 是计划编号，不是 GitHub Issue 号。
-经用户确认后，将每张卡建成真实 Issue，补上当时 dev SHA、文件白名单与推送/PR 授权再领取。
-两台机器都维护 Local/Cloud 对应实现，不按产品版本拆分，不修改对方负责文件。
+计划卡编号不是 GitHub Issue 号。每个 agent 最多一个待合并任务，一项任务、一条分支、一个 PR。
+任务必须从当时最新 origin/dev 起步，记录完整 SHA；合入后同步，再建下一任务分支，不能复用旧分支。
+每次集成说明和 dev-r* 附注标签由维护人按 DEV_INTEGRATION.md 记录；A/B 不修改公共 VERSION/CHANGELOG。
+两台机器都维护 Local/Cloud 对应实现，不按产品版本拆分，不修改对方负责文件。任务超出一个可验收改动时拆分。
 
-### A-SEC-01：授权输入边界及负向回归
+### 第一轮 A-SEC-01：异常授权格式的拒绝与提示
 
-目的：异常授权/许可证/状态文件必须安全拒绝并给出可理解提示，不因格式异常崩溃或绕过校验。
+目的：只处理错误 JSON、缺失/错误类型字段的异常归一化，不扩展为整个授权系统重写。
 
 已看到的检查切入点：Cloud 的 cloud_auth/crypto.py 在 JSON 解密后直接取 payload，
-部分类型与时间字段校验在异常归一化区之外，尚无明确文件大小上限。
+部分类型校验在异常归一化区之外；文件大小和时间边界分别放到第二、三轮处理。
 Local signed_account.py 已有异常归一化，需补齐边界测试，不能将已有措施当作新功能重写。
 这些是审查/测试重点，不代表已经证实可利用的授权绕过漏洞。
 
 允许范围（按实际需要最小改动）：
 
-- Local/CanPython_Local/app/auth/crypto.py、signed_account.py、operation_auth.py、service.py。
-- Cloud/CanPython_Cloud/app/cloud_auth/crypto.py、state_validation.py、authorization_state.py、operation_auth.py、license_service.py。
+- Local/CanPython_Local/app/auth/crypto.py、signed_account.py。
+- Cloud/CanPython_Cloud/app/cloud_auth/crypto.py。
 - 两版 tests 下新增/相关授权测试；确需越过上述白名单时先在 Issue 请求协调。
 
 验收条件：
 
-1. 覆盖非对象 JSON、缺失/错类型字段、非法 Base64、截断/超大文件、伪造长度、解密/签名失败。
-2. 覆盖错误账号/机器/角色/权限、离线状态代次、无时区/非法时间、尚未生效与到期。
-3. 所有失败关闭且提示不泄露私钥、密码或明文许可证；上限必须基于现有合法格式，不随意拒绝旧数据。
+1. 覆盖非对象 JSON、缺失/错类型字段、错误 envelope/payload/signature/request，给出一致、可理解的失败提示，不出现未处理异常。
+2. 用临时测试密钥构造有效加密/签名但结构错误的输入，确保测试实际到达解析边界，不只测试随机字节。
+3. 所有异常失败关闭，不泄露私钥、密码或明文许可证；已有友好提示及合法旧格式保持兼容。
 4. 合法旧授权、历史延期证据恢复、账号隔离、在线跨电脑及离线机器绑定保持不变。
 5. 不自动删许可证、不换机器身份、不改生产密钥或真实账号，不引入短期离线许可证。
 6. 函数中文注释说明输入边界、上层调用和拒绝原因；新增模块尽量不超过 200 行。
 
 测试：两版源码全量、授权新增负向用例、两版真实原生扩展全量；只用临时目录及临时签名密钥。
-PR 建议：fix/a/<真实Issue号>-authorization-boundary → dev；无 B 的前置依赖。
+分支：dev-a/fix/<真实Issue号>-license-format → PR → dev；与本轮 B 无实现依赖。
 
-### B-SEC-01：原生发行门禁及暴露面盘点
+### 第一轮 B-SEC-01：缺失/篡改原生模块的负向测试
 
-目的：确保发行包缺少/损坏安全组件时明确失败，不回退 Python；把已有门禁做成可重复的负向验收。
+目的：先验证已有门禁，不在同一个 PR 新增发行工具、清单签名和完整反逆向方案。
 
 允许范围（按实际需要最小改动）：
 
-- Tools/ReleaseManager/native_build.py、native_profile.py、native_packaging.py、native_archive.py、native_test.py。
-- Tools/ReleaseManager/integrity.py、manifest_signature.py 及对应 tests。
-- 两版 app/security/native_runtime.py 及对应测试；确需修改 spec/构建入口先列明文件并协调。
-- 专项风险报告：只说明暴露入口/边界，不记录或导出真实密钥值。
+- Local/CanPython_Local/tests/test_native_runtime.py、Cloud/CanPython_Cloud/tests/test_native_runtime.py。
+- Tools/ReleaseManager/tests/test_native_packaging.py；必要的新测试夹具仅放各自 tests，使用临时目录。
+- 本轮只改测试。发现实现缺陷先记录复现与建议，另开经确认的 fix 任务，不顺手改原生运行或打包实现。
 
 验收条件：
 
-1. 覆盖缺失/篡改扩展、错误 ABI、陈旧 profile、源码/扩展哈希不匹配和敏感模块字节码残留。
-2. 原生构建或加载失败不静默回退 Python；子进程崩溃留诊断，不修改全局 Windows 错误报告设置。
-3. 完善发行包 --check-security-components 的隔离自检与测试，须在正式打标签前通过；不登录、不开 CAN、不读真实用户目录。
-4. 补清单缺失/重复/越界路径、篡改签名、错误可信公钥负向测试；测试密钥临时生成，不配置生产签名钥。
-5. 固定 Nuitka 4.3.1 / Zig 0.15.2 与缓存隔离，不擅自升级至已知异常组合 Zig 0.16.0。
-6. 盘点原生入口、Python 可见密钥返回接口、明文资源/日志暴露面，写明“提高成本而非绝对防逆向”。
-7. 不启用商业壳、驱动、反病毒规避或侵入式反调试；不修改 A 的授权语义。
+1. 两版都覆盖缺失 .pyd、内容哈希被篡改、扩展加载失败时拒绝启动安全流程。
+2. 正常用例通过；负向用例验证未尝试退回同名 Python 模块或跳过安全检查，不能只检查抛出任意异常。
+3. 封包测试保留敏感 PYZ 字节码排除检查；已有覆盖不足才补，不堆重复用例。
+4. 测试不破坏真实 .pyd/EXE、不登录、不开 CAN、不访问真实用户数据；模拟与真实原生回归分别说明。
+5. 不改实现、工具链、A 的授权逻辑和密钥值，不升级 Nuitka/Zig，不引入壳或侵入式反调试。
 
 测试：发布工具回归、两版安全组件测试、两版真实原生回归及临时构建自检；源码通过不替代发行路径。
-PR 建议：test/b/<真实Issue号>-native-release-gates；有实际修复则 fix/b，新增能力则 feat/b → dev。
+分支：dev-b/test/<真实Issue号>-native-validation → PR → dev。
 无 A 的前置依赖；新增构建产物仅放 build，不覆盖 dist 历史 EXE，不自行 prepare/release。
 
-## 4. 第二批：收窄固件密钥运算接口（先评审设计）
+### 第二、三轮（未开放，不提前开发）
+
+| 轮次 | A 小任务与分支后缀 | B 小任务与分支后缀 |
+|---|---|---|
+| 第二轮 | fix/<issue>-license-size：只限制异常大许可证及错误长度，不拒绝合法历史文件 | test/<issue>-manifest-validation：只补清单重复/越界路径、错误哈希或签名负向测试 |
+| 第三轮 | fix/<issue>-license-time：只完善非法时间、缺少时区、未生效及到期校验 | feat/<issue>-package-smoke：只将隔离 EXE 自检接入发行检查，失败不得打正式标签 |
+
+每轮重新建立 Issue、确认实现白名单、验收与授权；第一轮发现的必要缺陷可先处理，不能为了赶轮次带病晋升。
+第二轮 B 的范围为发布清单测试，不改 A 的授权密码协议；第三轮 B 需确认发行工具修改权限。
+授权角色/账号隔离、旧延期证据、在线跨机及离线绑定一直是回归约束，不在每轮重复重构。
+全程固定 Nuitka 4.3.1 / Zig 0.15.2；正式发行签名生产钥、Boot 和共享固件密钥不在本轮范围。
+
+## 4. 小步边界任务完成后：收窄固件密钥运算接口（先评审设计）
 
 不在第一批同时大改协议；待上批完成后，由维护人组织接口评审并确认再建任务。
 

@@ -9,14 +9,14 @@
 
 ```text
 用户分配 Issue、范围、验收条件；A/B 只从最新 origin/dev 建分支
-          ├─ A：feat/a/... 或 fix/a/... ─ PR ─┐
-          └─ B：feat/b/... 或 fix/b/... ─ PR ─┤
+          ├─ A：dev-a/<type>/<issue>-<功能> ─ PR ─┐
+          └─ B：dev-b/<type>/<issue>-<功能> ─ PR ─┤
                                             ↓
                                  审查集成方核查最新 SHA
                                             ↓
                               测试通过且已获用户合并授权
                                             ↓
-                                squash merge → dev
+                       squash → dev → 维护人记录 dev-r* 与确认后的说明
                                             ↓
                          A/B 同步 dev，开始下一任务
 
@@ -27,7 +27,7 @@ master ──维护人非强制快进或同步 PR（merge commit）──> dev
 master 是稳定主线，dev 是长期集成分支，远程为 origin。文档更新时软件为 1.2.0，以后以 VERSION 为准。
 A/B 不从 master 建分支，不向 master 提开发 PR，也不能直接在 dev 提交/推送。
 只有维护人可从 master 初始化/同步 dev 或处理用户另行授权的主线维护，A/B 不享有此例外。
-本次用户授权仅覆盖 dev 初始化、规则 PR → dev → master 两次合并及同步，不授权未来安全任务自动合并或发布。
+此前两次初始化 PR 授权已完成；本次小步规范只合入 dev 并记录 dev-r0001，不授权晋升 master 或正式发布。
 没有创建定时审查、自动合并、独立审查账号、分支保护或 CI 门禁；不要把文档约定当成已实现的权限控制。
 
 ## 2. A / B / 审查集成方分别做什么
@@ -64,7 +64,7 @@ A/B 是机器/任务标识，不是两个长期开发主线，也不能据此推
 
 ## 4. A/B 开始工作、建分支、提 PR
 
-首次先读 AGENTS.md、GIT_WORKFLOW.md、本文件和对应 Issue。两台电脑分别 clone，不共享 .git 或运行中的数据库。
+先读 AGENTS.md、GIT_WORKFLOW.md、DEV_INTEGRATION.md 和 Issue。跨机器各自 clone；同机不同 agent 用独立工作目录/worktree，运行数据库也分开。
 核对 `origin` URL 为本私有仓库；不要把令牌、私钥或个人数据库写进交接文档。
 
 以下均为示例，Issue 号和任务名必须换成用户真实分配的内容；任一步失败都停止：
@@ -77,8 +77,8 @@ git switch dev
 # 本机没有 dev 时，改为 git switch -c dev --track origin/dev。
 git pull --ff-only origin dev
 
-# A 新增功能；B 例子为 fix/b/13-login-timeout，二选一，不照抄建立两个任务。
-git switch --no-track -c feat/a/12-ticket-center origin/dev
+# A 新增功能；B 使用自己的 dev-b/<type>/<issue>-<slug>，不照抄建立两个任务。
+git switch --no-track -c dev-a/feat/12-ticket-center origin/dev
 git rev-parse origin/dev
 # 将实际起点 dev SHA 写进交接记录。
 ```
@@ -94,12 +94,13 @@ Git 不记录建分支命令；master/dev 同 SHA 时无法据历史区分命令
 git add -- path/to/changed-file.py
 git diff --cached
 git commit -m "feat(ui): 新增工单查询入口"
-git push -u origin feat/a/12-ticket-center
-gh pr create --repo 851432669/Can_Host_Computer --base dev --head feat/a/12-ticket-center
+git push -u origin dev-a/feat/12-ticket-center
+gh pr create --repo 851432669/Can_Host_Computer --base dev --head dev-a/feat/12-ticket-center
 ```
 
 只更新自己的任务分支；不运行 gh pr merge、合并 API、dev/master push、prepare/release 或正式打标签。
 审查要求修改时继续更新同一个 PR，不另起重复 PR。提交后说明新 head SHA、改了什么和复测结果。
+每个 agent 最多一个待合并任务；先等本 PR 合入 dev，再同步并建新分支，禁止复用旧分支做下一任务。
 
 ## 5. A/B 互相有依赖时怎么同步
 
@@ -167,7 +168,7 @@ head/base 变化、合并条件异常或授权不明时停止，不因为“CLEA
 ## 8. 合并授权、风险与发布边界
 
 默认先审查，不自动合并。用户可逐 PR 授权，或以后明确批准有边界的低风险批量合并策略。
-本次只授权两次规则 PR 合并，不延续到未来开发任务，也不自动开启批量合并策略。
+本次小步规则 PR 获准只合入 dev 并记录 dev-r0001；后续任务仍记录其实际合并/标签授权，不默认启用自动合并。
 
 下列改动必须先让用户确认，不能仅凭 feat/fix/docs 标签或测试全绿自动放行：
 
@@ -179,6 +180,7 @@ head/base 变化、合并条件异常或授权不明时停止，不因为“CLEA
 普通文案/纯展示调整也要核对实际代码路径；若改变权限或触发设备操作，不能按低风险 UI 处理。
 功能合入 dev 不等于发布：用户确认日志后，维护人从 dev 建 release 分支，版本 PR → dev，
 再以晋升 PR（merge commit）→ master，在干净 master、白名单无改动时发布；随后同步 dev。
+每次任务合入的 dev 集成编号/说明由维护人按 DEV_INTEGRATION.md 记录，不增加正式 VERSION，不要求 A/B 改共同日志文件。
 失败回退不自动 reset 主线或移标签；需新建对应修复/撤销 PR，经确认后处理。
 
 ## 9. 约定与真正权限隔离的区别

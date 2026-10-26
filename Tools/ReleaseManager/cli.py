@@ -14,6 +14,7 @@ from .config import ROOT, PROJECTS, runtime_paths, BEIJING, RELEASE_AUTHOR, avai
 from .versioning import current_version, bumped, assert_consistent
 from .git_release import commit_sources, ensure_new_tag, tag_release
 from .builder import build_product, write_manifest
+from .test_environment import isolated_test_environment
 
 
 def prepare(kind, message):
@@ -36,8 +37,9 @@ def prepare(kind, message):
 def test_all():
     """三个项目及发布工具各用独立进程回归，避免 app 包名串用。"""
     for directory in [item[0] for item in PROJECTS.values()] + ["Tools/ReleaseManager"]:
-        subprocess.run([sys.executable, "-m", "unittest", "discover", "-s", "tests"],
-                       cwd=ROOT / directory, check=True)
+        with isolated_test_environment() as environment:
+            subprocess.run([sys.executable, "-m", "unittest", "discover", "-s", "tests"],
+                           cwd=ROOT / directory, env=environment, check=True)
 
 
 def finalize_release(executables, version, sha):
@@ -86,8 +88,9 @@ def main():
         from .native_build import compile_product
         print(compile_product(args.product))
     elif args.action == "test-native":
-        subprocess.run([sys.executable, "-m", "Tools.ReleaseManager.native_test", args.product],
-                       cwd=ROOT, check=True)
+        with isolated_test_environment() as environment:
+            subprocess.run([sys.executable, "-m", "Tools.ReleaseManager.native_test", args.product],
+                           cwd=ROOT, env=environment, check=True)
     elif args.action == "verify":
         from .integrity import verify_manifest
         if args.hash_only and args.signature:
