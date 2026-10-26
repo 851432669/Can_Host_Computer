@@ -2,6 +2,7 @@
 
 import tempfile
 import unittest
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from app.cloud_auth.models import PendingRegistration
@@ -51,10 +52,11 @@ class CloudAuthLifecycleTests(unittest.TestCase):
     def test_heartbeat_updates_authorization_end(self) -> None:
         with tempfile.TemporaryDirectory() as folder:
             service = CloudAuthenticationService(data_dir=Path(folder))
+            end = (datetime.now(timezone.utc) + timedelta(days=10)).isoformat()
             service.api.heartbeat = lambda _token: {
                 "user": {
-                    "display_name": "测试用户", "role": "USER",
-                    "authorization_expires_at": "2026-09-01T00:00:00Z",
+                    "username": "tester", "display_name": "测试用户", "role": "USER",
+                    "authorization_expires_at": end,
                 },
                 "license_base64": None,
             }
@@ -65,7 +67,7 @@ class CloudAuthLifecycleTests(unittest.TestCase):
             service.heartbeat(session)
             self.assertEqual(session.display_name, "测试用户")
             self.assertEqual(
-                session.authorization_end_utc, "2026-09-01T00:00:00Z"
+                session.authorization_end_utc, end
             )
 
     def test_revoked_session_keeps_local_license(self) -> None:
