@@ -52,6 +52,7 @@ class NonserverAlignmentTests(unittest.TestCase):
             "app/firmware_tools/codec.py", "app/services/bootloader.py",
             "app/security/__init__.py", "app/security/firmware_keys.py",
             "app/security/operation_policy.py",
+            "app/security/authorization_time.py",
             "app/gui/workers.py", "app/gui/config.py",
             "app/gui/pages/flash_page.py", "app/gui/pages/connection_page.py",
             "app/gui/widgets/usage_history.py", "app/gui/widgets/date_range_selector.py",

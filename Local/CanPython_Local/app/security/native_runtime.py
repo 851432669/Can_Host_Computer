@@ -5,7 +5,8 @@ import json
 from pathlib import Path
 import sys
 
-COMMON = ("app.security.operation_policy", "app.security.firmware_keys")
+COMMON = ("app.security.operation_policy", "app.security.firmware_keys",
+          "app.security.authorization_time")
 PROFILES = {
     "local": COMMON + ("app.auth.signed_account", "app.auth.operation_auth"),
     "cloud": COMMON + ("app.cloud_auth.state_validation", "app.cloud_auth.operation_auth",

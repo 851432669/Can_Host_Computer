@@ -3,6 +3,7 @@ import hashlib
 import json
 from datetime import datetime, timezone
 from .crypto import AUTHORIZATION_FORMAT, REQUEST_FORMAT, verify_authorization
+from ..security.authorization_time import parse_instant, validate_window
 
 BOUND_FIELDS = ("role", "authorization_days", "authorization_start_utc", "authorization_end_utc")
 
@@ -22,13 +23,8 @@ def signed_payload(document_text, username, machine_id):
             raise ValueError("授权归属不一致")
         if payload.get("role") not in ("USER", "ADMIN"):
             raise ValueError("授权角色无效")
-        for field in ("authorization_start_utc", "authorization_end_utc"):
-            if datetime.fromisoformat(payload[field].replace("Z", "+00:00")).tzinfo is None:
-                raise ValueError("授权时间缺少时区")
-        start = datetime.fromisoformat(payload["authorization_start_utc"].replace("Z", "+00:00"))
-        end = datetime.fromisoformat(payload["authorization_end_utc"].replace("Z", "+00:00"))
-        if end <= start:
-            raise ValueError("授权期限无效")
+        validate_window(payload["authorization_start_utc"],
+                        payload["authorization_end_utc"], check_time=False)
         if payload["request"].get("action") not in ("REGISTER", "RESET_PASSWORD", "EXTEND_LICENSE", "LOGIN"):
             raise ValueError("授权操作无效")
         return payload
@@ -48,6 +44,30 @@ def credential_payload(row, machine_id):
     return payload
 
 
+def validate_active_grant(grant, *, now=None):
+    """调用方先验签；兼容旧延期的增量区间，首次注册绝不提前生效。
+
+    历史签发器把延期 start 设为旧 end。已签名的旧期限及签发时间证明
+    这是连续续期，而非未来首次授权；不依赖可编辑的数据库展示字段。
+    """
+    start = grant["authorization_start_utc"]
+    request = grant["request"]
+    action = request.get("action")
+    if action in ("EXTEND_LICENSE", "RESET_PASSWORD", "LOGIN"):
+        previous_start = request.get("current_authorization_start_utc")
+        previous_end = request.get("current_authorization_end_utc")
+        first, last = validate_window(previous_start, previous_end, check_time=False)
+        issued = parse_instant(grant["authorized_at_utc"])
+        new_start = parse_instant(start)
+        new_end = parse_instant(grant["authorization_end_utc"])
+        continuous = (new_start <= last and issued < last and first < last
+                      and new_end >= last)
+        if continuous:
+            # 签发时既有期限尚未结束；续期立即承接旧授权，保留原协议语义。
+            start = min(new_start, issued).isoformat()
+    return validate_window(start, grant["authorization_end_utc"], now=now)
+
+
 def validated_account(row, machine_id, *, check_time=True):
     """登录与操作前复核共用；兼容旧注册签名，旧延期缺少证据时明确拒绝。"""
     base = credential_payload(row, machine_id)
@@ -56,9 +76,7 @@ def validated_account(row, machine_id, *, check_time=True):
     if any(row[field] != grant.get(field) for field in BOUND_FIELDS):
         raise ValueError("授权角色或期限缺少一致的签名依据，请重新导入原管理员授权文件（无需重新注册）")
     if check_time:
-        end = datetime.fromisoformat(grant["authorization_end_utc"].replace("Z", "+00:00"))
-        if datetime.now(timezone.utc) > end:
-            raise ValueError("账号授权已经过期，请申请续期授权")
+        validate_active_grant(grant, now=datetime.now(timezone.utc))
     return grant
 
 

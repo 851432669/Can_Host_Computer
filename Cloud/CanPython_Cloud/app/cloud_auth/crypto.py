@@ -14,6 +14,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey,
 from cryptography.hazmat.primitives.asymmetric.x25519 import X25519PrivateKey, X25519PublicKey
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
+from ..security.authorization_time import validate_window
 
 
 MAGIC = b"CANLIC01"
@@ -89,11 +90,7 @@ def decrypt_license(blob: bytes, private_key: X25519PrivateKey,
             raise ValueError("许可证数据不完整，请联系管理员重新下载许可证")
     if payload.get("machine_id") != machine_id:
         raise ValueError("许可证不属于当前电脑")
-    now = datetime.now(timezone.utc)
-    start = datetime.fromisoformat(str(payload["not_before"]).replace("Z", "+00:00"))
-    end = datetime.fromisoformat(str(payload["expires_at"]).replace("Z", "+00:00"))
-    if now < start:
-        raise ValueError("许可证尚未生效")
-    if now > end:
-        raise ValueError("账号授权到期")
+    validate_window(payload["not_before"], payload["expires_at"],
+                    now=datetime.now(timezone.utc), future_message="许可证尚未生效",
+                    expired_message="账号授权到期")
     return payload
