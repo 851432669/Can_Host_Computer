@@ -21,9 +21,9 @@ from ..domain.protocol import (
     BootloaderError,
 )
 from ..firmware_tools import (
-    firmware_trace_metadata, load_firmware, make_secure_image,
+    firmware_trace_metadata, load_firmware,
 )
-from ..security.firmware_keys import get_firmware_keys
+from ..security.firmware_keys import prepare_firmware_image
 from ..domain.version import format_version_code
 
 
@@ -351,14 +351,12 @@ class CanBootHost:
             raise BootloaderError(
                 "Primary/Secondary Swap固件缺少App版本描述符，无法确认升级结果"
             )
-        aes_key, hmac_key = get_firmware_keys()
-        # 本地格式、版本与密钥检查通过后才要求设备进入升级模式。
+        # 本地格式和版本检查通过后才要求设备进入升级模式；密钥不离开原生运算边界。
         self._trace_step("进入Boot")
         self.prepare_update()
         self._trace_step("获取目标分区")
         target_address = self.get_target_address()
-        ciphertext, nonce, tag, crc = make_secure_image(
-            firmware, target_address, aes_key, hmac_key)
+        ciphertext, nonce, tag, crc = prepare_firmware_image(firmware, target_address)
         self._trace_step("下发安全元数据")
         self.send_security_metadata(nonce, tag)
         try:

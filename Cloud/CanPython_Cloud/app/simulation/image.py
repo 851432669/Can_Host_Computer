@@ -1,7 +1,5 @@
 """模拟下载端：真实解析 CAN 分包，检查密文、HMAC 和整包 CRC。"""
 import binascii
-import hashlib
-import hmac
 import struct
 
 from ..domain.protocol import (
@@ -9,8 +7,7 @@ from ..domain.protocol import (
     APP_VERSION_DESCRIPTOR_MAGIC, APP_VERSION_DESCRIPTOR_TRAILER,
     CMD_SEC_NONCE,
 )
-from ..firmware_tools.codec import aes128_ctr
-from ..security.firmware_keys import get_firmware_keys
+from ..security.firmware_keys import open_firmware_image
 
 
 class ImageDownload:
@@ -73,13 +70,13 @@ class ImageDownload:
         """使用实际 AES/HMAC 算法检查下载数据，场景故障只在指定阶段注入。"""
         if not self.state["active"] or len(self.cipher) != self.state["size"]:
             return 2, 0
-        aes_key, hmac_key = get_firmware_keys()
-        metadata = struct.pack("<III", APP_SECONDARY_ADDRESS, len(self.cipher),
-                               self.state["crc"]) + bytes(self.nonce)
-        tag = hmac.new(hmac_key, b"CANFW1" + metadata + self.cipher, hashlib.sha256).digest()
-        if not hmac.compare_digest(tag, self.tag) or scenario == "安全认证失败":
+        if scenario == "安全认证失败":
             return 8, 0
-        plaintext = aes128_ctr(bytes(self.cipher), aes_key, bytes(self.nonce))
+        try:
+            plaintext = open_firmware_image(bytes(self.cipher), APP_SECONDARY_ADDRESS,
+                bytes(self.nonce), bytes(self.tag), self.state["crc"])
+        except ValueError as exc:
+            return (6 if "CRC" in str(exc) else 8), 0
         if binascii.crc32(plaintext) & 0xFFFFFFFF != self.state["crc"] or scenario == "CRC校验失败":
             return 6, 0
         reset = struct.unpack_from("<I", plaintext, 4)[0] & ~1
