@@ -1,6 +1,7 @@
 """发行 EXE 自检门禁：只运行本工具刚构建的固定路径，不用于执行来源不明的程序。"""
 import json
 import os
+import re
 from pathlib import Path
 import time
 from .config import ROOT, PROJECTS, RELEASE_AUTHOR
@@ -9,6 +10,16 @@ from .test_environment import isolated_test_environment
 from .smoke_process import run_check as _run, SmokeFailure
 
 CHECK_MARKER = "CAN_SECURITY_SELF_CHECK_V1"
+
+
+def _version_value(output, expected):
+    """版本是一个独立ASCII字段；附带诊断保留，缺失/重复/冲突版本一律拒绝。"""
+    values = ([line for line in output.splitlines()
+               if re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", line)]
+              if isinstance(output, str) else [])
+    if values != [expected]:
+        raise ValueError("发行 EXE 运行版本字段缺失、重复或不一致，禁止发布")
+    return values[0]
 
 
 def _report(product, executable, version, before, started, checks, status, error=""):
@@ -50,8 +61,7 @@ def smoke_product(product, executable, version):
             environment["PYINSTALLER_RESET_ENVIRONMENT"] = "1"
             version_result = _run(executable, "--version", environment)
             checks.append(version_result)
-            if version_result["output"] != version:
-                raise ValueError("发行 EXE 运行版本不一致，禁止发布")
+            version_result["version_value"] = _version_value(version_result["output"], version)
             argument = "--check-startup" if product == "viewer" else "--check-security-components"
             check_result = _run(executable, argument, environment)
             checks.append(check_result)
