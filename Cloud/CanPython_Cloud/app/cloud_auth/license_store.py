@@ -3,6 +3,7 @@
 import json
 from pathlib import Path
 
+from .input_limits import read_license_limited
 from .models import PendingPasswordReset, PendingRegistration
 from .paths import cloud_auth_data_dir, license_file_name, runtime_license_path
 
@@ -78,15 +79,20 @@ class CloudLicenseStore:
         return path
 
     def read_license(self, username: str, *, allow_legacy: bool = True) -> bytes:
-        """读取账号许可证；升级后的首次使用可回退读取旧版单文件。"""
-        path = self.license_path_for(username)
-        if path.exists():
-            return path.read_bytes()
-        if allow_legacy and self.license_path.exists():
-            return self.license_path.read_bytes()
-        if not path.exists():
-            raise ValueError("本机尚未安装离线许可证")
-        return path.read_bytes()
+        """读取账号许可证；升级后的首次使用可回退读取旧版单文件。
+
+        两个入口都经有界读取，超限文件直接拒绝，不返回截断数据。
+        """
+        try:
+            return read_license_limited(self.license_path_for(username))
+        except FileNotFoundError:
+            pass
+        if allow_legacy:
+            try:
+                return read_license_limited(self.license_path)
+            except FileNotFoundError:
+                pass
+        raise ValueError("本机尚未安装离线许可证")
 
     def remove_license(self, username: str) -> None:
         """只删除指定账号许可证，避免影响同一电脑上的其他账号。"""

@@ -6,6 +6,7 @@ import threading
 from pathlib import Path
 
 from .api_client import CloudAccountApi, CloudServerError, CloudServerOfflineError
+from .input_limits import read_license_limited
 from .license_service import CloudLicenseService
 from .models import CloudAuthSession, PendingRegistration
 from .server_config import cloud_server_url
@@ -116,7 +117,8 @@ class CloudAuthenticationService:
         """校验账号、密码、本机标识和离线许可证。"""
         session = self.licenses.offline_login(username, password, path)
         session.server_url = self.api.server_url
-        blob = path.read_bytes() if path else self.licenses.store.read_license(username)
+        # 二次读取与首次读取同样有界，防止两次读取之间文件被替换成超大内容。
+        blob = read_license_limited(path) if path else self.licenses.store.read_license(username)
         payload = self.licenses._decode(blob)
         return register_session(self, session, payload["offline_password_hash"])
 
