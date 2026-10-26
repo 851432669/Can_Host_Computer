@@ -20,6 +20,7 @@ from .crypto import (
     payload_digest,
     verify_authorization,
 )
+from .input_limits import MAX_AUTHORIZATION_FILE_BYTES, read_authorization_limited
 from .store import LocalAuthStore
 from .signed_account import validated_account, restore_legacy_grant, signed_payload
 from .operation_auth import make_session, authorize_operation
@@ -175,9 +176,10 @@ class LocalAuthorizationService:
         }
 
     def import_authorization(self, path: str | Path) -> tuple[str, AuthSession | None]:
-        if Path(path).stat().st_size > 1024 * 1024:
+        # stat仅作早期判断；实际读取有界（上限+1字节），覆盖检查后文件增长的窗口。
+        if Path(path).stat().st_size > MAX_AUTHORIZATION_FILE_BYTES:
             raise ValueError("授权文件过大")
-        document = json.loads(Path(path).read_text(encoding="utf-8"))
+        document = json.loads(read_authorization_limited(path))
         payload = document.get("payload")
         if document.get("format") != AUTHORIZATION_FORMAT or not isinstance(payload, dict):
             raise ValueError("不是有效的CAN上位机授权文件")

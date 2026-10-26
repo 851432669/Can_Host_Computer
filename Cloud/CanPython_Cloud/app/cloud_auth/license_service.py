@@ -7,6 +7,7 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
 from .crypto import decrypt_license
+from .input_limits import read_license_limited
 from .license_store import CloudLicenseStore
 from .machine_keys import MachineKeyStore
 from .models import CloudAuthSession
@@ -72,7 +73,7 @@ class CloudLicenseService:
         if not self.store.license_path.exists():
             return
         try:
-            legacy_payload = self._decode(self.store.license_path.read_bytes())
+            legacy_payload = self._decode(read_license_limited(self.store.license_path))
         except ValueError:
             return
         if str(legacy_payload.get("username") or "").casefold() == username.strip().casefold():
@@ -87,7 +88,7 @@ class CloudLicenseService:
     ) -> CloudAuthSession:
         """校验账号、密码、本机标识和离线许可证。"""
         blob = (
-            license_path.read_bytes()
+            read_license_limited(license_path)
             if license_path else self.store.read_license(username)
         )
         payload = self._decode(blob)
