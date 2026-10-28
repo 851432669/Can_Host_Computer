@@ -45,7 +45,7 @@ class AuthorizationSizeLimitTests(unittest.TestCase):
     def build_padded_document(self, target_bytes):
         """构造签名有效、总大小逼近目标字节数的授权文件（兼容余量对照）。"""
         request_file = self.folder / "request.json"
-        self.service.create_request("REGISTER", "qa", request_file, password="temporary-password")
+        self.service.create_request("REGISTER", "qa", request_file, portable=False, password="temporary-password")
         request = json.loads(request_file.read_text(encoding="utf-8"))
         now = datetime.now(timezone.utc)
         stamp = lambda value: value.isoformat(timespec="seconds").replace("+00:00", "Z")

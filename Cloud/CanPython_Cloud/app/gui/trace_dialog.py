@@ -2,9 +2,10 @@
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 from PyQt6.QtCore import QThread, pyqtSignal, Qt
-from PyQt6.QtWidgets import QDialog, QVBoxLayout, QPlainTextEdit, QPushButton, QFileDialog, QMessageBox
+from PyQt6.QtWidgets import QDialog, QVBoxLayout, QPlainTextEdit, QPushButton, QFileDialog
+from app.gui.popovers import PopoverMessageBox as QMessageBox
 from ..storage.trace_reader import task_detail
-from ..storage.trace_export import export_bundle
+from ..storage.trace_export import export_asc
 from ..storage.secure_db import connect_database
 
 class ExportThread(QThread):
@@ -22,7 +23,7 @@ class ExportThread(QThread):
         db = None
         try:
             db = connect_database(self.path, self.scope.key, readonly=True)
-            export_bundle(SimpleNamespace(path=self.path, scope=self.scope, connection=db), self.task_id, self.target)
+            export_asc(SimpleNamespace(path=self.path, scope=self.scope, connection=db), self.task_id, self.target)
             self.done.emit(self.target)
         except Exception as exc:
             self.error.emit(str(exc))
@@ -42,7 +43,7 @@ class TraceDialog(QDialog):
         layout = QVBoxLayout(self)
         self.text = QPlainTextEdit()
         self.text.setReadOnly(True)
-        self.button = QPushButton("导出诊断包（ASC / 步骤 / 摘要）")
+        self.button = QPushButton("导出CAN报文（ASC）")
         layout.addWidget(self.text)
         self.frames_button = QPushButton("查看CAN报文")
         layout.addWidget(self.frames_button)
@@ -73,9 +74,9 @@ class TraceDialog(QDialog):
 
     def export(self):
         """明确提示导出是明文，再由用户选择路径；不要求暴露数据库密钥。"""
-        if QMessageBox.question(self, "导出诊断包", "导出的ASC、CSV和摘要为明文，请妥善保管。是否继续？") != QMessageBox.StandardButton.Yes:
+        if QMessageBox.question(self, "导出CAN报文", "导出的ASC报文文件为明文，请妥善保管。是否继续？") != QMessageBox.StandardButton.Yes:
             return
-        path, _ = QFileDialog.getSaveFileName(self, "另存诊断包", "烧录记录_" + self.task_id + ".zip", "ZIP诊断包 (*.zip)")
+        path, _ = QFileDialog.getSaveFileName(self, "另存CAN报文", "烧录记录_" + self.task_id + ".asc", "CAN报文 (*.asc)")
         if not path:
             return
         self.button.setEnabled(False)

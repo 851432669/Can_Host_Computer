@@ -4,6 +4,7 @@ import json
 from app.domain.version import format_version_code
 
 LABELS = {
+    "computer_id":"执行电脑ID",
     "started_at_bjt":"开始时间（北京时间）", "finished_at_bjt":"结束时间（北京时间）",
     "connected_at_bjt":"连接时间（北京时间）", "disconnected_at_bjt":"断开时间（北京时间）",
     "occurred_at_bjt":"发生时间（北京时间）", "captured_at_bjt":"快照时间（北京时间）",

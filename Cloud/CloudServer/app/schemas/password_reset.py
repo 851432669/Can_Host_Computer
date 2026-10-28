@@ -8,7 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 class PasswordResetApply(BaseModel):
     """定义 PasswordResetApply 接口请求数据模型。"""
     username: str = Field(min_length=1, max_length=80)
-    machine_id: str = Field(min_length=8, max_length=80)
+    machine_id: str = Field(default="", max_length=80)
 
 
 class PasswordResetAccepted(BaseModel):
@@ -21,7 +21,7 @@ class PasswordResetAccepted(BaseModel):
 class PasswordResetStatusRequest(BaseModel):
     """定义 PasswordResetStatusRequest 接口请求数据模型。"""
     claim_token: str = Field(min_length=20)
-    machine_id: str = Field(min_length=8, max_length=80)
+    machine_id: str = Field(default="", max_length=80)
 
 
 class PasswordResetComplete(PasswordResetStatusRequest):

@@ -9,11 +9,11 @@ from PyQt6.QtWidgets import (
     QGridLayout,
     QHBoxLayout,
     QLabel,
-    QMessageBox,
     QPushButton,
     QVBoxLayout,
     QWidget,
 )
+from app.gui.popovers import PopoverMessageBox as QMessageBox
 
 
 class DateRangeSelector(QWidget):

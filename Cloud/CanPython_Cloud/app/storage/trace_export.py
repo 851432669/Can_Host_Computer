@@ -1,4 +1,4 @@
-"""标准诊断包导出：ASC只装报文，业务步骤/摘要另存；导出明文须由用户确认。"""
+"""直接导出ASC报文，保留旧诊断包内部接口；导出明文须由用户确认。"""
 import csv
 from datetime import datetime, timedelta, timezone
 import io
@@ -18,6 +18,34 @@ class BeijingASCWriter(can.ASCWriter):
     def _format_header_datetime(self, _dt):
         """ASC标准格式保持不变，仅统一日期来源与时区。"""
         return super()._format_header_datetime(self.measurement_start)
+
+def write_asc(store, task, stream):
+    """两种导出共用逐块认证读取，保留原始方向、帧标志及相对时间。"""
+    logger = BeijingASCWriter(stream, task["started_at"])
+    try:
+        for elapsed, identifier, flags, payload, dlc in iter_frames(store, task):
+            logger(can.Message(timestamp=task["started_at"]+elapsed/1e6,
+                arbitration_id=identifier, data=payload, dlc=dlc, channel=0,
+                is_rx=not bool(flags & 1), is_extended_id=bool(flags & 2),
+                is_error_frame=bool(flags & 4), is_remote_frame=bool(flags & 8),
+                is_fd=bool(flags & 16), bitrate_switch=bool(flags & 32),
+                error_state_indicator=bool(flags & 64)))
+    finally:
+        logger.stop()
+
+def export_asc(store, task_id, target):
+    """界面确认后直接导出单个ASC；拒绝覆盖，异常只删除本次创建的半成品。"""
+    task = task_detail(store, task_id)
+    path, created = Path(target), False
+    try:
+        with path.open("x", encoding="ascii", newline="") as stream:
+            created = True
+            write_asc(store, task, stream)
+    except Exception:
+        if created:
+            path.unlink(missing_ok=True)
+        raise
+    return path
 
 def export_bundle(store, task_id, target):
     """权限已验证的GUI调用；失败删除不完整输出，不改变原始加密数据。"""
@@ -41,17 +69,7 @@ def export_bundle(store, task_id, target):
             archive.writestr("steps.csv", "\ufeff" + buffer.getvalue())
             with archive.open("can.asc", "w") as raw:
                 stream = io.TextIOWrapper(raw, encoding="ascii", newline="")
-                logger = BeijingASCWriter(stream, task["started_at"])
-                try:
-                    for elapsed, identifier, flags, payload, dlc in iter_frames(store, task):
-                        logger(can.Message(timestamp=task["started_at"]+elapsed/1e6,
-                            arbitration_id=identifier, data=payload, dlc=dlc, channel=0,
-                            is_rx=not bool(flags & 1), is_extended_id=bool(flags & 2),
-                            is_error_frame=bool(flags & 4), is_remote_frame=bool(flags & 8),
-                            is_fd=bool(flags & 16), bitrate_switch=bool(flags & 32),
-                            error_state_indicator=bool(flags & 64)))
-                finally:
-                    logger.stop()
+                write_asc(store, task, stream)
             archive.writestr("README.txt",
                 "北京时间 UTC+08:00；ASC使用标准格式，报文时间来源为主机采集时刻。\n"
                 "ASC通道1对应summary.context.channel；Tx仅表示驱动接受发送，不代表设备写入成功。\n"

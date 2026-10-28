@@ -41,14 +41,14 @@ class CloudAuthenticationService:
             "username": username,
             "display_name": display_name,
             "password": password,
-            "machine_id": self.machine_id,
-            "machine_name": platform.node() or "Windows PC",
-            "machine_public_key_pem": self.licenses.keys.public_key_pem(),
+            "machine_id": "",
+            "machine_name": "",
+            "machine_public_key_pem": "",
         })
         pending = PendingRegistration(
             application_id=result["application_id"],
             claim_token=result["claim_token"],
-            machine_id=self.machine_id,
+            machine_id="",
         )
         self.licenses.store.save_pending(pending)
         return pending
@@ -231,9 +231,9 @@ class CloudAuthenticationService:
 
     def apply_password_reset(self, username: str):
         """提交密码重置申请并等待管理员审核。"""
-        result = self.api.apply_password_reset(username, self.machine_id)
+        result = self.api.apply_password_reset(username, "")
         return self.licenses.store.save_pending_password_reset(
-            result["application_id"], result["claim_token"], self.machine_id
+            result["application_id"], result["claim_token"], ""
         )
 
     def password_reset_status(self) -> dict:

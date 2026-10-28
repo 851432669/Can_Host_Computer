@@ -9,6 +9,7 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT.parents[1] / "Local/CanPython_Local"))
+sys.path.insert(0, str(ROOT.parents[1] / "Local/LocalAuthAdmin"))
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from app.storage.account_scope import account_scope
@@ -24,6 +25,13 @@ class AuditFixture:
         self.temp = tempfile.TemporaryDirectory()
         self.env = patch.dict(os.environ, {"CAN_UPGRADE_DATA_DIR": self.temp.name})
         self.env.start()
+        self.vault = patch("viewer.key_controls.load_recovery_key", side_effect=ValueError("测试不读生产凭据"))
+        self.vault.start()
+        self.store_patches = [patch("admin_tool.issuance_database.load_store_key", return_value=b"T" * 32),
+            patch("admin_tool.issuance_database.known_database", return_value=False),
+            patch("admin_tool.issuance_database.remember_database")]
+        for mock in self.store_patches:
+            mock.start()
         self.scope = account_scope(SimpleNamespace(username="查看器测试", account_id="viewer-test"), "local")
         self.store = LocalAuditStore(scope=self.scope)
         info = {"uid":"00112233445566778899AABB", "flash_kb":128,
@@ -57,5 +65,8 @@ class AuditFixture:
         for reader in self.readers:
             reader.close()
         self.store.close()
+        self.vault.stop()
+        for mock in reversed(self.store_patches):
+            mock.stop()
         self.env.stop()
         self.temp.cleanup()

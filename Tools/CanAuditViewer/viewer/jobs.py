@@ -3,7 +3,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from PyQt6.QtCore import QThread, pyqtSignal
 from app.storage.secure_db import connect_database
-from app.storage.trace_export import export_bundle
+from app.storage.trace_export import export_asc
 
 def export_database(source, key, target):
     """只读源库导出普通SQLite副本；拒绝覆盖，失败仅移除本次新建的目标。"""
@@ -34,7 +34,7 @@ def export_database(source, key, target):
 
 
 class ExportJob(QThread):
-    """支持诊断ZIP或明文数据库；调用者必须先取得用户明确确认。"""
+    """支持单个ASC报文或明文数据库；调用者必须先取得用户明确确认。"""
     done = pyqtSignal(str)
     error = pyqtSignal(str)
 
@@ -52,7 +52,7 @@ class ExportJob(QThread):
             if self.task_id:
                 db = connect_database(self.path, key, readonly=True)
                 store = SimpleNamespace(path=self.path, scope=self.scope, connection=db)
-                export_bundle(store, self.task_id, self.target)
+                export_asc(store, self.task_id, self.target)
             else:
                 # 旧明文库无sqlcipher_export，需要SQLite在线备份而不是文件复制WAL主库。
                 if self.scope is None:

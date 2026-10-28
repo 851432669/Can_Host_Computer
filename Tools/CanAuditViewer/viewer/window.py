@@ -2,8 +2,8 @@
 from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import (
     QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, QComboBox,
-    QPushButton, QLabel, QFileDialog, QMessageBox,
-)
+    QPushButton, QLabel, QFileDialog, )
+from app.gui.popovers import PopoverMessageBox as QMessageBox
 from .repository import AuditReader, TABLES, discover_databases
 from .table_panel import TablePanel
 from .detail_dialog import DetailDialog
@@ -60,7 +60,7 @@ class ViewerWindow(QMainWindow):
         self.key_bar.key_changed.connect(self.admin_key_changed)
         if not startup_check:
             self.scan()
-        self.statusBar().showMessage("就绪 · 导出副本/诊断ZIP为明文，请妥善保管")
+        self.statusBar().showMessage("就绪 · 导出副本/ASC报文为明文，请妥善保管")
 
     def scan(self):
         """扫描约定目录；仅打开小型只读连接读取账号名，损坏的库仍保留选择入口。"""

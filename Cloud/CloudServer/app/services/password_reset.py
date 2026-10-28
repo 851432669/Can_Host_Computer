@@ -33,10 +33,9 @@ class PasswordResetService:
         user = self.users.by_normalized_username(normalize_username(payload.username))
         application = None if not user else self.db.scalar(select(RegistrationApplication).where(
             RegistrationApplication.user_id == user.id,
-            RegistrationApplication.machine_id == payload.machine_id,
         ))
         if not user or not application:
-            raise BusinessError("账号或绑定电脑不匹配", code="RESET_IDENTITY_MISMATCH", status_code=403)
+            raise BusinessError("账号不存在或尚未完成注册", code="RESET_IDENTITY_MISMATCH", status_code=403)
         if self.resets.pending_for_user(user.id):
             raise BusinessError("已有未完成的密码重置申请", code="RESET_ALREADY_PENDING", status_code=409)
         raw_token, digest = create_claim_token()
@@ -82,7 +81,6 @@ class PasswordResetService:
             session.revoked_at = item.completed_at
         application = self.db.scalar(select(RegistrationApplication).where(
             RegistrationApplication.user_id == user.id,
-            RegistrationApplication.machine_id == item.machine_id,
         ))
         license_record = None
         if (

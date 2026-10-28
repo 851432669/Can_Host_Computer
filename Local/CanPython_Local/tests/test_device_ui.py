@@ -5,7 +5,8 @@ import unittest
 from unittest.mock import patch
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-from PyQt6.QtWidgets import QApplication, QMessageBox
+from PyQt6.QtWidgets import QApplication
+from app.gui.popovers import PopoverMessageBox as QMessageBox
 from app.devices.targets import AUTO_TARGET, C542_TARGET, F103_TARGET, assess_device
 from app.gui.main_window import MainWindow
 from app.gui.widgets.device_status_card import DeviceStatusCard

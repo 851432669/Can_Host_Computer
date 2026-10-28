@@ -11,7 +11,7 @@ from cryptography.hazmat.primitives.asymmetric.x25519 import X25519PrivateKey
 from app.storage.audit_recovery import wrap_key, unwrap_key, read_envelope, ensure_recovery, public_key_id
 from app.storage.trace_reader import page_frames
 from viewer.repository import AuditReader
-from viewer.admin_keys import provision, load_private_key, save_backup
+from admin_tool.auto_keys import load_recovery_key
 
 class AdminRecoveryTests(AuditFixture, unittest.TestCase):
     """模拟其他Windows用户无法使用原DPAPI，验证仅持匹配私钥可读取完整数据。"""
@@ -91,22 +91,15 @@ class AdminRecoveryTests(AuditFixture, unittest.TestCase):
                             X25519PrivateKey.generate().public_key())
         self.assertEqual(before, path.read_bytes())
 
-    def test_admin_dpapi_key_and_encrypted_portable_backup(self):
-        """管理员本机私钥受DPAPI保护，跨机配发使用密码加密PEM且拒绝覆盖。"""
-        path = Path(self.temp.name) / "test-admin.dpapi"
-        public = provision(path)
-        key = load_private_key(path)
-        self.assertEqual(public, provision(path))
-        backup = Path(self.temp.name) / "admin.admin-key.pem"
-        save_backup(key, backup, b"test-backup-password")
-        with self.assertRaises(TypeError):
-            load_private_key(backup)
-        with self.assertRaises(ValueError):
-            load_private_key(backup, b"wrong-password")
-        restored = load_private_key(backup, b"test-backup-password")
-        self.assertEqual(public_key_id(restored.public_key()), public_key_id(key.public_key()))
-        with self.assertRaises(FileExistsError):
-            save_backup(key, backup, b"other-password")
+    def test_missing_vault_never_creates_replacement_private_key_file(self):
+        """正常工具只从保管库读取；凭据缺失明确失败，不生成替代私钥文件。"""
+        before = sorted(str(p) for p in Path(self.temp.name).rglob("*"))
+        private = X25519PrivateKey.generate()
+        with patch("admin_tool.auto_keys.expected_public", return_value=private.public_key()), \
+                patch("admin_tool.auto_keys.read_secret", return_value=None):
+            with self.assertRaisesRegex(ValueError, "尚未配置"):
+                load_recovery_key()
+        self.assertEqual(before, sorted(str(p) for p in Path(self.temp.name).rglob("*")))
 
 if __name__ == "__main__":
     unittest.main()

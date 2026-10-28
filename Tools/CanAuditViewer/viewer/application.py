@@ -15,7 +15,7 @@ def icon_path():
 
 def configure_application(app):
     """正常启动和预览复用同一字体/样式；使用Windows中文字体而非低清位图。"""
-    app.setApplicationName("CAN加密日志查看器")
+    app.setApplicationName("CAN管理员工具")
     app.setApplicationVersion(SOFTWARE_VERSION)
     app.setFont(QFont("Microsoft YaHei UI", 10))
     app.setWindowIcon(QIcon(str(icon_path())))
@@ -32,7 +32,8 @@ def run(check_startup=False):
     """不初始化上位机、CAN或网络服务，用户可以在无板子/无服务器时查看日志。"""
     app = QApplication(sys.argv)
     configure_application(app)
-    window = ViewerWindow(startup_check=check_startup)
+    from admin_tool.shell import AdminManagerWindow
+    window = AdminManagerWindow(startup_check=check_startup)
     window.setWindowIcon(app.windowIcon())
     if check_startup:
         # 自检仅初始化隐藏窗口；不加载管理员私钥，不扫描真实账号，不闪现桌面。

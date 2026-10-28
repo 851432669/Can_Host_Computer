@@ -16,12 +16,12 @@ from PyQt6.QtWidgets import (
     QLabel,
     QLineEdit,
     QMainWindow,
-    QMessageBox,
     QPushButton,
     QStackedWidget,
     QVBoxLayout,
     QWidget,
 )
+from app.gui.popovers import PopoverMessageBox as QMessageBox
 
 from ..auth import AuthSession, LocalAuthorizationService
 from .gradient_mesh import animation_timing  # 兼容原有动画参数导入入口。
@@ -324,7 +324,7 @@ class LoginWindow(QMainWindow):
         try:
             self.service.create_request("LOGIN", username, output)
             QMessageBox.information(
-                self, "申请已生成", "管理员签发后导入，可执行一次免密码授权登录。"
+                self, "申请已生成", "管理员签发新版账号授权后导入，再使用账号密码登录。"
             )
         except Exception as exc:
             QMessageBox.critical(self, "生成失败", str(exc))
@@ -337,6 +337,10 @@ class LoginWindow(QMainWindow):
             return
         try:
             action, session = self.service.import_authorization(path)
+            if action == "IMPORT_ACCOUNT":
+                QMessageBox.information(self, "账号授权已安装", "此授权可在多台电脑安装，请使用账号密码登录。")
+                self.pages.setCurrentIndex(0)
+                return
             if action == "RESTORE_AUTHORIZATION":
                 QMessageBox.information(self, "授权已恢复", "历史授权签名已恢复，账号和期限未更改，请重新登录。")
                 self.pages.setCurrentIndex(0)

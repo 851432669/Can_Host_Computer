@@ -15,3 +15,11 @@ STM32_CAN升级上位机_服务器版_使用说明书.docx
 STM32_CAN升级上位机_离线版_使用说明书.docx
 STM32_CAN升级上位机_Local离线版_中英双语使用说明书.docx
 ~WRL*.tmp
+
+# Reproducible build outputs and caches
+/build/
+Cloud/CanPython_Cloud/build/
+Local/LocalAuthAdmin/build/
+Cloud/CloudAuthAdmin/build/
+Tools/CanAuditViewer/build/
+VersionManager/build/

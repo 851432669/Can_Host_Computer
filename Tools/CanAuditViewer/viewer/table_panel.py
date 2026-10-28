@@ -2,8 +2,8 @@
 from PyQt6.QtCore import pyqtSignal
 from PyQt6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QLineEdit, QPushButton, QLabel,
-    QTableWidget, QTableWidgetItem, QHeaderView, QMessageBox,
-)
+    QTableWidget, QTableWidgetItem, QHeaderView, )
+from app.gui.popovers import PopoverMessageBox as QMessageBox
 from .formatting import label, display_value
 
 class TablePanel(QWidget):

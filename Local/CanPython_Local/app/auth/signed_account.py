@@ -4,22 +4,27 @@ import json
 from datetime import datetime, timezone
 from .crypto import AUTHORIZATION_FORMAT, REQUEST_FORMAT, verify_authorization
 from ..security.authorization_time import parse_instant, validate_window
+from .account_grant import FORMAT as ACCOUNT_FORMAT, validate_payload
 
 BOUND_FIELDS = ("role", "authorization_days", "authorization_start_utc", "authorization_end_utc")
 
 
 def signed_payload(document_text, username, machine_id):
-    """登录/导入共用：验签并检查签名申请的账号与机器，不信任外部文件名。"""
+    """登录/导入共用：验签并检查签名账号；旧机器字段仅保留历史信息，不再限制账号使用。"""
     try:
         document = json.loads(document_text)
         payload = document["payload"]
-        if document.get("format") != AUTHORIZATION_FORMAT or not isinstance(payload, dict):
+        if document.get("format") not in (AUTHORIZATION_FORMAT, ACCOUNT_FORMAT) or not isinstance(payload, dict):
             raise ValueError("授权格式无效")
         verify_authorization(payload, document["signature"])
+        if document["format"] == ACCOUNT_FORMAT:
+            return validate_payload(payload, username)
+        if payload.get("authorization_scope") == "ACCOUNT":
+            raise ValueError("旧版授权不能声明账号级权限")
         request = payload["request"]
         if (request.get("format") != REQUEST_FORMAT
                 or str(request.get("username", "")).casefold() != username.casefold()
-                or request.get("machine_id") != machine_id):
+                or not isinstance(request.get("machine_id"), str) or not request["machine_id"]):
             raise ValueError("授权归属不一致")
         if payload.get("role") not in ("USER", "ADMIN"):
             raise ValueError("授权角色无效")
@@ -36,7 +41,7 @@ def credential_payload(row, machine_id):
     """账号服务调用：密码摘要必须与原注册/改密的管理员签名一致。"""
     payload = signed_payload(row["authorization_json"], row["username"], machine_id)
     password = payload["request"].get("password")
-    if (row["machine_id"] != machine_id or not isinstance(password, dict)
+    if (not isinstance(password, dict)
             or password.get("salt") != row["password_salt"]
             or password.get("hash") != row["password_hash"]
             or password.get("iterations") != row["password_iterations"]):
@@ -53,7 +58,7 @@ def validate_active_grant(grant, *, now=None):
     start = grant["authorization_start_utc"]
     request = grant["request"]
     action = request.get("action")
-    if action in ("EXTEND_LICENSE", "RESET_PASSWORD", "LOGIN"):
+    if grant.get("authorization_scope") != "ACCOUNT" and action in ("EXTEND_LICENSE", "RESET_PASSWORD", "LOGIN"):
         previous_start = request.get("current_authorization_start_utc")
         previous_end = request.get("current_authorization_end_utc")
         first, last = validate_window(previous_start, previous_end, check_time=False)
@@ -73,6 +78,8 @@ def validated_account(row, machine_id, *, check_time=True):
     base = credential_payload(row, machine_id)
     proof = row["grant_authorization_json"] if "grant_authorization_json" in row.keys() else ""
     grant = signed_payload(proof, row["username"], machine_id) if proof else base
+    if base.get("account_id") != grant.get("account_id"):
+        raise ValueError("账号与当前授权签名身份不一致")
     if any(row[field] != grant.get(field) for field in BOUND_FIELDS):
         raise ValueError("授权角色或期限缺少一致的签名依据，请重新导入原管理员授权文件（无需重新注册）")
     if check_time:
