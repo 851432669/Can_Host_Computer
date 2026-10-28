@@ -1,5 +1,5 @@
 """设备选择与卡片控制；复用主窗口现有轮询，绝不额外占用CAN句柄。"""
-from PyQt6.QtWidgets import QMessageBox
+from app.gui.popovers import PopoverMessageBox as QMessageBox
 from ..devices.targets import AUTO_TARGET, assess_device, supported_target
 
 

@@ -22,6 +22,9 @@ def signed_authorization_state(user, machine_id: str, license_record=None) -> di
         ),
         "issued_at": utc_now().isoformat().replace("+00:00", "Z"),
     }
+    # 新版账号许可证与撤销状态不受电脑限制；旧客户端/旧许可证保留原格式。
+    if license_record is not None and license_record.machine_id == "":
+        payload.update(authorization_scope="ACCOUNT", machine_id="")
     signature = license_private_key().sign(canonical_payload(payload))
     return {
         "payload": payload,

@@ -15,6 +15,7 @@ from cryptography.hazmat.primitives.asymmetric.x25519 import X25519PrivateKey, X
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 from ..security.authorization_time import validate_window
+from .account_license import MAGIC as ACCOUNT_MAGIC, decode_account_license
 
 
 MAGIC = b"CANLIC01"
@@ -57,6 +58,11 @@ def decrypt_license(blob: bytes, private_key: X25519PrivateKey,
     # 大小上限在密钥交换/解密/JSON解析等昂贵步骤之前拒绝，单位为字节。
     if len(blob) > MAX_LICENSE_BLOB_BYTES:
         raise ValueError("许可证数据超过 1 MiB 大小上限")
+    if blob.startswith(ACCOUNT_MAGIC):
+        payload, _state = decode_account_license(blob, signing_public_key)
+        validate_window(payload["not_before"], payload["expires_at"],
+                        future_message="许可证尚未生效", expired_message="账号授权到期")
+        return payload
     try:
         if len(blob) < MIN_LICENSE_BLOB_BYTES:
             raise ValueError("header")

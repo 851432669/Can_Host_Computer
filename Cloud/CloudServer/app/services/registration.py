@@ -54,7 +54,10 @@ class RegistrationService:
     def apply(self, payload: RegistrationApply) -> RegistrationAccepted:
         """创建或保存apply相关数据或处理结果。"""
         normalized = normalize_username(payload.username)
-        self.validate_machine_key(payload.machine_public_key_pem)
+        if payload.machine_id:
+            self.validate_machine_key(payload.machine_public_key_pem)
+        elif payload.machine_public_key_pem:
+            raise BusinessError("账号级注册无需电脑公钥", code="INVALID_MACHINE_KEY")
         existing_user = self.users.by_normalized_username(normalized)
         if existing_user:
             if existing_user.status != "REJECTED":
@@ -160,7 +163,8 @@ class RegistrationService:
         """处理status对应的业务流程。"""
         application = self._authenticate_application(public_id, payload)
         user = self.db.get(User, application.user_id)
-        license_record = self.registrations.active_license(user.id, application.machine_id)
+        from .account_license_issuer import active_account_license
+        license_record = active_account_license(self.db, user.id) or self.registrations.active_license(user.id, application.machine_id)
         return RegistrationStatus(
             application_id=application.public_id,
             status=application.status,
@@ -176,7 +180,8 @@ class RegistrationService:
             raise BusinessError("许可证已经领取", code="LICENSE_ALREADY_CLAIMED", status_code=409)
         if application.status != "APPROVED":
             raise BusinessError("申请尚未批准", code="LICENSE_NOT_READY", status_code=409)
-        license_record = self.registrations.active_license(
+        from .account_license_issuer import active_account_license
+        license_record = active_account_license(self.db, application.user_id) or self.registrations.active_license(
             application.user_id, application.machine_id
         )
         if not license_record:

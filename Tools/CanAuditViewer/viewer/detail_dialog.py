@@ -1,8 +1,8 @@
 """关联详情窗口：摘要、完整字段、步骤和会话事件分开呈现，避免业务堆在主窗口。"""
 from PyQt6.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QTabWidget, QPlainTextEdit,
-    QPushButton, QLabel, QFileDialog, QMessageBox,
-)
+    QPushButton, QLabel, QFileDialog, )
+from app.gui.popovers import PopoverMessageBox as QMessageBox
 from .formatting import readable_summary, raw_json
 from .table_panel import TablePanel
 from .frames_dialog import FramesDialog
@@ -37,7 +37,7 @@ class DetailDialog(QDialog):
         layout.addWidget(self.status)
         bar = QHBoxLayout()
         self.frames = QPushButton("查看CAN报文")
-        self.export = QPushButton("导出诊断包")
+        self.export = QPushButton("导出CAN报文（ASC）")
         allowed = bool(self.task_id and "完整任务" in data)
         has_frames = allowed and data["完整任务"]["frame_count"] > 0
         self.frames.setEnabled(has_frames)
@@ -65,14 +65,14 @@ class DetailDialog(QDialog):
         FramesDialog(self.reader, self.task_id, self).exec()
 
     def export_trace(self):
-        """用户明确确认后才生成明文ZIP；不将密钥或DPAPI文件放入诊断包。"""
+        """用户明确确认后仅导出明文ASC报文，步骤及摘要仍在详情中查看。"""
         if QMessageBox.question(self, "明文导出确认",
-                "诊断ZIP包含账号、设备UID和CAN数据，未加密。是否继续？",
+                "导出的ASC报文文件为明文，请妥善保管。是否继续？",
                 QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
                 QMessageBox.StandardButton.No) != QMessageBox.StandardButton.Yes:
             return
-        path, _ = QFileDialog.getSaveFileName(self, "保存诊断包",
-            "trace_" + self.task_id + ".zip", "ZIP诊断包 (*.zip)")
+        path, _ = QFileDialog.getSaveFileName(self, "保存CAN报文",
+            "trace_" + self.task_id + ".asc", "CAN报文 (*.asc)")
         if path:
             self.export.setEnabled(False)
             self.job = ExportJob(self.reader, path, self.task_id, self)

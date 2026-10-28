@@ -6,8 +6,9 @@ from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QTextCursor
 from PyQt6.QtWidgets import (
     QComboBox, QFrame, QHBoxLayout, QLabel, QLineEdit, QListWidget,
-    QMessageBox, QPushButton, QTextBrowser, QTextEdit, QVBoxLayout,
+    QPushButton, QTextBrowser, QTextEdit, QVBoxLayout,
 )
+from app.gui.popovers import PopoverMessageBox as QMessageBox
 
 from ..cloud_auth.display import beijing_text
 from .widgets.soft_dialog import SoftDialog
@@ -82,8 +83,8 @@ class FeedbackDialog(SoftDialog):
             })
         except Exception as exc:
             QMessageBox.warning(self, "提交失败", str(exc)); return
-        QMessageBox.information(self, "提交成功", "工单已提交，管理员回复后消息中心会显示红点提醒。")
         self.accept()
+        QMessageBox.information(self.parentWidget() or self, "提交成功", "工单已提交，管理员回复后消息中心会显示红点提醒。")
 
 
 class MessageCenterDialog(SoftDialog):

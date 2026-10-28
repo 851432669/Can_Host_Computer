@@ -4,7 +4,8 @@ import sys
 
 # 源码运行复用项目既有密码/轨迹模块；打包后这些模块由PyInstaller直接内置。
 if not getattr(sys, "frozen", False):
-    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "Local/CanPython_Local"))
+    root = Path(__file__).resolve().parents[2]
+    sys.path[:0] = [str(root / "Local/CanPython_Local"), str(root / "Local/LocalAuthAdmin")]
 
 def main():
     """应用入口只组装只读窗口，账号随机密钥仅在当前进程内使用。"""

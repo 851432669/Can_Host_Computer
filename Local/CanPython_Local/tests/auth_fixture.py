@@ -20,7 +20,7 @@ class TestIssuer:
         """模拟管理员签发，不改变正式协议或真实授权文件。"""
         request_file = self.directory / (str(uuid.uuid4()) + ".json")
         self.service.create_request(action, "qa", request_file,
-                                    password=password if action in ("REGISTER", "RESET_PASSWORD") else "")
+                                    portable=False, password=password if action in ("REGISTER", "RESET_PASSWORD") else "")
         request = json.loads(request_file.read_text(encoding="utf-8"))
         now = datetime.now(timezone.utc)
         stamp = lambda value: value.isoformat(timespec="seconds").replace("+00:00", "Z")

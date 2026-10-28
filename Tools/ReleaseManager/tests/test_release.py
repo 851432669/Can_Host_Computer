@@ -46,6 +46,10 @@ class ReleaseTests(unittest.TestCase):
                        "app/.env", "admin-only/a.py", "123_register.canauth.json"):
             self.assertFalse(allowed(prefix + suffix), suffix)
         self.assertTrue(allowed(prefix + "app/storage/audit_admin_public.pem"))
+        self.assertTrue(allowed("Local/LocalAuthAdmin/admin_tool/issuer.py"))
+        self.assertTrue(allowed("Local/LocalAuthAdmin/issuance_store.py"))
+        self.assertFalse(allowed("Local/LocalAuthAdmin/keys/admin_private_key.pem"))
+        self.assertFalse(allowed("Local/LocalAuthAdmin/data/issued_authorizations.db"))
         self.assertFalse(allowed("Cloud/CloudServer/app/main.py"))
         self.assertFalse(allowed("Can_App/Core/Inc/app_version.h"))
         self.assertGreater(len(source_files()), 100)
@@ -63,6 +67,13 @@ class ReleaseTests(unittest.TestCase):
             strings = Path(resource).read_text(encoding="utf-8")
             self.assertIn(f"'Author', '{RELEASE_AUTHOR}'", strings)
             self.assertIn(f"'CompanyName', '{RELEASE_AUTHOR}'", strings)
+
+    def test_regression_gate_includes_integrated_signer(self):
+        """统一管理员工具的签发逻辑不能被正式发布回归遗漏。"""
+        with patch.object(cli.subprocess, "run") as run:
+            cli.test_all()
+        directories = [call.kwargs["cwd"].relative_to(cli.ROOT).as_posix() for call in run.call_args_list]
+        self.assertIn("Local/LocalAuthAdmin", directories)
 
     def test_isolated_build_git(self):
         """DLL 隔离环境清空 PATH 后仍以传入的 Git 绝对路径读取提交号。"""

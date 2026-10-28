@@ -40,7 +40,7 @@ class LocalAuthorizationFlowTest(unittest.TestCase):
     def request(self, action: str, password: str = "") -> Path:
         path = Path(self.temp.name) / f"{action}.canreq.json"
         self.service.create_request(
-            action, "tester", path, password=password, display_name="测试员"
+            action, "tester", path, portable=False, password=password, display_name="测试员"
         )
         return path
 

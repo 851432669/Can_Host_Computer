@@ -22,6 +22,7 @@ from .crypto import (
 )
 from .input_limits import MAX_AUTHORIZATION_FILE_BYTES, read_authorization_limited
 from .store import LocalAuthStore
+from .account_grant import FORMAT as ACCOUNT_FORMAT, install_account_grant
 from .signed_account import validated_account, restore_legacy_grant, signed_payload, validate_active_grant
 from .operation_auth import make_session, authorize_operation
 from ..security.authorization_time import parse_instant
@@ -96,7 +97,7 @@ class LocalAuthorizationService:
 
     def create_request(
         self, action: str, username: str, output_path: str | Path,
-        password: str = "", display_name: str = "",
+        password: str = "", display_name: str = "", *, portable: bool = True,
     ) -> Path:
         action = action.upper()
         if action not in ("REGISTER", "RESET_PASSWORD", "LOGIN", "EXTEND_LICENSE"):
@@ -136,6 +137,13 @@ class LocalAuthorizationService:
                 "current_authorization_end_bjt": user["authorization_end_bjt"] or "",
             })
 
+        if portable:
+            request.pop("machine_id")
+            request["authorization_scope"] = "ACCOUNT"
+            if user is not None:
+                request["current_authorization_json"] = user["grant_authorization_json"] or user["authorization_json"]
+                request["credential_authorization_json"] = user["authorization_json"]
+                request["account_created_at_utc"] = user["created_at_utc"]
         digest = payload_digest(request)
         self.store.save_pending(request, digest)
         path = Path(output_path)
@@ -149,7 +157,7 @@ class LocalAuthorizationService:
     def login(self, username: str, password: str) -> AuthSession:
         username = self._normalize_username(username)
         row = self.store.user(username)
-        if row is None or row["machine_id"] != self.machine_id:
+        if row is None:
             raise ValueError("账号或密码错误")
         self._validate_stored_account_authorization(row)
         if not verify_password(
@@ -181,6 +189,8 @@ class LocalAuthorizationService:
         document = json.loads(read_authorization_limited(path))
         if not isinstance(document, dict):
             raise ValueError("不是有效的CAN上位机授权文件")
+        if document.get("format") == ACCOUNT_FORMAT:
+            return install_account_grant(self, document)
         payload = document.get("payload")
         if document.get("format") != AUTHORIZATION_FORMAT or not isinstance(payload, dict):
             raise ValueError("不是有效的CAN上位机授权文件")
@@ -189,10 +199,11 @@ class LocalAuthorizationService:
         request = payload.get("request")
         if not authorization_id or not isinstance(request, dict):
             raise ValueError("授权文件字段不完整")
+        current_account = self.store.user(str(request.get("username", "")))
+        if current_account and json.loads(current_account["authorization_json"]).get("format") == ACCOUNT_FORMAT:
+            raise ValueError("账号已使用新版共享授权，不能再导入旧版机器授权，请使用最新账号授权文件")
         if request.get("format") != REQUEST_FORMAT:
             raise ValueError("授权文件中的申请版本不兼容")
-        if request.get("machine_id") != self.machine_id:
-            raise ValueError("授权文件不属于当前电脑")
         if payload.get("role") not in ("USER", "ADMIN"):
             raise ValueError("授权文件中的账号类型无效")
         for field in (
@@ -217,8 +228,9 @@ class LocalAuthorizationService:
             raise ValueError("授权文件已经超过原签发版本规定的可导入期限")
 
         pending = self.store.pending(str(request.get("request_id", "")))
-        if pending is None:
-            raise ValueError("找不到对应的本机申请记录，请在生成申请的电脑上导入")
+        if pending is None or request.get("machine_id") != self.machine_id:
+            from .legacy_grant import install_legacy_shared
+            return install_legacy_shared(self, document)
         if pending["request_digest"] != payload_digest(request):
             raise ValueError("授权文件与本机申请内容不一致")
 

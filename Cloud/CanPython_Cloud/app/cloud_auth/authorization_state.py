@@ -68,7 +68,7 @@ class AuthorizationStateStore:
     def apply(self, envelope: dict, machine_id: str) -> dict:
         """只接受本机且代数不低于历史记录的服务器状态。"""
         payload = self.verify(envelope)
-        if payload.get("machine_id") != machine_id:
+        if payload.get("machine_id") != machine_id and not (payload.get("authorization_scope") == "ACCOUNT" and payload.get("machine_id") == ""):
             raise ValueError("服务器授权状态不属于当前电脑")
         account = self._account(str(payload.get("username") or ""))
         validate_state(payload, account, machine_id)
@@ -96,7 +96,7 @@ class AuthorizationStateStore:
                  machine_id=excluded.machine_id,generation=excluded.generation,
                  license_id=excluded.license_id,status=excluded.status,
                  signed_envelope=excluded.signed_envelope""",
-                    (account, machine_id, generation, payload.get("license_id"),
+                    (account, payload["machine_id"], generation, payload.get("license_id"),
                      str(payload.get("status")), json.dumps(envelope, ensure_ascii=False)),
                 )
         return payload

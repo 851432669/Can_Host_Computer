@@ -10,9 +10,9 @@ class RegistrationApply(BaseModel):
     username: str = Field(min_length=3, max_length=32, pattern=r"^[A-Za-z0-9_]+$")
     display_name: str = Field(min_length=1, max_length=120)
     password: str = Field(min_length=1, max_length=256)
-    machine_id: str = Field(min_length=8, max_length=80)
-    machine_name: str = Field(min_length=1, max_length=120)
-    machine_public_key_pem: str = Field(min_length=80, max_length=500)
+    machine_id: str = Field(default="", max_length=80)
+    machine_name: str = Field(default="", max_length=120)
+    machine_public_key_pem: str = Field(default="", max_length=500)
 
 
 class RegistrationAccepted(BaseModel):
@@ -25,7 +25,7 @@ class RegistrationAccepted(BaseModel):
 class RegistrationStatusRequest(BaseModel):
     """定义 RegistrationStatusRequest 接口请求数据模型。"""
     claim_token: str = Field(min_length=20)
-    machine_id: str = Field(min_length=8, max_length=80)
+    machine_id: str = Field(default="", max_length=80)
 
 
 class RegistrationStatus(BaseModel):

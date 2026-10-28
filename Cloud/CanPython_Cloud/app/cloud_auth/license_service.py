@@ -7,6 +7,7 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
 from .crypto import decrypt_license
+from .account_license import MAGIC as ACCOUNT_MAGIC, decode_account_license
 from .input_limits import read_license_limited
 from .license_store import CloudLicenseStore
 from .machine_keys import MachineKeyStore
@@ -46,6 +47,7 @@ class CloudLicenseService:
         username = str(payload.get("username") or "").strip()
         if not username:
             raise ValueError("许可证缺少账号信息")
+        self._apply_portable_state(blob)
         return self.store.install(username, blob)
 
     def install_if_changed(self, blob: bytes) -> Path:
@@ -59,13 +61,20 @@ class CloudLicenseService:
                 return self.store.license_path_for(username)
         except ValueError:
             pass
+        self._apply_portable_state(blob)
         return self.store.install(username, blob)
 
     def _decode(self, blob: bytes) -> dict:
         """执行decode内部辅助逻辑。"""
         return decrypt_license(
-            blob, self.keys.private_key(), self.signing_public_key, self.keys.machine_id
+            blob, None if blob.startswith(ACCOUNT_MAGIC) else self.keys.private_key(), self.signing_public_key, self.keys.machine_id
         )
+
+    def _apply_portable_state(self, blob):
+        """签名文件自带初次安装依据，既有更高代数/撤销状态仍优先，禁止回退。"""
+        if blob.startswith(ACCOUNT_MAGIC):
+            _payload, state = decode_account_license(blob, self.signing_public_key)
+            self.apply_authorization_state(state)
 
     def remove(self, username: str) -> None:
         """删除指定账号许可证，并兼容清理属于该账号的旧版共享文件。"""
@@ -92,7 +101,6 @@ class CloudLicenseService:
             if license_path else self.store.read_license(username)
         )
         payload = self._decode(blob)
-        self.authorization_states.require_current(payload, self.keys.machine_id)
         encoded = str(payload.get("offline_password_hash") or "")
         if not encoded:
             raise ValueError("许可证版本过旧，请联网重新下载许可证")
@@ -101,6 +109,8 @@ class CloudLicenseService:
             or not verify_offline_password(password, encoded)
         ):
             raise ValueError("请检查账号和密码是否输入正确")
+        self._apply_portable_state(blob)
+        self.authorization_states.require_current(payload, self.keys.machine_id)
         if license_path is None:
             account_path = self.store.license_path_for(payload["username"])
             if not account_path.exists():

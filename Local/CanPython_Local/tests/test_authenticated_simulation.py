@@ -8,7 +8,8 @@ import time
 import unittest
 from unittest.mock import patch
 from PyQt6.QtTest import QTest
-from PyQt6.QtWidgets import QApplication, QMessageBox
+from PyQt6.QtWidgets import QApplication
+from app.gui.popovers import PopoverMessageBox as QMessageBox
 from app.auth.service import LocalAuthorizationService
 from app.auth.store import LocalAuthStore
 from app.gui.main_window import MainWindow

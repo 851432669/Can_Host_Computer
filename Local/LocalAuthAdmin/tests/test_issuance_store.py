@@ -10,6 +10,10 @@ import uuid
 from pathlib import Path
 
 from issuance_store import IssuanceStore
+try:
+    from .store_fixture import EncryptedStoreFixture
+except ImportError:
+    from store_fixture import EncryptedStoreFixture
 
 
 def registration_document(username: str, machine_id: str) -> dict[str, object]:
@@ -40,7 +44,7 @@ def registration_document(username: str, machine_id: str) -> dict[str, object]:
     return {"format": "TEST", "payload": payload, "signature": "TEST"}
 
 
-class IssuanceStoreTest(unittest.TestCase):
+class IssuanceStoreTest(EncryptedStoreFixture, unittest.TestCase):
     def test_registration_is_unique_ignoring_case(self) -> None:
         """另一台电脑不能用大小写变体重复注册同一个账号。"""
         with tempfile.TemporaryDirectory() as directory:

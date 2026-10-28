@@ -62,7 +62,8 @@ class NonserverAlignmentTests(unittest.TestCase):
             "app/gui/widgets/device_status_card.py", "app/gui/widgets/status_text.py",
             "app/preferences/login_store.py", "app/preferences/paths.py",
             "app/preferences/windows_secret.py", "app/gui/login_memory.py",
-            "app/storage/device_names.py",
+            "app/storage/device_names.py", "app/storage/computer_audit.py",
+            "app/security/computer_identity.py",
             "app/domain/flash_identity.py", "app/services/flash_preflight.py",
             "app/storage/flash_snapshot.py", "app/gui/flash_audit_controller.py",
             "app/storage/account_scope.py", "app/storage/account_lock.py",
@@ -82,6 +83,7 @@ class NonserverAlignmentTests(unittest.TestCase):
             "app/gui/widgets/login_window_button.py",
             "app/gui/native_window_style.py", "app/gui/window_transition.py",
             "app/gui/authorization_exit.py",
+            "app/gui/popover_card.py", "app/gui/popovers.py",
         ):
             with self.subTest(module=relative):
                 self.assertEqual(ast.dump(_tree(LOCAL_ROOT / relative)),

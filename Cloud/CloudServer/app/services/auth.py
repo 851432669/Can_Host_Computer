@@ -136,9 +136,16 @@ class AuthService:
         self.db.commit()
         license_blob = None
         license_record = None
-        if payload.machine_public_id:
+        if payload.account_license or payload.machine_public_id:
             application = self.registrations.by_user_id(user.id)
-            if application and application.machine_id == payload.machine_public_id:
+            if application and payload.account_license:
+                from .account_license_issuer import issue_account
+                license_record = issue_account(self.db, user, application,
+                    "ADMIN" if user.role == "DEVICE_ADMIN" else "USER",
+                    user.authorization_starts_at or now, user.authorization_expires_at, reuse=True)
+                self.db.commit()
+                license_blob = base64.b64encode(license_record.encrypted_blob).decode("ascii")
+            elif application and application.machine_id == payload.machine_public_id:
                 role = "ADMIN" if user.role == "DEVICE_ADMIN" else "USER"
                 license_record = LicenseIssuer(self.db).issue(
                     user, application, role,
@@ -219,14 +226,14 @@ class AuthService:
         login_session.last_seen_at = now
         license_blob = None
         license_record = None
-        if login_session.machine_public_id:
+        from .account_license_issuer import active_account_license
+        license_record = active_account_license(self.db, user.id)
+        if license_record is None and login_session.machine_public_id:
             license_record = self.registrations.active_license(
                 user.id, login_session.machine_public_id
             )
-            if license_record:
-                license_blob = base64.b64encode(
-                    license_record.encrypted_blob
-                ).decode("ascii")
+        if license_record:
+            license_blob = base64.b64encode(license_record.encrypted_blob).decode("ascii")
         self.db.commit()
         return HeartbeatResponse(
             user=UserView.model_validate(user), license_base64=license_blob,

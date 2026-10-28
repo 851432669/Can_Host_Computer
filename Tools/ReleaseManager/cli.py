@@ -37,8 +37,8 @@ def prepare(kind, message):
 
 
 def test_all():
-    """三个项目及发布工具各用独立进程回归，避免 app 包名串用。"""
-    for directory in [item[0] for item in PROJECTS.values()] + ["Tools/ReleaseManager"]:
+    """三个产品、集成签发页及发布工具各用独立进程回归，避免 app 包名串用。"""
+    for directory in [item[0] for item in PROJECTS.values()] + ["Local/LocalAuthAdmin", "Tools/ReleaseManager"]:
         with isolated_test_environment() as environment:
             subprocess.run([sys.executable, "-m", "unittest", "discover", "-s", "tests"],
                            cwd=ROOT / directory, env=environment, check=True)

@@ -10,6 +10,7 @@ from app.storage.audit_recovery import read_envelope, unwrap_key
 
 TABLES = {
     "upgrade_records": ("烧录记录", ("upgrade_id",)),
+    "upgrade_computers": ("烧录电脑", ("upgrade_id",)),
     "connection_sessions": ("CAN连接会话", ("session_id",)),
     "trace_tasks": ("操作任务（含回滚/复位）", ("task_id",)),
     "upgrade_device_snapshots": ("设备快照", ("upgrade_id",)),
@@ -147,7 +148,8 @@ class AuditReader:
         if trace and trace["operation"] == "session":
             session_id = task_id
         data = {"当前表": table, "当前记录": row,
-                "烧录记录": upgrade, "设备快照": self.one("upgrade_device_snapshots", "upgrade_id", task_id),
+                "烧录记录": upgrade, "执行电脑": self.one("upgrade_computers", "upgrade_id", task_id),
+                "设备快照": self.one("upgrade_device_snapshots", "upgrade_id", task_id),
                 "连接会话": self.one("connection_sessions", "session_id", session_id) if session_id else None}
         message = "该记录没有CAN任务轨迹；旧报文不能补造"
         if trace:

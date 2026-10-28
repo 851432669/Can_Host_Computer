@@ -1,6 +1,6 @@
 """设备诊断页面控制接口：复用主窗口任务调度，Local/Cloud行为保持一致。"""
 from datetime import datetime, timedelta, timezone
-from PyQt6.QtWidgets import QMessageBox
+from app.gui.popovers import PopoverMessageBox as QMessageBox
 
 
 class DiagnosticsController:

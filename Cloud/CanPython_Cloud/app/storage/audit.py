@@ -16,6 +16,7 @@ import uuid
 from .secure_db import connect_database
 from .scoped_audit import initialize_scoped_audit, combined_history
 from .trace_schema import ensure_trace_schema
+from .computer_audit import record_computer
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -367,6 +368,7 @@ class LocalAuditStore:
              metadata.get("firmware_app_version_code"), metadata.get("key_id"),
              operator_username),
         )
+        record_computer(self.connection, upgrade_id)
         self.connection.commit()
         self.add_event(session_id, "FLASH_STARTED", {
             "upgrade_id": upgrade_id,

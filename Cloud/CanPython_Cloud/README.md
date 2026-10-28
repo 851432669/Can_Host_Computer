@@ -1,5 +1,11 @@
 # STM32F103 CAN Bootloader 上位机
 
+> 新客户端支持服务器签名的账号级共享许可证（CANACC02），需配套本次服务器代码。
+> 新电脑可在线领取，或导入共享许可证后用账号密码离线登录。旧CANLIC01仍校验原机器。
+> 新版格式不使用机器私钥加密，按敏感账号凭据保管；日志加密方式不变。
+> 详细兼容/部署说明见 [共享账号说明](../../Tools/CanAuditViewer/SHARED_ACCOUNTS.md)。
+
+
 > 固件升级架构已切换为Primary/Secondary Swap：App只编译
 > `CAN_App_Primary`，上位机自动写Secondary；下载断点按1 KiB Chunk提交，
 > Boot交换按Page+Step恢复。旧A/B设备由Boot自动执行一次性迁移。
@@ -96,7 +102,7 @@ UID、固件文件摘要、大小、版本、结果、命令码、北京时间�
 原文。程序异常退出后，下次启动会把未闭合会话和RUNNING烧录标记为INTERRUPTED。
 
 账号随机密钥由Windows用户级DPAPI保护；轨迹压缩后按块认证加密。
-双击/右键使用日志可查看步骤、分页读取CAN帧，或导出ASC＋CSV＋JSON诊断ZIP。
+双击/右键使用日志可查看步骤、分页读取CAN帧，或直接导出CAN报文（.asc）。
 失败耗时显示“失败”，中断显示“中断”。旧明文库只读兼容，不改写、不自动补传。
 
 新烧录摘要按 `event_id` 幂等补传，详细轨迹按任务ID及块序号补传；加密队列位于：
