@@ -9,18 +9,17 @@ from PyQt6.QtGui import QIcon
 from PyQt6.QtWidgets import (
     QFrame,
     QLabel,
-    QMessageBox,
     QPushButton,
     QVBoxLayout,
     QWidget,
 )
+from app.gui.popovers import PopoverMessageBox as QMessageBox
 
 from ...cloud_auth.models import CloudAuthSession
 from ...cloud_auth.display import beijing_text
 from ..resources import icon_path
 from ..support_dialogs import FeedbackDialog, MessageCenterDialog
 from ..widgets.notification_button import NotificationButton
-from ..widgets.soft_dialog import EmptyMessageDialog
 
 
 def display_time(utc_text: str) -> str:
@@ -109,7 +108,7 @@ class UserPage(QWidget):
                 QMessageBox.warning(self, "消息中心", str(exc))
                 return
             if not items:
-                EmptyMessageDialog(self).exec()
+                QMessageBox.information(self, "消息中心", "暂时没有新消息，工单回复和系统通知会在这里出现。")
                 return
             MessageCenterDialog(
                 self.cloud_service, self.session, self.messages.set_unread,

@@ -20,13 +20,13 @@ class NativeFinder(importlib.abc.MetaPathFinder):
         return importlib.util.spec_from_file_location(fullname, binary) if binary else None
 
 
-def run(product):
+def run(product, *, profile_path=None):
     """子进程调用；原生模块先加载并确认，再运行原有同一套测试。"""
     if sys.platform == "win32":
         import ctypes
         # 仅当前试点子进程不弹系统崩溃框；失败仍以非零退出码和日志报告，不改系统设置。
         ctypes.windll.kernel32.SetErrorMode(0x0001 | 0x0002 | 0x8000)
-    profile = load_profile(ROOT / "build/native" / product / "profile.json", product)
+    profile = load_profile(profile_path or ROOT / "build/native" / product / "profile.json", product)
     project = ROOT / PROJECTS[product][0]
     sys.path.insert(0, str(project))
     sys.meta_path.insert(0, NativeFinder(profile["modules"]))

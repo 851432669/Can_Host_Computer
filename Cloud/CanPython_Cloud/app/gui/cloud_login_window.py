@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from ..cloud_auth.input_limits import read_license_limited
 from typing import Callable
 
 from PyQt6.QtCore import QPoint, QThread, Qt
@@ -417,7 +418,7 @@ class CloudLoginWindow(QMainWindow):
             source = Path(path)
             # 先完成解密、验签和账号密码校验，再复制到程序固定目录。
             session = self.service.offline_login(username, password, source)
-            installed = self.service.licenses.install(source.read_bytes())
+            installed = self.service.licenses.install(read_license_limited(source))
             show_notice(
                 self, "许可证已导入", f"许可证已保存至：\n{installed}",
                 file_path=installed,

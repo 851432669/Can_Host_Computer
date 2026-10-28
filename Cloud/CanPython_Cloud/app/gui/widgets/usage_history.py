@@ -156,7 +156,7 @@ class UsageHistoryWidget(QWidget):
         if row < 0:
             return
         menu = QMenu(self)
-        menu.addAction("查看详情 / 导出诊断包", lambda: self._open_record(row))
+        menu.addAction("查看详情 / 导出CAN报文（ASC）", lambda: self._open_record(row))
         menu.exec(self.history.viewport().mapToGlobal(position))
 
     def _previous_page(self) -> None:

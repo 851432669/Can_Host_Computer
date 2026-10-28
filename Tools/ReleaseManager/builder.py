@@ -50,15 +50,7 @@ def build_product(product):
         cwd=project, env=env, check=True)
     verify_exe(exe, version)
     smoke_product(product, exe, version)
-    # 查看器私钥仅以独立 DPAPI 文件保留在管理员发行目录，绝不嵌入 EXE。
-    private = project / "admin-only/audit_admin_private.dpapi"
-    if product == "viewer" and private.exists():
-        target = output / "admin-only" / private.name
-        target.parent.mkdir(parents=True, exist_ok=True)
-        if target.exists() and target.read_bytes() != private.read_bytes():
-            raise ValueError("发行目录已有不同管理员密钥，禁止覆盖")
-        if not target.exists():
-            shutil.copy2(private, target)
+    # 管理员凭据由Windows保管库自动加载，构建不生成或复制任何私钥文件。
     return exe
 
 
@@ -83,8 +75,10 @@ def verify_exe(path, version):
     embedded = json.loads(archive.extract(resource))
     if embedded["version"] != version:
         raise ValueError("EXE 内置运行版本不一致")
-    forbidden = ("private.dpapi", ".db", ".canlic", ".canauth.json")
-    if any(name.lower().endswith(forbidden) for name in archive.toc):
+    forbidden = (".dpapi", ".db", ".canlic", ".canauth.json", ".canreq.json")
+    if any(name.lower().endswith(forbidden) or
+           (name.lower().endswith(".pem") and "public" not in Path(name.replace("\\", "/")).name.lower())
+           for name in archive.toc):
         raise ValueError("EXE 内含不应分发的密钥或用户数据")
     product = next(key for key, (_, name, _) in PROJECTS.items()
                    if Path(path).name == f"{name}_v{version}.exe")

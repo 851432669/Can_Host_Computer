@@ -33,7 +33,7 @@ class TraceRecorder:
             db.execute("""INSERT INTO trace_tasks(task_id,operation,owner_id,username,
                 started_at,context_json) VALUES(?,?,?,?,?,?)""",
                 (task_id, operation, request.owner_id, request.operator_username,
-                 self.started_at, json.dumps(context or {}, ensure_ascii=False)))
+                 self.started_at, json.dumps(dict(context or {}, computer_id=request.computer_id), ensure_ascii=False)))
             db.commit()
         finally:
             db.close()

@@ -3,12 +3,12 @@ import hashlib
 import sqlite3
 from pathlib import Path
 import unittest
-import zipfile
+import can
 from fixtures import AuditFixture
 from viewer.jobs import export_database, ExportJob
 
 class ExportTests(AuditFixture, unittest.TestCase):
-    """临时数据验证完整数据库副本与CAN诊断包；不输出任何用户密钥。"""
+    """临时数据验证完整数据库副本与CAN报文；不输出任何用户密钥。"""
 
     def test_readable_export_preserves_source_and_all_tables(self):
         """SQLCipher源只读，副本可用普通sqlite打开，包含全部元数据但不含原密钥。"""
@@ -36,9 +36,9 @@ class ExportTests(AuditFixture, unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "不能覆盖"):
             export_database(self.store.path, self.scope.key, self.store.path)
 
-    def test_task_export_has_frames_steps_summary(self):
-        """后台任务使用独立读连接，完整导出原有格式，不生成密钥文件。"""
-        target = Path(self.temp.name) / "trace.zip"
+    def test_task_export_is_single_asc(self):
+        """后台任务直接输出标准ASC，帧数/方向/原字节完整，不生成诊断ZIP。"""
+        target = Path(self.temp.name) / "trace.asc"
         job = ExportJob(self.reader(), target, self.task_id)
         errors, done = [], []
         job.error.connect(errors.append)
@@ -46,10 +46,12 @@ class ExportTests(AuditFixture, unittest.TestCase):
         job.run()
         self.assertFalse(errors)
         self.assertEqual(len(done), 1)
-        with zipfile.ZipFile(target) as archive:
-            self.assertEqual(set(archive.namelist()), {"can.asc", "steps.csv", "summary.json", "README.txt"})
-            self.assertIn(b"sample_100%.hex", archive.read("summary.json"))
-            self.assertIn(b"600", archive.read("can.asc"))
+        messages = list(can.ASCReader(target))
+        self.assertEqual(len(messages), 450)
+        self.assertEqual([m.arbitration_id for m in messages[:2]], [0x580, 0x600])
+        self.assertEqual([m.is_rx for m in messages[:2]], [True, False])
+        self.assertEqual(bytes(messages[-1].data), bytes([449 % 256]))
+        self.assertFalse(target.read_bytes().startswith(b"PK"))
 
 if __name__ == "__main__":
     unittest.main()

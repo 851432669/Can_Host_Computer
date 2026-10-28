@@ -9,6 +9,7 @@ from viewer.detail_dialog import DetailDialog
 from viewer.frames_dialog import FramesDialog
 from viewer.formatting import display_value
 from viewer.application import icon_path
+from app.gui.popovers import PopoverMessageBox as QMessageBox
 
 class InterfaceTests(AuditFixture, unittest.TestCase):
     """所有UI数据均来自本测试临时加密库，不读取默认用户目录。"""
@@ -32,6 +33,7 @@ class InterfaceTests(AuditFixture, unittest.TestCase):
                 self.assertIn("设备UID", detail.summary.toPlainText())
                 self.assertIn("4096", detail.summary.toPlainText())
                 self.assertTrue(detail.frames.isEnabled())
+                self.assertEqual(detail.export.text(), "导出CAN报文（ASC）")
                 frames = FramesDialog(window.reader, self.task_id, detail)
                 try:
                     frames.load(3)
@@ -61,6 +63,24 @@ class InterfaceTests(AuditFixture, unittest.TestCase):
         finally:
             detail.close()
 
+    def test_asc_export_path_and_cancel(self):
+        """管理员另存入口仅选择ASC，取消不会启动后台任务或生成文件。"""
+        reader = self.reader()
+        detail = DetailDialog(reader, "upgrade_records", reader.rows("upgrade_records")["rows"][0])
+        try:
+            with patch("viewer.detail_dialog.QMessageBox.question", return_value=QMessageBox.StandardButton.No), \
+                    patch("viewer.detail_dialog.QFileDialog.getSaveFileName") as choose:
+                detail.export_trace()
+                choose.assert_not_called()
+            with patch("viewer.detail_dialog.QMessageBox.question", return_value=QMessageBox.StandardButton.Yes), \
+                    patch("viewer.detail_dialog.QFileDialog.getSaveFileName", return_value=("", "")) as choose:
+                detail.export_trace()
+                self.assertTrue(choose.call_args.args[2].endswith(".asc"))
+                self.assertEqual(choose.call_args.args[3], "CAN报文 (*.asc)")
+            self.assertIsNone(detail.job)
+        finally:
+            detail.close()
+
     def test_time_failure_and_icon(self):
         """时间按北京时间且无ISO标记，失败不是-1，高清图标来自既有icons。"""
         self.assertEqual(display_value("started_at", 0), "1970-01-01 08:00:00")
@@ -76,7 +96,7 @@ class InterfaceTests(AuditFixture, unittest.TestCase):
 
     def test_startup_check_does_not_load_admin_key_or_scan_accounts(self):
         """发行自检不触碰真实密钥路径或日志目录，正常启动默认行为不变。"""
-        with patch("viewer.key_controls.default_key_file", side_effect=AssertionError("不得读私钥")), \
+        with patch("viewer.key_controls.load_recovery_key", side_effect=AssertionError("不得读私钥")), \
                 patch("viewer.window.discover_databases", side_effect=AssertionError("不得扫描")):
             window = ViewerWindow(startup_check=True)
         try:

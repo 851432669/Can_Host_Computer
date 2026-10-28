@@ -33,6 +33,9 @@ class LicenseIssuer:
         offline_password: str | None = None,
     ) -> OfflineLicense:
         """生成、加密并签名一份离线许可证。"""
+        from .account_license_issuer import has_account_license, issue_account
+        if not application.machine_id or has_account_license(self.db, user.id):
+            return issue_account(self.db, user, application, role, starts_at, expires_at)
         now = utc_now()
         # 每次签发新许可证都推进账号全局代数，使此前所有许可证永久失效。
         user.authorization_generation = int(user.authorization_generation or 0) + 1

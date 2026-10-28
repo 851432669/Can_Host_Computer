@@ -3,7 +3,7 @@ from .config import ROOT, PROJECTS
 import os
 
 TOP_FILES = {"VERSION", "CHANGELOG.md", "RELEASING.md", "AGENTS.md"}
-SUBDIRS = {"app", "tests", "icons", "drivers", "viewer"}
+SUBDIRS = {"app", "tests", "icons", "drivers", "viewer", "admin_tool"}
 SUFFIXES = {".py", ".json", ".pem", ".png", ".ico", ".svg", ".jpg",
             ".spec", ".ps1", ".md", ".txt", ".dll", ".ini", ".xml",
             ".cfg", ".dat", ".h", ".c"}
@@ -27,7 +27,7 @@ def allowed(relative):
         return False
     if path.suffix.lower() == ".pem" and "public" not in name:
         return False
-    for directory, _, _ in PROJECTS.values():
+    for directory in [entry[0] for entry in PROJECTS.values()] + ["Local/LocalAuthAdmin"]:
         prefix = directory + "/"
         if relative.startswith(prefix):
             rest = path.parts[len(PurePosixPath(directory).parts):]
@@ -38,7 +38,7 @@ def allowed(relative):
 def source_files():
     """枚举真实白名单文件；忽略符号链接，避免把范围外内容带入 Git。"""
     result = [name for name in TOP_FILES if (ROOT / name).is_file()]
-    directories = [entry[0] for entry in PROJECTS.values()] + ["Tools/ReleaseManager"]
+    directories = [entry[0] for entry in PROJECTS.values()] + ["Tools/ReleaseManager", "Local/LocalAuthAdmin"]
     for directory in directories:
         for folder, children, files in os.walk(ROOT / directory):
             children[:] = [name for name in children if not name.startswith(".")

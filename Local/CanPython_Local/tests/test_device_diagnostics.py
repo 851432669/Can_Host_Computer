@@ -8,7 +8,8 @@ from unittest.mock import patch
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PyQt6.QtTest import QTest
-from PyQt6.QtWidgets import QApplication, QMessageBox, QPushButton
+from PyQt6.QtWidgets import QApplication, QPushButton
+from app.gui.popovers import PopoverMessageBox as QMessageBox
 from app.gui.pages.diagnostics_page import DiagnosticsPage
 from app.domain.diagnostics import rows_for, signed, INVALID
 from app.services.bootloader import CanBootHost

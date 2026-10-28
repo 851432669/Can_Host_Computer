@@ -13,9 +13,10 @@ from build_support import prune_pyinstaller_entries
 
 analysis = Analysis(
     [str(tool_root / "main.py")],
-    pathex=[str(tool_root), str(client_root)],
+    pathex=[str(tool_root), str(client_root), str(tool_root.parents[1] / "Local/LocalAuthAdmin")],
     binaries=[],
     datas=[(str(client_root / "app/software_release.json"), "app"),
+           (str(client_root / "app/auth/admin_public_key.pem"), "app/auth"),
            (str(client_root / "icons/logo_app.ico"), "icons"),
            (str(client_root / "app/storage/audit_admin_public.pem"), "app/storage")],
     hiddenimports=["sqlcipher3.dbapi2"],

@@ -16,10 +16,10 @@ from PyQt6.QtWidgets import (
     QFileDialog,
     QLabel,
     QMainWindow,
-    QMessageBox,
     QStackedWidget,
     QWidget,
 )
+from app.gui.popovers import PopoverMessageBox as QMessageBox
 
 from ..auth.permissions import RolePermissions, permissions_for_role
 from ..cloud_auth.models import CloudAuthSession

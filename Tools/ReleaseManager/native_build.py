@@ -32,14 +32,17 @@ def tool_environment():
     return environment
 
 
-def compile_product(product):
+def compile_product(product, *, output_directory=None):
     """构建/试点入口；每次重编译当前源码，不复用未经核对的旧二进制。"""
     modules = PROFILES[product]
     if not modules:
         return None
     environment = tool_environment()
     source_root = ROOT / PROJECTS[product][0]
-    output = ROOT / "build/native" / product
+    base = ROOT / "build/native" / product
+    output = Path(output_directory) if output_directory is not None else base
+    if not output.resolve().is_relative_to(base.resolve()):
+        raise ValueError("原生测试产物必须位于当前产品的 build/native 目录内")
     entries = []
     for module in modules:
         source = source_root / (module.replace(".", "/") + ".py")

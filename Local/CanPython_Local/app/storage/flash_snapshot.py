@@ -10,6 +10,8 @@ import uuid
 from ..domain.flash_identity import validate_flash_identity
 from .device_names import audit_device_name
 from .secure_db import connect_database
+from .computer_audit import ensure_computer_schema, record_computer
+from ..security.computer_identity import computer_public_id
 from dataclasses import field
 
 
@@ -25,10 +27,12 @@ class FlashAuditRequest:
     bitrate: int
     database_key: bytes | None = field(default=None, repr=False)
     owner_id: str = ""
+    computer_id: str = field(default_factory=computer_public_id)
 
 
 def ensure_flash_snapshot_schema(connection) -> None:
     """LocalAuditStore建表时调用；只增加新表和保护触发器，绝不回填或改写旧记录。"""
+    ensure_computer_schema(connection)
     connection.executescript("""
         CREATE TABLE IF NOT EXISTS upgrade_device_snapshots (
             upgrade_id TEXT PRIMARY KEY REFERENCES upgrade_records(upgrade_id),
@@ -83,6 +87,7 @@ def append_flash_record(request: FlashAuditRequest, mode: str, info: dict, metad
                   metadata.get("firmware_sha256"), metadata.get("firmware_crc32"),
                   metadata.get("firmware_app_version_code"), metadata.get("key_id"),
                   request.operator_username))
+            record_computer(connection, record_id, request.computer_id)
             connection.execute("""
                 INSERT INTO upgrade_device_snapshots(
                     upgrade_id,stm32_uid,device_name,stm32_flash_kb,hardware_major,

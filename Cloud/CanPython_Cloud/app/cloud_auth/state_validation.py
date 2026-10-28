@@ -6,7 +6,8 @@ def validate_state(payload, account, machine_id):
     """状态索引调用；校验归属与字段类型，拒绝跨账号替换或非法状态。"""
     if (not account or not isinstance(payload, dict)
             or str(payload.get("username", "")).strip().casefold() != account
-            or payload.get("machine_id") != machine_id
+            or (payload.get("machine_id") != machine_id and not (
+                payload.get("authorization_scope") == "ACCOUNT" and payload.get("machine_id") == ""))
             or type(payload.get("authorization_generation")) is not int
             or payload["authorization_generation"] < 0
             or payload.get("status") not in ("ACTIVE", "REVOKED")

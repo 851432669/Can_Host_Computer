@@ -1,5 +1,6 @@
 """本机CAN轨迹分页查看；每次只解密所需块，不加载整个ASC或全部历史数据。"""
-from PyQt6.QtWidgets import QDialog, QVBoxLayout, QHBoxLayout, QTableWidget, QTableWidgetItem, QPushButton, QLabel, QMessageBox, QHeaderView
+from PyQt6.QtWidgets import QDialog, QVBoxLayout, QHBoxLayout, QTableWidget, QTableWidgetItem, QPushButton, QLabel, QHeaderView
+from app.gui.popovers import PopoverMessageBox as QMessageBox
 from ..storage.trace_reader import page_frames
 
 class TraceFramesDialog(QDialog):
