@@ -1,0 +1,11 @@
+# Keil构建产物与本机调试配置；源工程、启动文件和原厂依赖继续版本管理。
+/MDK-ARM/CAN/
+/MDK-ARM/DebugConfig/
+/MDK-ARM/RTE/Device/
+*.uvoptx
+*.uvguix.*
+*.log
+*.Bak
+/.vscode/
+__pycache__/
+*.pyc
