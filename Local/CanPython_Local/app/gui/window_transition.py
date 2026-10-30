@@ -10,6 +10,12 @@ class WindowTransition(QObject):
         super().__init__(window)
         self.window, self.previous, self.on_ready = window, previous, on_ready
         self._done = False
+        self._reveal_opacity = None
+        if previous is not None and not window.isVisible():
+            from .opening_native_frame import windows_backend
+            if windows_backend():
+                self._reveal_opacity = window.windowOpacity()
+                window.setWindowOpacity(0)
         self._after_paint = QTimer(self)
         self._after_paint.setSingleShot(True)
         self._after_paint.timeout.connect(self._complete)
@@ -24,7 +30,13 @@ class WindowTransition(QObject):
             self._done = True
             self._after_paint.stop()
             self.window.removeEventFilter(self)
+            self._restore_opacity()
         return False
+
+    def _restore_opacity(self):
+        if self._reveal_opacity is not None:
+            self.window.setWindowOpacity(self._reveal_opacity)
+            self._reveal_opacity = None
 
     def _complete(self):
         """事件循环继续后关闭旧窗口一次；没有可见首帧时不提前关闭登录页。"""
@@ -32,6 +44,7 @@ class WindowTransition(QObject):
             return
         self._done = True
         self.window.removeEventFilter(self)
+        self._restore_opacity()
         if self.previous is not None:
             self.previous.close()
         if self.on_ready is not None:
@@ -41,10 +54,28 @@ class WindowTransition(QObject):
 
 
 def show_ready_window(window, previous=None, on_ready=None):
-    """应用入口统一调用：先完成样式/布局，再显示；首帧之后释放登录窗口引用。"""
+    """登录后先盖住工作台再显示主窗口；首帧完成后关闭登录页、播放品牌动画。"""
+    opening = None
+
+    def ready():
+        if on_ready is not None:
+            on_ready()
+        if opening is not None:
+            opening.start()
+
+    transition = WindowTransition(window, previous, ready)
+    if previous is not None:
+        from .opening_overlay import OpeningOverlay
+        from .opening_window import center_window
+        center_window(window, previous.screen())
+        candidate = OpeningOverlay(window, screen=previous.screen())
+        if candidate.available:
+            opening = candidate
+        else:
+            candidate.deleteLater()
+
     window.ensurePolished()
     if window.layout() is not None:
         window.layout().activate()
-    transition = WindowTransition(window, previous, on_ready)
     window.show()
     return transition

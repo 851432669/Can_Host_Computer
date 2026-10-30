@@ -21,6 +21,7 @@ datas = [
     ('icons/logo_420x420.png', 'icons'),
     ('icons/logo_app.ico', 'icons'),
     ('app/gui/assets/qq_background_mesh.json', 'app/gui/assets'),
+    ('app/gui/assets/opening_frames.dat', 'app/gui/assets'),
     ('app/auth/admin_public_key.pem', 'app/auth'),
 ]
 binaries = []

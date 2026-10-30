@@ -14,6 +14,7 @@ datas = [
     ('app/storage/audit_admin_public.pem', 'app/storage'),
     ('icons', 'icons'),
     ('app/gui/assets/qq_background_mesh.json', 'app/gui/assets'),
+    ('app/gui/assets/opening_frames.dat', 'app/gui/assets'),
     ('app/cloud_auth/license_public_key.pem', 'app/cloud_auth'),
 ]
 binaries = []
