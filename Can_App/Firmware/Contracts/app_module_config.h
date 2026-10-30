@@ -1,0 +1,27 @@
+#ifndef APP_MODULE_CONFIG_H
+#define APP_MODULE_CONFIG_H
+
+/* 板级固定配置：上层模块服务引用；改板/换模块固件时仅修改此处。 */
+#define APP_MODEM_BAUD 115200U
+#define APP_GNSS_BAUD 115200U
+#define APP_STATUS_VDDA_MV 3300U /* 万用表实测 VDDA 后修正，显示值为估算。 */
+#define APP_STATUS_LOW_MV 500U
+#define APP_STATUS_HIGH_MV 1200U /* 暂定试验门限，不代表已完成电气验证。 */
+#define APP_STATUS_SAMPLE_MS 100U
+#define APP_MODEM_PWRKEY_MS 2200U
+#define APP_MODEM_RESET_MS 150U
+#define APP_MODEM_REPLY_STALE_MS 6000U /* AT无应答满6秒才允许恢复判断。 */
+#define APP_MODEM_STATUS_LOW_MS 2000U /* STATUS低电平去抖，不证明模块有供电。 */
+#define APP_MODEM_BOOT_WAIT_MS 12000U
+#define APP_MODEM_POWER_RETRY_MS 30000U
+#define APP_MODEM_POWER_TRIES 3U
+#define APP_MODEM_POWER_COOLDOWN_MS 120000U /* 无12V检测：限频重试，不能保证供电时序。 */
+#define APP_MODEM_NO_REPLY_RESET_MS 60000U
+#define APP_MODEM_RESET_RETRY_MS 120000U
+#define APP_GNSS_STALE_MS 5000U
+/* M95512 最后 128 字节专用于显式写验；参数双副本使用前两页。 */
+#define APP_EEPROM_TEST_ADDRESS 0xFF80U
+#define APP_EEPROM_PAGE_SIZE 128U
+#define APP_EEPROM_SIZE 65536U
+
+#endif

@@ -2,7 +2,6 @@
 #define BOOT_CONFIG_H
 
 #include <stdint.h>
-#include "boot_version_generated.h"
 
 /*
  * STM32F103CBT6 Flash 分区（总容量 128 KiB，擦除页大小 1 KiB）。
@@ -55,6 +54,8 @@
 #define SLOT_B                     1U
 #define SLOT_NONE                  0xFFU
 
+/* 功能：仅把旧槽号换算为迁移读取地址，不决定新版下载目的区。
+ * 上层：旧布局迁移辅助逻辑；下层：分区常量，无硬件写入。 */
 static inline uint32_t BootSlotAddress(uint8_t slot)
 {
   /* 仅供读取旧A/B固件的首次迁移辅助逻辑使用。 */

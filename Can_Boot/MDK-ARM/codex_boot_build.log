@@ -1,6 +1,0 @@
-*** Using Compiler 'V6.18', folder: 'D:\Keil_v5\ARM\ARMCLANG\Bin'
-Build target 'CAN_Boot'
-Before Build - User command #1: python "..\tools\boot_version.py" generate
-Bootloader°æ±¾£º1.0.2
-".\CAN\CAN.axf" - 0 Error(s), 0 Warning(s).
-Build Time Elapsed:  00:00:01
