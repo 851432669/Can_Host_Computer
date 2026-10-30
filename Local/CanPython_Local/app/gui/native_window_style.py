@@ -51,6 +51,12 @@ class NativeWindowStyle(QObject):
         """首帧绘制返回事件循环后恢复动画；后续最小化、最大化仍沿用系统行为。"""
         _set_attribute(self.window, 3, 0)
 
+    def prepare_show(self):
+        """开场边框恢复前重置首帧状态，阻止系统从默认小标题栏展开窗口。"""
+        self._restore.stop()
+        self._painted = False
+        self._apply()
+
     def eventFilter(self, watched, event):  # noqa: N802 - Qt 接口
         """自然建窗时应用外观，绘制事件只调度后续操作，不吞掉原始事件。"""
         if event.type() == QEvent.Type.WinIdChange:

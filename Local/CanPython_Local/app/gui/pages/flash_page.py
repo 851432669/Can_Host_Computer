@@ -67,12 +67,10 @@ class FlashPage(QWidget):
 
         actions = QWidget()
         actions_layout = QGridLayout(actions)
-        self.flash_button = QPushButton("烧录并运行App")
-        self.jump_button = QPushButton("运行App")
-        self.reset_button = QPushButton("App复位到Boot")
-        self.rollback_button = QPushButton("回滚上一版本")
-        # 回滚会交换Primary/Secondary，普通用户界面不展示此高风险入口。
-        self.rollback_button.setVisible(permissions.can_switch_app)
+        self.flash_button = QPushButton("烧录并运行App", actions)
+        self.jump_button = QPushButton("运行App", actions)
+        self.reset_button = QPushButton("App复位到Boot", actions)
+        self.rollback_button = QPushButton("回滚上一版本", actions)
         for button, operation in (
             (self.flash_button, "flash"), (self.jump_button, "jump"),
             (self.reset_button, "reset"), (self.rollback_button, "rollback"),
@@ -84,6 +82,8 @@ class FlashPage(QWidget):
         actions_layout.addWidget(self.jump_button, 0, 1)
         actions_layout.addWidget(self.reset_button, 0, 2)
         actions_layout.addWidget(self.rollback_button, 0, 3)
+        # 先归入父控件与布局，再应用原权限；无父控件的setVisible(True)会显示独立窗口。
+        self.rollback_button.setVisible(permissions.can_switch_app)
         form.addRow(actions)
         layout.addWidget(firmware_box)
 
