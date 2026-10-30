@@ -10,7 +10,7 @@
       <TargetName>CAN_Boot</TargetName>
       <ToolsetNumber>0x4</ToolsetNumber>
       <ToolsetName>ARM-ADS</ToolsetName>
-      <pCCUsed>6180000::V6.18::ARMCLANG</pCCUsed>
+      <pCCUsed>6240000::V6.24::ARMCLANG</pCCUsed>
       <uAC6>1</uAC6>
       <TargetOption>
         <TargetCommonOption>
@@ -70,9 +70,9 @@
             <nStopU2X>0</nStopU2X>
           </BeforeCompile>
           <BeforeMake>
-            <RunUserProg1>1</RunUserProg1>
+            <RunUserProg1>0</RunUserProg1>
             <RunUserProg2>0</RunUserProg2>
-            <UserProg1Name>python "..\tools\boot_version.py" generate</UserProg1Name>
+            <UserProg1Name></UserProg1Name>
             <UserProg2Name></UserProg2Name>
             <UserProg1Dos16Mode>0</UserProg1Dos16Mode>
             <UserProg2Dos16Mode>0</UserProg2Dos16Mode>
@@ -340,7 +340,7 @@
               <MiscControls></MiscControls>
               <Define>USE_HAL_DRIVER,STM32F103xB</Define>
               <Undefine></Undefine>
-              <IncludePath>../Core/Inc;../Drivers/STM32F1xx_HAL_Driver/Inc;../Drivers/STM32F1xx_HAL_Driver/Inc/Legacy;../Drivers/CMSIS/Device/ST/STM32F1xx/Include;../Drivers/CMSIS/Include</IncludePath>
+              <IncludePath>../Core/Inc;../Drivers/STM32F1xx_HAL_Driver/Inc;../Drivers/STM32F1xx_HAL_Driver/Inc/Legacy;../Drivers/CMSIS/Device/ST/STM32F1xx/Include;../Drivers/CMSIS/Include;../Firmware/Board;../Firmware/Communication;../Firmware/Contracts;../Firmware/Download;../Firmware/Image;../Firmware/Indicators;../Firmware/Protocol;../Firmware/Runtime;../Firmware/Security;../Firmware/Storage;../Firmware/Swap</IncludePath>
             </VariousControls>
           </Cads>
           <Aads>
@@ -398,16 +398,6 @@
               <FileName>main.c</FileName>
               <FileType>1</FileType>
               <FilePath>../Core/Src/main.c</FilePath>
-            </File>
-            <File>
-              <FileName>boot_crypto.c</FileName>
-              <FileType>1</FileType>
-              <FilePath>../Core/Src/boot_crypto.c</FilePath>
-            </File>
-            <File>
-              <FileName>boot_swap.c</FileName>
-              <FileType>1</FileType>
-              <FilePath>../Core/Src/boot_swap.c</FilePath>
             </File>
             <File>
               <FileName>stm32f1xx_it.c</FileName>
@@ -493,6 +483,226 @@
               <FileName>system_stm32f1xx.c</FileName>
               <FileType>1</FileType>
               <FilePath>../Core/Src/system_stm32f1xx.c</FilePath>
+            </File>
+          </Files>
+        </Group>
+        <Group>
+          <GroupName>Firmware/Board</GroupName>
+          <Files>
+            <File>
+              <FileName>boot_board.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../Firmware/Board/boot_board.c</FilePath>
+            </File>
+            <File>
+              <FileName>boot_jump.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../Firmware/Board/boot_jump.c</FilePath>
+            </File>
+          </Files>
+        </Group>
+        <Group>
+          <GroupName>Firmware/Communication</GroupName>
+          <Files>
+            <File>
+              <FileName>boot_callbacks.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../Firmware/Communication/boot_callbacks.c</FilePath>
+            </File>
+            <File>
+              <FileName>boot_receive.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../Firmware/Communication/boot_receive.c</FilePath>
+            </File>
+            <File>
+              <FileName>boot_response.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../Firmware/Communication/boot_response.c</FilePath>
+            </File>
+          </Files>
+        </Group>
+        <Group>
+          <GroupName>Firmware/Download</GroupName>
+          <Files>
+            <File>
+              <FileName>boot_checkpoint.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../Firmware/Download/boot_checkpoint.c</FilePath>
+            </File>
+            <File>
+              <FileName>boot_writer.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../Firmware/Download/boot_writer.c</FilePath>
+            </File>
+          </Files>
+        </Group>
+        <Group>
+          <GroupName>Firmware/Image</GroupName>
+          <Files>
+            <File>
+              <FileName>boot_info.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../Firmware/Image/boot_info.c</FilePath>
+            </File>
+            <File>
+              <FileName>boot_transition.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../Firmware/Image/boot_transition.c</FilePath>
+            </File>
+            <File>
+              <FileName>boot_vectors.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../Firmware/Image/boot_vectors.c</FilePath>
+            </File>
+          </Files>
+        </Group>
+        <Group>
+          <GroupName>Firmware/Indicators</GroupName>
+          <Files>
+            <File>
+              <FileName>boot_indicators.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../Firmware/Indicators/boot_indicators.c</FilePath>
+            </File>
+          </Files>
+        </Group>
+        <Group>
+          <GroupName>Firmware/Protocol</GroupName>
+          <Files>
+            <File>
+              <FileName>boot_control.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../Firmware/Protocol/boot_control.c</FilePath>
+            </File>
+            <File>
+              <FileName>boot_data.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../Firmware/Protocol/boot_data.c</FilePath>
+            </File>
+            <File>
+              <FileName>boot_dispatch.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../Firmware/Protocol/boot_dispatch.c</FilePath>
+            </File>
+            <File>
+              <FileName>boot_finish.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../Firmware/Protocol/boot_finish.c</FilePath>
+            </File>
+            <File>
+              <FileName>boot_queries.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../Firmware/Protocol/boot_queries.c</FilePath>
+            </File>
+            <File>
+              <FileName>boot_rollback.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../Firmware/Protocol/boot_rollback.c</FilePath>
+            </File>
+            <File>
+              <FileName>boot_security_metadata.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../Firmware/Protocol/boot_security_metadata.c</FilePath>
+            </File>
+            <File>
+              <FileName>boot_start.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../Firmware/Protocol/boot_start.c</FilePath>
+            </File>
+          </Files>
+        </Group>
+        <Group>
+          <GroupName>Firmware/Runtime</GroupName>
+          <Files>
+            <File>
+              <FileName>boot_scheduler.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../Firmware/Runtime/boot_scheduler.c</FilePath>
+            </File>
+            <File>
+              <FileName>boot_startup.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../Firmware/Runtime/boot_startup.c</FilePath>
+            </File>
+          </Files>
+        </Group>
+        <Group>
+          <GroupName>Firmware/Security</GroupName>
+          <Files>
+            <File>
+              <FileName>boot_aes.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../Firmware/Security/boot_aes.c</FilePath>
+            </File>
+            <File>
+              <FileName>boot_hmac.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../Firmware/Security/boot_hmac.c</FilePath>
+            </File>
+            <File>
+              <FileName>boot_integrity.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../Firmware/Security/boot_integrity.c</FilePath>
+            </File>
+            <File>
+              <FileName>boot_sha256.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../Firmware/Security/boot_sha256.c</FilePath>
+            </File>
+          </Files>
+        </Group>
+        <Group>
+          <GroupName>Firmware/Storage</GroupName>
+          <Files>
+            <File>
+              <FileName>boot_flash.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../Firmware/Storage/boot_flash.c</FilePath>
+            </File>
+            <File>
+              <FileName>boot_legacy.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../Firmware/Storage/boot_legacy.c</FilePath>
+            </File>
+            <File>
+              <FileName>boot_record_io.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../Firmware/Storage/boot_record_io.c</FilePath>
+            </File>
+            <File>
+              <FileName>boot_upgrade_flag.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../Firmware/Storage/boot_upgrade_flag.c</FilePath>
+            </File>
+          </Files>
+        </Group>
+        <Group>
+          <GroupName>Firmware/Swap</GroupName>
+          <Files>
+            <File>
+              <FileName>boot_image_state.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../Firmware/Swap/boot_image_state.c</FilePath>
+            </File>
+            <File>
+              <FileName>boot_migration.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../Firmware/Swap/boot_migration.c</FilePath>
+            </File>
+            <File>
+              <FileName>boot_page_copy.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../Firmware/Swap/boot_page_copy.c</FilePath>
+            </File>
+            <File>
+              <FileName>boot_swap_engine.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../Firmware/Swap/boot_swap_engine.c</FilePath>
+            </File>
+            <File>
+              <FileName>boot_swap_journal.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../Firmware/Swap/boot_swap_journal.c</FilePath>
             </File>
           </Files>
         </Group>

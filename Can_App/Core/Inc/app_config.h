@@ -24,4 +24,15 @@
 #define BOOT_IMAGE_STATE_TESTING             7U
 #define BOOT_IMAGE_STATE_MIGRATION_TESTING   9U
 
+/* LED7 开关：0=常亮；1=一秒一周期（亮 500 ms、灭 500 ms）。
+ * Keil Define 可覆盖；未指定时保持原来的常亮行为。 */
+#define APP_LED7_MODE_STEADY 0
+#define APP_LED7_MODE_BLINK 1
+#ifndef APP_LED7_MODE
+#define APP_LED7_MODE APP_LED7_MODE_STEADY
+#endif
+#if (APP_LED7_MODE != APP_LED7_MODE_STEADY) && (APP_LED7_MODE != APP_LED7_MODE_BLINK)
+#error "APP_LED7_MODE must be 0 (steady) or 1 (blink)"
+#endif
+
 #endif
