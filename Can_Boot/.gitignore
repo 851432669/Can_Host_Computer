@@ -1,5 +1,7 @@
-# Keil构建产物与本机调试配置；源工程、启动文件和原厂依赖继续版本管理。
-/MDK-ARM/CAN/
+# 保留可烧录HEX/BIN，仅忽略中间产物和本机调试配置。
+/MDK-ARM/CAN/*
+!/MDK-ARM/CAN/CAN.hex
+!/MDK-ARM/CAN/CAN.bin
 /MDK-ARM/DebugConfig/
 /MDK-ARM/RTE/Device/
 *.uvoptx

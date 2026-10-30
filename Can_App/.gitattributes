@@ -1,0 +1,3 @@
+# 固件按原始字节保存，避免Git换行转换改变HEX文件哈希。
+*.hex -text whitespace=cr-at-eol
+*.bin -text
